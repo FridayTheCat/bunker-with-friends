@@ -542,7 +542,7 @@ export function randomizeCharacteristic(char: Character, key: string): void {
       }
       break
     }
-    case 'СЃС‚Р°Р¶': {
+    case 'стаж': {
       char.professions = (char.professions || []).map((e) => ({ ...e, experienceMonths: Math.floor(r() * 180) + 1 }));
       break
     }
@@ -763,7 +763,7 @@ export function characterTextValue(char: Character, key: string): string {
       return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`;
     }).join(', ');
     case 'health': return char.health;
-    case 'СЃС‚Р°Р¶': return char.professions && char.professions.length ? experienceLabel(char.professions[0].experienceMonths) : '—';
+    case 'стаж': return char.professions && char.professions.length ? experienceLabel(char.professions[0].experienceMonths) : '—';
     case 'степень болезни': return char.healthSeverity ?? '—';
     case 'степень фобии': {
       const p = typeof char.phobia === 'string' ? char.phobia : toPhobiaString(char.phobia)

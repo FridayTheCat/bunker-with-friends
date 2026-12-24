@@ -419,7 +419,7 @@ export class GameEngine {
     } else {
       randomizeCharacteristic(ch, key);
     }
-    this.rm.log(room, hostId, 'Р Р°РЅРґРѕРјРёР·Р°С†РёСЏ С…Р°СЂР°РєС‚РµСЂРёСЃС‚РёРєРё', `${p.name}: ${key}`);
+    this.rm.log(room, hostId, 'Рандомизация характеристики', `${p.name}: ${key}`);
   }
 
   swapCharacteristic(room: Room, hostId: string, playerIdA: string, playerIdB: string, key: string): void {
