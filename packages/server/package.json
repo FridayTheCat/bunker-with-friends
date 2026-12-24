@@ -1,0 +1,20 @@
+{
+  "name": "@bunker/server",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch --tsconfig tsconfig.dev.json src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@bunker/shared": "file:../shared",
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "tsx": "^4.11.2",
+    "typescript": "^5.5.4"
+  }
+}

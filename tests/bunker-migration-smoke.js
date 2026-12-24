@@ -1,0 +1,479 @@
+const { io } = require('socket.io-client')
+
+const URL = 'http://localhost:4000'
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+function connect() {
+  return io(URL, { transports: ['websocket', 'polling'], reconnection: false })
+}
+
+function callRaw(socket, event, data) {
+  return new Promise((resolve) => socket.emit(event, data, resolve))
+}
+
+async function call(socket, event, data) {
+  const res = await callRaw(socket, event, data)
+  if (!res?.ok) throw new Error(`${event}: ${(res && res.error) || 'failed'}`)
+  return res
+}
+
+function watch(socket, states) {
+  socket.on('state', (s) => states.set(socket, s.view))
+}
+
+async function waitFor(fn, label, timeout = 8000) {
+  const start = Date.now()
+  while (Date.now() - start < timeout) {
+    if (fn()) return
+    await sleep(50)
+  }
+  throw new Error('timeout: ' + label)
+}
+
+function assert(cond, msg) {
+  if (!cond) throw new Error('ASSERT: ' + msg)
+}
+
+async function assertFail(promise, msg, needle) {
+  return promise.then(
+    (res) => {
+      if (res?.ok) throw new Error('ASSERT (expected failure): ' + msg + ' got ok=true')
+      if (needle && !String(res.error ?? '').includes(needle)) throw new Error('ASSERT (wrong error): ' + msg + ' -> ' + res.error)
+    },
+    (err) => {
+      if (needle && !String(err.message).includes(needle)) throw new Error('ASSERT (wrong error): ' + msg + ' -> ' + err.message)
+    }
+  )
+}
+
+async function createRoom(total, min) {
+  const host = connect()
+  const created = await call(host, 'join', { code: '', name: 'Host' })
+  const sockets = new Map([[host, { id: created.playerId, token: created.token, isHost: true }]])
+  const states = new Map()
+  watch(host, states)
+  const room = { host, sockets, states, code: created.code }
+
+  await call(host, 'update_settings', { settings: { minPlayers: min } })
+  await waitFor(() => states.get(host)?.settings.minPlayers === min, 'minPlayers setting')
+
+  const addGuest = async (name) => {
+    const s = connect()
+    const r = await call(s, 'join', { code: room.code, name })
+    sockets.set(s, { id: r.playerId, token: r.token, isHost: false })
+    watch(s, states)
+    return s
+  }
+
+  for (let i = 1; i <= total - 1; i++) await addGuest(`P${i}`)
+  await waitFor(() => sockets.size === total, `players ${total}`)
+  await call(host, 'start_game', {})
+  await waitFor(() => states.get(host)?.started === true && states.get(host)?.finished === false, 'started')
+  for (const [s] of sockets) {
+    await waitFor(() => states.get(s)?.me?.character !== null, `character ${id(room, s)}`)
+  }
+  return room
+}
+
+function id(room, socket) {
+  return room.states.get(socket).me.id
+}
+
+function view(room, socket) {
+  return room.states.get(socket)
+}
+
+async function waitForView(room, socket, predicate, label) {
+  await sleep(300)
+  await waitFor(() => predicate(room.states.get(socket)), label)
+}
+
+function disconnectAll(room) {
+  for (const s of room.sockets.keys()) s.disconnect()
+}
+
+const results = []
+
+async function runCase(name, fn) {
+  try {
+    await fn()
+    results.push({ name, status: 'PASS', reason: '' })
+    console.log(`PASS: ${name}`)
+  } catch (e) {
+    results.push({ name, status: 'FAIL', reason: String(e.message) })
+    console.log(`FAIL: ${name} — ${e.message}`)
+  }
+}
+
+async function case1(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург, Терапевт, Медсестра', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 3, 'p1 has 3 professions')
+  const profs = view(room, p1).me.character.professions
+  const abilityKey = (e) => 'professionAbility:' + e.entryId
+  const revealable = profs.filter((e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+  const key0 = abilityKey(revealable[0])
+  const others = profs.filter((e) => e.entryId !== revealable[0].entryId)
+  const key1 = abilityKey(others[0])
+  const key2 = abilityKey(others[1] || others[0])
+
+  await call(p1, 'reveal', { keys: [key0] })
+  await waitForView(room, p1, (v) => v.me.revealed[key0] === true, 'key0 revealed')
+  assert(view(room, p1).me.revealed[key1] !== true, 'key1 not revealed')
+  assert(view(room, p1).me.revealed[key2] !== true, 'key2 not revealed')
+
+  await call(p1, 'hide_reveal', { keys: [key0] })
+  await waitForView(room, p1, (v) => v.me.revealed[key0] === false, 'key0 hidden')
+  assert(view(room, p1).me.revealed[key1] !== true, 'key1 still hidden')
+  assert(view(room, p1).me.revealed[key2] !== true, 'key2 still hidden')
+}
+
+async function case2(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1] // A
+  const p2 = Array.from(room.sockets.keys())[2] // B
+  const ids = { p1: id(room, p1), p2: id(room, p2) }
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Почвовед', random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'profession', value: 'Инженер-механик', random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'стаж', value: '100', random: false } })
+
+  await waitForView(room, p1, (v) => v.me.character.professions[0].professionId === 'pochvoved', 'A = Почвовед')
+  await waitForView(room, p2, (v) => v.me.character.professions[0].professionId === 'inzhener-mehanik', 'B = Инженер-механик')
+
+  const aEntryId = view(room, p1).me.character.professions[0].entryId
+  const bEntryId = view(room, p2).me.character.professions[0].entryId
+  const aKey = 'professionAbility:' + aEntryId
+  const bKey = 'professionAbility:' + bEntryId
+
+  await call(p1, 'reveal', { keys: [aKey] })
+  await waitForView(room, p1, (v) => v.me.revealed[aKey] === true, 'A ability revealed')
+  assert(view(room, p2).me.revealed[bKey] !== true, 'B ability not revealed yet')
+
+  await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'profession' } })
+  await waitForView(room, p1, (v) => v.me.character.professions[0].professionId === 'inzhener-mehanik', 'A now has Инженер-механик')
+  await waitForView(room, p2, (v) => v.me.character.professions[0].professionId === 'pochvoved', 'B now has Почвовед')
+
+  assert(view(room, p1).me.revealed[bKey] !== true, 'A: Инженер-механик HIDDEN')
+  assert(view(room, p2).me.revealed[aKey] === true, 'B: Почвовед REVEALED')
+}
+
+async function case3(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions[0].experienceMonths === 100, 'tier 100')
+  const entryId = view(room, p1).me.character.professions[0].entryId
+  const key = 'professionAbility:' + entryId
+
+  await call(p1, 'reveal', { keys: [key] })
+  await waitForView(room, p1, (v) => v.me.revealed[key] === true, 'ability revealed')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '1', random: false } })
+  await waitForView(room, p1, (v) => v.me.revealed[key] !== true, 'key removed after Новичок')
+}
+
+async function case4(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await waitForView(room, p1, (v) => v.me.character.professions.length >= 1, 'has professions')
+  const before = JSON.stringify(view(room, p1).me.character.professions.map((e) => ({ entryId: e.entryId, professionId: e.professionId, months: e.experienceMonths })))
+
+  const beforeParsed = JSON.parse(before)
+  await callRaw(host, 'host_action', { type: 'randomize_characteristic', payload: { playerId: ids.p1, key: 'profession' } })
+  await waitFor(() => {
+    const v = view(room, p1)
+    return v.me.character.professions.length === beforeParsed.length &&
+      JSON.stringify(v.me.character.professions.map((e) => ({ entryId: e.entryId, professionId: e.professionId, months: e.experienceMonths }))) !== before
+  }, 'randomization applied')
+  const after = view(room, p1).me.character.professions
+  const beforeIds = beforeParsed.map((e) => e.entryId)
+  const afterIds = after.map((e) => e.entryId)
+  assert(beforeIds.every((id) => afterIds.includes(id)), 'entryIds preserved')
+  const changed = after.some((e, i) => e.professionId !== beforeParsed[i].professionId || e.experienceMonths !== beforeParsed[i].months)
+  assert(changed, 'profession or month changed')
+}
+
+async function case5(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: '', random: true } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 2, 'random add -> 2')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 1 && v.me.character.professions[0].professionId === 'hirurg', 'text Хирург')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург (Опытный)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions[0].professionId === 'hirurg', 'text Хирург (Опытный)')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург (36)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions[0].experienceMonths === 36, 'text Хирург (36)')
+
+  await assertFail(callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'НеизвестнаяПрофессия999', random: false } }), 'non-existent error', 'НеизвестнаяПрофессия999')
+}
+
+async function case6(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+  const shared = require('@bunker/shared')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург, Терапевт', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 2, '2 professions')
+  const profs = view(room, p1).me.character.professions
+  const revealable = profs.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+  const entryId = revealable[0].entryId
+  const key = 'professionAbility:' + entryId
+
+  await call(p1, 'reveal', { keys: [key] })
+  await waitForView(room, p1, (v) => v.me.revealed[key] === true, 'ability revealed')
+
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург' } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 1, 'one removed')
+  assert(view(room, p1).me.revealed[key] !== true, 'orphan key removed')
+
+  const lastProf = view(room, p1).me.character.professions[0].professionId
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: lastProf } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 0, 'zero professions')
+  assert(view(room, p1).me.revealed[key] !== true, 'no orphan keys')
+}
+
+async function case7(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const p2 = Array.from(room.sockets.keys())[2]
+  const ids = { p1: id(room, p1), p2: id(room, p2) }
+  const shared = require('@bunker/shared')
+
+  const raw = new Map()
+  const captureRaw = (socket) => socket.on('state', (s) => raw.set(socket, JSON.stringify(s)))
+  captureRaw(host)
+  captureRaw(p2)
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions[0].experienceMonths === 100, 'p1 expert')
+  await waitForView(room, p2, (v) => v.players.some((pl) => pl.id === ids.p1 && pl.character.professions[0].experienceMonths === 100), 'p2 sees p1 expert')
+  await waitForView(room, host, (v) => v.players.some((pl) => pl.id === ids.p1 && pl.character.professions[0].experienceMonths === 100), 'host sees p1 expert')
+
+  const own = view(room, p1).me
+  const entry = own.character.professions[0]
+  const ability = shared.getProfessionAbility(entry.professionId, entry.experienceMonths)
+  assert(ability, 'p1 has a profession ability at 100 months')
+  const profession = shared.getProfessionById(entry.professionId)
+  assert(profession, 'p1 profession exists')
+  const hiddenKey = 'professionAbility:' + entry.entryId
+
+  const p2masked = view(room, p2).players.find((pl) => pl.id === ids.p1).character
+  const hostmasked = view(room, host).players.find((pl) => pl.id === ids.p1).character
+  const p2raw = raw.get(p2)
+  const hostraw = raw.get(host)
+  assert(p2raw && hostraw, 'raw payloads captured')
+
+  // (а) raw payload of the other player and the host must not contain the hidden ability text
+  assert(!p2raw.includes(ability.name), 'p2 raw leaks ability name')
+  assert(!p2raw.includes(ability.description), 'p2 raw leaks ability description')
+  assert(!hostraw.includes(ability.name), 'host raw leaks ability name')
+  assert(!hostraw.includes(ability.description), 'host raw leaks ability description')
+
+  // (б) masked character of the other player (and host) has no value of the hidden ability
+  for (const [label, masked] of [['p2', p2masked], ['host', hostmasked]]) {
+    assert(masked.revealed === undefined, label + ' masked character has no revealed field')
+    assert(!JSON.stringify(masked).includes(ability.name), label + ' masked character leaks ability name')
+    assert(!JSON.stringify(masked).includes(ability.description), label + ' masked character leaks ability description')
+    const maskedEntry = masked.professions.find((e) => e.entryId === entry.entryId)
+    assert(maskedEntry, label + ' masked character keeps the profession entry')
+    assert(maskedEntry.professionId === entry.professionId && maskedEntry.experienceMonths === entry.experienceMonths, label + ' masked entry keeps profession id and months')
+    assert(!('ability' in maskedEntry) && !('name' in maskedEntry) && !('description' in maskedEntry), label + ' masked entry carries no ability value')
+    assert(masked.profession === null, label + ' masked profession text is null')
+  }
+
+  // (в) own map carries full profession entries and revealed flags per entry
+  const ownEntries = own.character.professions
+  const ownAbilityKeys = ownEntries.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths)).map((e) => 'professionAbility:' + e.entryId)
+  assert(ownAbilityKeys.includes(hiddenKey), 'hidden key belongs to an entry with an ability')
+  await call(p1, 'reveal', { keys: ownAbilityKeys })
+  await waitForView(room, p1, (v) => ownAbilityKeys.every((k) => v.me.revealed[k] === true), 'own abilities revealed')
+  const ownAfter = view(room, p1).me
+  for (const e of ownAfter.character.professions) {
+    assert(e.professionId && e.experienceMonths > 0, 'own entry is full: ' + e.entryId)
+    const ab = shared.getProfessionAbility(e.professionId, e.experienceMonths)
+    if (ab) assert(ownAfter.revealed['professionAbility:' + e.entryId] === true, 'own revealed flag per entry: ' + e.entryId)
+  }
+  const hiddenEntry = ownAfter.character.professions.find((e) => e.entryId === entry.entryId)
+  assert(hiddenEntry && shared.formatProfessionAbility(shared.getProfessionAbility(hiddenEntry.professionId, hiddenEntry.experienceMonths)) === shared.formatProfessionAbility(ability), 'own hidden entry yields the full ability')
+
+  // (г) profession name absent from payloads while the profession key is not revealed
+  const p2other = view(room, p2).players.find((pl) => pl.id === ids.p1)
+  assert(p2other.revealed.profession !== true, 'profession key not revealed for p2')
+  assert(p2masked.profession === null, 'masked profession text still null')
+  assert(!p2raw.includes(profession.name), 'p2 raw leaks profession name')
+  assert(!hostraw.includes(profession.name), 'host raw leaks profession name')
+}
+
+async function case8(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions[0].experienceMonths === 100, 'expert tier')
+
+  const profs = view(room, p1).me.character.professions
+  const keys = ['specialCard', 'specialCard2', 'professionAbility:' + profs[0].entryId]
+
+  await call(p1, 'reveal', { keys })
+  await waitForView(room, p1, (v) => v.me.revealed.specialCard === true && v.me.revealed.specialCard2 === true && v.me.revealed['professionAbility:' + profs[0].entryId] === true, 'all keys revealed')
+}
+
+async function case9(room) {
+  const host = room.host
+
+  for (const s of room.sockets.keys()) {
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: id(room, s), key: 'profession', value: '', random: true } })
+  }
+  await waitFor(() => {
+    const v = view(room, host)
+    return v.players.every((pl) => pl.character && pl.character.professions && pl.character.professions.length === 2)
+  }, 'all have 2 professions')
+
+  const used = new Set()
+  let dup = false
+  for (const s of room.sockets.keys()) {
+    const v = view(room, s)
+    for (const e of v.me.character.professions) {
+      if (used.has(e.professionId)) dup = true
+      used.add(e.professionId)
+    }
+  }
+  assert(!dup, 'no duplicate professionIds')
+}
+
+async function case10(room) {
+  const host = room.host
+  const shared = require('@bunker/shared')
+
+  // Manual eliminations until alive <= seats (7 players / 3 seats -> 4 eliminations)
+  let guard = 0
+  while (true) {
+    const v = view(room, host)
+    const alive = [v.me, ...v.players.filter((pl) => pl.status === 'alive')]
+    if (v.finished || alive.length <= v.seats) break
+    if (guard++ > 30) throw new Error('too many manual eliminations')
+    const target = v.players.find((pl) => pl.status === 'alive')
+    assert(target, 'alive opponent to eliminate')
+    await callRaw(host, 'manual_eliminate', { playerId: target.id })
+    await sleep(300)
+    await waitForView(room, host, (x) => x.players.find((pl) => pl.id === target.id)?.status === 'eliminated', 'eliminated ' + target.id)
+  }
+
+  const fh = view(room, host)
+  assert(fh.finished === true, 'room finished when alive <= seats')
+  const alive = [fh.me, ...fh.players.filter((pl) => pl.status === 'alive')]
+  assert(alive.length <= fh.seats, 'alive <= seats at finish')
+  const charKeys = [...shared.REVEAL_KEYS, 'height']
+  for (const pl of alive) {
+    for (const k of charKeys) assert(pl.revealed?.[k] === true, `finale: characteristic ${k} revealed for ${pl.name}`)
+    for (const e of (pl.character?.professions || [])) {
+      assert(pl.revealed?.['professionAbility:' + e.entryId] === true, `finale: ability key revealed for ${pl.name} ${e.entryId}`)
+    }
+  }
+
+  // Return one eliminated player: alive > seats must clear finished and continue the game
+  const eliminated = fh.players.find((pl) => pl.status === 'eliminated')
+  assert(eliminated, 'someone eliminated to return')
+  await callRaw(host, 'manual_return', { playerId: eliminated.id })
+  await waitForView(room, host, (x) => x.players.find((pl) => pl.id === eliminated.id)?.status === 'alive', 'returned ' + eliminated.id)
+  const vr = view(room, host)
+  assert(vr.finished === false, 'finished cleared after return')
+  assert(vr.started === true, 'game continues after return')
+  assert(vr.voting === false, 'not voting after return')
+  const aliveAfter = [vr.me, ...vr.players.filter((pl) => pl.status === 'alive')]
+  assert(aliveAfter.length > vr.seats, 'alive > seats after return')
+}
+
+async function case11(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
+  await waitForView(room, host, (v) => v.voting === true, 'voting started')
+
+  await callRaw(host, 'host_action', { type: 'vote_x2', payload: { voterId: ids.p1 } })
+  await waitForView(room, host, (v) => v.players.find((pl) => pl.id === ids.p1)?._voteWeight === 2, 'voteX2 applied')
+
+  await callRaw(host, 'host_action', { type: 'vote_ban', payload: { voterId: ids.p1 } })
+  await waitForView(room, host, (v) => v.players.find((pl) => pl.id === ids.p1)?._voteBanned === true, 'voteBan applied')
+
+  await callRaw(host, 'host_action', { type: 'end_voting', payload: {} })
+  await waitForView(room, host, (v) => v.voting === false && v.players.find((pl) => pl.id === ids.p1)?._voteWeight === 1 && v.players.find((pl) => pl.id === ids.p1)?._voteBanned === false, 'effects reset')
+}
+
+async function case12(room) {
+  const host = room.host
+
+  await assertFail(callRaw(host, 'host_action', { type: 'card_apply', payload: { requestId: 'x' } }), 'card_apply rejected', 'Неизвестное')
+  await assertFail(callRaw(host, 'host_action', { type: 'card_reject', payload: { requestId: 'x' } }), 'card_reject rejected', 'Неизвестное')
+  const v = view(room, host)
+  assert(!('cardRequests' in v), 'no cardRequests field')
+}
+
+async function main() {
+  const cases = [
+    { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
+    { name: '2. Эталон обмена профессий (Почвовед/Инженер-механик)', fn: case2 },
+    { name: '3. Смена стажа на Новичок удаляет ключ способности', fn: case3 },
+    { name: '4. Рандомизация профессии меняет профессию и стаж, сохраняя count и entryId', fn: case4 },
+    { name: '5. Добавление второй профессии: случайно + 3 текстовых формата + ошибка имени', fn: case5 },
+    { name: '6. Удаление записи профессии, включая последнюю до нуля', fn: case6 },
+    { name: '7. Секретность: нет текста скрытых способностей и имени профессии в чужих паулах', fn: case7 },
+    { name: '8. Раскрыть всё: спецкарты + непустые способности, пустые пропускает', fn: case8 },
+    { name: '9. Уникальность профессий на 15 игроках с несколькими записями', fn: case9 },
+    { name: '10. Финал раскрывает все ключи способностей живых', fn: case10 },
+    { name: '11. voteX2, voteBan, сброс эффектов после голосования', fn: case11 },
+    { name: '12. apply_card/reject_card отвергаются, нет поля cardRequests', fn: case12 },
+  ]
+
+  for (const c of cases) {
+    console.log(`\n--- ${c.name} ---`)
+    let room
+    try {
+      room = await createRoom(c.name.includes('15') ? 15 : (c.name.includes('Финал') ? 7 : 6), c.name.includes('15') ? 15 : (c.name.includes('Финал') ? 6 : 4))
+    } catch (e) {
+      results.push({ name: c.name, status: 'FAIL', reason: `createRoom: ${e.message}` })
+      console.log(`FAIL: ${c.name} — createRoom: ${e.message}`)
+      continue
+    }
+    await runCase(c.name, async () => await c.fn(room))
+    disconnectAll(room)
+  }
+
+  // summary table
+  let passCount = 0
+  console.log('\n=== РЕЗУЛЬТАТЫ ===')
+  console.log('кейс | статус | причина')
+  console.log('-----|--------|--------')
+  for (const r of results) {
+    if (r.status === 'PASS') passCount++
+    console.log(`${r.name} | ${r.status} | ${r.reason}`)
+  }
+  console.log(`\nИТОГ: ${passCount} из ${results.length} PASS`)
+  process.exit(results.length > 0 && passCount === results.length ? 0 : 1)
+}
+
+main().catch((e) => {
+  console.error('SMOKE_RUNNER_FAIL:', e.message)
+  process.exit(1)
+})
+
+

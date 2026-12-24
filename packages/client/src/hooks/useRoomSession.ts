@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { PlayerView } from '@bunker/shared'
+import { useGameStore } from '../store'
+import { useSocket } from './useSocket'
+
+export type SessionStatus = 'connecting' | 'needName' | 'ready' | 'error'
+
+const tokenKey = (code: string, role: 'host' | 'player') => `bunker_${role}_${code}`
+
+export function useRoomSession(code: string | null) {
+  const socket = useSocket()
+  const view = useGameStore((s) => s.view)
+  const setView = useGameStore((s) => s.setView)
+  const setMyToken = useGameStore((s) => s.setMyToken)
+  const setRoomCode = useGameStore((s) => s.setRoomCode)
+
+  const [name, setName] = useState(() => localStorage.getItem('bunker_lobby_name') ?? '')
+  const [status, setStatus] = useState<SessionStatus>('connecting')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const attemptRef = useRef<number | null>(null)
+  const attemptIdRef = useRef(0)
+
+  const clearAttempt = () => {
+    if (attemptRef.current) {
+      window.clearTimeout(attemptRef.current)
+      attemptRef.current = null
+    }
+  }
+
+  const armFallback = () => {
+    clearAttempt()
+    const id = ++attemptIdRef.current
+    attemptRef.current = window.setTimeout(() => {
+      if (id !== attemptIdRef.current) return
+      if (!useGameStore.getState().view) {
+        setStatus('needName')
+        setError('Сервер не ответил. Попробуйте снова.')
+      }
+    }, 4000)
+  }
+
+  useEffect(() => {
+    if (!code) {
+      setStatus('needName')
+      return
+    }
+
+    const current = useGameStore.getState()
+    if (current.roomCode !== code) {
+      setView(null)
+      setMyToken(null)
+    }
+
+    let cancelled = false
+    setStatus('connecting')
+    setError('')
+
+    const onState = ({ view: v, myToken }: { view: PlayerView; myToken: string }) => {
+      if (cancelled) return
+      setView(v)
+      setMyToken(myToken)
+      setRoomCode(v.code ?? code)
+      setStatus('ready')
+      setError('')
+      clearAttempt()
+    }
+    const SESSION_LOST_CODES = new Set(['NO_SESSION', 'NO_ROOM', 'NO_PLAYER', 'RECONNECT_ERROR'])
+    const onError = (e: { message?: string; code?: string }) => {
+      if (cancelled) return
+      if (e.code && !SESSION_LOST_CODES.has(e.code)) return
+      setError(e.message ?? 'Ошибка соединения')
+      setStatus('needName')
+    }
+
+    socket.on('state', onState)
+    socket.on('error', onError)
+
+    const token = localStorage.getItem(tokenKey(code, 'host')) ?? localStorage.getItem(tokenKey(code, 'player'))
+    const storedName = localStorage.getItem('bunker_lobby_name') ?? ''
+
+    const finish = (ok: boolean, res: any) => {
+      if (cancelled) return
+      if (ok) {
+        armFallback()
+      } else {
+        clearAttempt()
+        setError(res?.error ?? 'Не удалось подключиться')
+        setStatus('needName')
+      }
+    }
+
+    if (token) {
+      socket.emit('reconnect', { token }, (res: any) => finish(!!res?.ok, res))
+    } else if (storedName.trim()) {
+      socket.emit('join', { code, name: storedName.trim() }, (res: any) => {
+        if (res?.ok) {
+          localStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
+          localStorage.setItem('bunker_lobby_name', storedName.trim())
+        }
+        finish(!!res?.ok, res)
+      })
+    } else {
+      setStatus('needName')
+    }
+
+    return () => {
+      cancelled = true
+      clearAttempt()
+      socket.off('state', onState)
+      socket.off('error', onError)
+    }
+  }, [code, socket, setView, setMyToken, setRoomCode])
+
+  const submit = useCallback((rawName: string) => {
+    if (!code) return
+    const clean = rawName.trim()
+    if (clean.length < 2) {
+      setError('Имя должно содержать минимум 2 символа')
+      return
+    }
+    setBusy(true)
+    setError('')
+
+    const token = localStorage.getItem(tokenKey(code, 'host')) ?? localStorage.getItem(tokenKey(code, 'player'))
+    const done = (res: any) => {
+      setBusy(false)
+      if (res?.ok) {
+        localStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
+        localStorage.setItem('bunker_lobby_name', clean)
+        armFallback()
+      } else {
+        clearAttempt()
+        setError(res?.error ?? 'Не удалось подключиться')
+        setStatus('needName')
+      }
+    }
+
+    if (token) socket.emit('reconnect', { token }, done)
+    else socket.emit('join', { code, name: clean }, done)
+  }, [code])
+
+  return { view, status, name, setName, submit, busy, error }
+}

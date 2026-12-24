@@ -1,0 +1,22 @@
+{
+  "name": "bunker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Онлайн-ролевая игра-дискуссия Бункер",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "dev": "npm run build --workspace=@bunker/shared && concurrently \"npm run dev --workspace=@bunker/server\" \"npm run dev --workspace=@bunker/client\"",
+    "build": "npm run build --workspace=@bunker/shared && npm run build --workspace=@bunker/server && npm run build --workspace=@bunker/client",
+    "start": "npm start --workspace=@bunker/server",
+    "test:smoke": "node tests/bunker-migration-smoke.js",
+    "test:socket": "node tests/bunker-round2-test.js",
+    "test:browser": "node tests/bunker-round2-browser.js"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.5.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

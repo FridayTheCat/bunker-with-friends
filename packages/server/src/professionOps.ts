@@ -1,0 +1,107 @@
+import { PROFESSIONS, getProfessionById, getProfessionByName, getProfessionAbility, getExperienceTier, experienceLabel } from '@bunker/shared';
+import type { Character, ProfessionEntry, RevealedFlags } from '@bunker/shared';
+
+function norm(s: string): string {
+  return s.trim().toLowerCase().replace(/ё/g, 'е');
+}
+
+export function findProfession(query: string) {
+  const q = norm(query);
+  // strip trailing tier label in parens
+  const nameOnly = q.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  for (const p of PROFESSIONS) {
+    if (norm(p.id) === q || norm(p.name) === q || norm(p.name) === nameOnly) return p;
+  }
+  // try by id exact
+  return getProfessionById(query.trim()) ?? getProfessionByName(nameOnly);
+}
+
+export function monthsForTier(label: string): number {
+  const ranges: Record<string, [number, number]> = {
+    'Новичок': [1, 3],
+    'Стажёр': [4, 12],
+    'Любитель': [13, 24],
+    'Опытный': [25, 60],
+    'Профессионал': [61, 120],
+    'Эксперт': [121, 180],
+  };
+  const r = ranges[label];
+  if (!r) return Math.floor(Math.random() * 180) + 1;
+  return r[0] + Math.floor(Math.random() * (r[1] - r[0] + 1));
+}
+
+export function makeEntry(professionId: string, months: number): ProfessionEntry {
+  return { entryId: crypto.randomUUID(), professionId, experienceMonths: months };
+}
+
+export function entryAbility(entry: ProfessionEntry) {
+  return getProfessionAbility(entry.professionId, entry.experienceMonths);
+}
+
+export function abilityKey(entry: ProfessionEntry): string {
+  return `professionAbility:${entry.entryId}`;
+}
+
+export function parseProfessionInput(text: string): { professionId: string; months: number }[] {
+  const out: { professionId: string; months: number }[] = [];
+  for (const part of text.split(',').map((s) => s.trim()).filter(Boolean)) {
+    const m = part.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    let name = part;
+    let months: number | null = null;
+    if (m) {
+      name = m[1].trim();
+      const inner = m[2].trim();
+      const num = Number(inner);
+      if (!Number.isNaN(num) && inner !== '') months = Math.max(1, num);
+      else months = monthsForTier(inner);
+    }
+    const prof = findProfession(name);
+    if (!prof) throw new Error(`Профессия „${name}“ не найдена`);
+    if (months === null) months = Math.floor(Math.random() * 180) + 1;
+    out.push({ professionId: prof.id, months });
+  }
+  return out;
+}
+
+export function syncRevealed(character: Character, revealed: RevealedFlags): RevealedFlags {
+  const next: RevealedFlags = { ...revealed };
+  // remove keys for non-existent entries
+  const entryIds = new Set((character.professions || []).map((e) => e.entryId));
+  for (const k of Object.keys(next)) {
+    if (k.startsWith('professionAbility:')) {
+      const id = k.slice('professionAbility:'.length);
+      if (!entryIds.has(id)) delete next[k];
+    }
+  }
+  // remove keys for empty abilities
+  for (const e of character.professions || []) {
+    const ab = entryAbility(e);
+    const k = abilityKey(e);
+    if (!ab) delete next[k];
+  }
+  // expand old flat key
+  if (next['professionAbility']) {
+    delete next['professionAbility'];
+    for (const e of character.professions || []) {
+      const ab = entryAbility(e);
+      if (ab) next[abilityKey(e)] = true;
+    }
+  }
+  return next;
+}
+
+export function usedProfessionIds(players: any[]): Set<string> {
+  const s = new Set<string>();
+  for (const p of players) {
+    const ch = p?.character;
+    if (!ch) continue;
+    for (const e of ch.professions || []) s.add(e.professionId);
+  }
+  return s;
+}
+
+export function pickFreeProfession(used: Set<string>) {
+  const pool = PROFESSIONS.filter((p) => !used.has(p.id));
+  const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : PROFESSIONS[Math.floor(Math.random() * PROFESSIONS.length)];
+  return pick;
+}
