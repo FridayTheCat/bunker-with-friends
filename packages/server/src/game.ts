@@ -350,11 +350,53 @@ export class GameEngine {
       this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: профессия убрана`);
       return;
     }
-    if (key === 'hobby' || key === 'phobia') {
-      const cur = typeof ch[key] === 'string' ? ch[key] : ''
-      const parts = cur.split(', ').filter((v: string) => v !== valueToRemove)
-      ch[key] = parts.length > 0 ? parts.join(', ') : ''
-    } else if (key === 'степень болезни') {
+    if (key === 'hobby' || key === 'phobia' || key === 'health' || key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
+      const raw = String(valueToRemove);
+      const asNum = Number(raw);
+      if (!Number.isNaN(asNum) && raw.trim() !== '') {
+        const idx = asNum;
+        if (key === 'health') {
+          if (typeof ch.health === 'string') {
+            const existing = parseHealthString(ch.health);
+            const parts = existing.diagnoses.split(', ').filter(Boolean);
+            if (idx >= 0 && idx < parts.length) parts.splice(idx, 1);
+            const diag = parts.join(', ');
+            ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
+          }
+        } else if (key === 'hobby' || key === 'phobia') {
+          const cur = typeof ch[key] === 'string' ? ch[key] : '';
+          const parts = cur.split(', ').filter(Boolean);
+          if (idx >= 0 && idx < parts.length) {
+            parts.splice(idx, 1);
+            ch[key] = parts.length > 0 ? parts.join(', ') : '';
+          }
+        } else {
+          const cur = typeof ch[key] === 'string' ? ch[key] : '';
+          if (idx === 0 && cur !== '') ch[key] = '';
+        }
+        this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано по индексу ${idx}`);
+        return;
+      }
+      if (key === 'hobby' || key === 'phobia') {
+        const cur = typeof ch[key] === 'string' ? ch[key] : '';
+        const parts = cur.split(', ').filter((v: string) => v !== valueToRemove);
+        ch[key] = parts.length > 0 ? parts.join(', ') : '';
+      } else if (key === 'health') {
+        if (typeof ch.health === 'string') {
+          const existing = parseHealthString(ch.health);
+          const parts = existing.diagnoses.split(', ').filter((v: string) => v !== valueToRemove);
+          const diag = parts.join(', ');
+          ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
+        }
+      } else {
+        const existing = typeof ch[key] === 'string' ? ch[key] : '';
+        const parts = String(existing).split(', ').filter((v: string) => v !== valueToRemove);
+        ch[key] = parts.length > 0 ? parts.join(', ') : null;
+      }
+      this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`);
+      return;
+    }
+    if (key === 'степень болезни') {
       ch.healthSeverity = null
     } else if (key === 'степень фобии') {
       ch.phobia = updatePhobiaDegrees(toPhobiaString(ch.phobia as string | Phobia), 'лёгкая')
@@ -687,9 +729,41 @@ export class GameEngine {
       }
     }
     if (revealed.age || revealed.height) out.height = char.height ?? 0;
-    // expose professions array always for ability rendering (masked by revealed flags on client)
-        out.professions = char.professions || [];
+
+    const professions: any[] = char.professions || [];
+    const revealedAbility = professions.filter((e: any) => revealed['professionAbility:' + e.entryId] === true);
+    out.professions = revealedAbility.map((e: any) => {
+      const ability = getProfessionAbility(e.professionId, e.experienceMonths);
+      return {
+        entryId: e.entryId,
+        ability: ability ?? { name: '', description: '' },
+        professionId: revealed.profession === true ? e.professionId : null,
+        experienceMonths: revealed.profession === true ? e.experienceMonths : null
+      };
+    });
+    out.hiddenCounts = this.hiddenCounts(char, revealed);
     return out;
+  }
+
+  private hiddenCounts(char: any, revealed: any): Record<string, number> {
+    const counts: Record<string, number> = {};
+    const professions: any[] = char.professions || [];
+    counts.profession = professions.filter((e: any) => revealed['professionAbility:' + e.entryId] !== true).length;
+    const singleStrings: string[] = ['trait', 'bigInventory', 'backpack', 'fact'];
+    for (const k of ['hobby', 'phobia', 'health', ...singleStrings]) {
+      counts[k] = 0;
+      if (revealed[k] === true) continue;
+      let total = 0;
+      if (k === 'health') {
+        const existing = parseHealthString(typeof char.health === 'string' ? char.health : '');
+        total = existing.diagnoses.split(', ').filter((v: string) => v !== '').length;
+      } else {
+        const val = typeof char[k] === 'string' ? char[k] : '';
+        total = val.trim() !== '' ? val.split(', ').filter((v: string) => v !== '').length : 0;
+      }
+      counts[k] = total;
+    }
+    return counts;
   }
 }
 

@@ -262,8 +262,8 @@ async function case7(room) {
 
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', random: false } })
   await waitForView(room, p1, (v) => v.me.character.professions[0].experienceMonths === 100, 'p1 expert')
-  await waitForView(room, p2, (v) => v.players.some((pl) => pl.id === ids.p1 && pl.character.professions[0].experienceMonths === 100), 'p2 sees p1 expert')
-  await waitForView(room, host, (v) => v.players.some((pl) => pl.id === ids.p1 && pl.character.professions[0].experienceMonths === 100), 'host sees p1 expert')
+  await waitForView(room, p2, (v) => v.players.some((pl) => pl.id === ids.p1 && Number((pl.character || {}).hiddenCounts?.profession) >= 1), 'p2 sees hidden profession count')
+  await waitForView(room, host, (v) => v.players.some((pl) => pl.id === ids.p1 && Number((pl.character || {}).hiddenCounts?.profession) >= 1), 'host sees hidden profession count')
 
   const own = view(room, p1).me
   const entry = own.character.professions[0]
@@ -285,16 +285,25 @@ async function case7(room) {
   assert(!hostraw.includes(ability.name), 'host raw leaks ability name')
   assert(!hostraw.includes(ability.description), 'host raw leaks ability description')
 
-  // (б) masked character of the other player (and host) has no value of the hidden ability
+  // (б) masked character of the other player (and host): no entry without revealed ability key,
+  // no professionId/experienceMonths while the profession key is hidden, no ability values
   for (const [label, masked] of [['p2', p2masked], ['host', hostmasked]]) {
     assert(masked.revealed === undefined, label + ' masked character has no revealed field')
     assert(!JSON.stringify(masked).includes(ability.name), label + ' masked character leaks ability name')
     assert(!JSON.stringify(masked).includes(ability.description), label + ' masked character leaks ability description')
-    const maskedEntry = masked.professions.find((e) => e.entryId === entry.entryId)
-    assert(maskedEntry, label + ' masked character keeps the profession entry')
-    assert(maskedEntry.professionId === entry.professionId && maskedEntry.experienceMonths === entry.experienceMonths, label + ' masked entry keeps profession id and months')
-    assert(!('ability' in maskedEntry) && !('name' in maskedEntry) && !('description' in maskedEntry), label + ' masked entry carries no ability value')
+    const leaked = masked.professions.filter((e) => e.entryId === entry.entryId)
+    assert(leaked.length === 0, label + ' masked professions must not include entry without revealed ability key')
+    for (const e of masked.professions) {
+      assert(p2other.revealed?.['professionAbility:' + e.entryId] === true, label + ' masked entry must have revealed ability key')
+      assert(e.ability && typeof e.ability.name === 'string' && typeof e.ability.description === 'string', label + ' masked entry carries server ability')
+      assert(e.professionId === null && e.experienceMonths === null, label + ' masked entry hides profession id and months')
+    }
     assert(masked.profession === null, label + ' masked profession text is null')
+    assert(masked.hiddenCounts && typeof masked.hiddenCounts.profession === 'number', label + ' hiddenCounts.profession present')
+    assert(masked.hiddenCounts.profession === 1, label + ' hiddenCounts.profession === 1')
+    for (const k of ['hobby', 'phobia', 'health', 'trait', 'bigInventory', 'backpack', 'fact']) {
+      assert(Number.isInteger(masked.hiddenCounts[k]) && masked.hiddenCounts[k] >= 0, label + ' hiddenCounts.' + k + ' is a non-negative integer')
+    }
   }
 
   // (в) own map carries full profession entries and revealed flags per entry
@@ -342,8 +351,12 @@ async function case9(room) {
     await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: id(room, s), key: 'profession', value: '', random: true } })
   }
   await waitFor(() => {
-    const v = view(room, host)
-    return v.players.every((pl) => pl.character && pl.character.professions && pl.character.professions.length === 2)
+    let ok = true
+    for (const s of room.sockets.keys()) {
+      const v = view(room, s)
+      if (!v.me.character || !v.me.character.professions || v.me.character.professions.length !== 2) ok = false
+    }
+    return ok
   }, 'all have 2 professions')
 
   const used = new Set()

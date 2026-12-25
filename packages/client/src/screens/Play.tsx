@@ -432,7 +432,7 @@ function PlayView({ view }: { view: PlayerView }) {
                 const prof = (PROFESSIONS as any)?.find?.((p: any) => p.id === entry.professionId)
                 const profName = prof?.name ?? entry.professionId
                 const tierLabel = experienceLabel(entry.experienceMonths)
-                const ability = getProfessionAbility(entry.professionId, entry.experienceMonths)
+                const ability = entry.ability ?? getProfessionAbility(entry.professionId, entry.experienceMonths)
                 const isEmpty = ability === null
                 return (
                   <div key={key} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
@@ -579,7 +579,7 @@ function PlayView({ view }: { view: PlayerView }) {
                       <td className={`px-1.5 py-1 align-top break-words whitespace-normal ${excluded ? 'text-slate-500' : 'text-slate-300'}`}>
                         {(p.character?.professions || []).filter((e: any) => p.revealed?.['professionAbility:' + e.entryId]).map((e: any) => {
                           const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
-                          const ability = getProfessionAbility(e.professionId, e.experienceMonths)
+                          const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)
                           if (!ability) return null
                           return (
                             <div key={e.entryId} className="space-y-0.5 mb-2">

@@ -415,33 +415,53 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                   {(() => {
                     const p = players.find((x) => x.id === removeTarget)
                     if (!p || !p.character) return <p className="text-[10px] text-slate-500">персонаж не выдан</p>
-                    let val = ''
+                    const isSelf = p.id === me.id
+                    const revealed = isSelf || Boolean(p.revealed?.[removeKey as any])
+                    const hc = (p.character as any).hiddenCounts || {}
+                    const multiKeys: string[] = ['profession', 'hobby', 'phobia', 'health', 'trait', 'bigInventory', 'backpack', 'fact']
+                    const isMulti = multiKeys.includes(removeKey)
+                    const hiddenSlots = (label: string, n: number) => {
+                      const count = Math.max(0, Math.min(Number(n) || 0, 50))
+                      if (count === 0) return <p className="text-[10px] text-slate-500">нет значений</p>
+                      return (
+                        <div className="flex flex-wrap gap-1">
+                          {[...Array(count)].map((_, i) => (
+                            <span key={i} className="flex items-center gap-1 px-2 py-0.5 rounded border border-slate-600/50 bg-slate-800/30 text-slate-200 text-[10px]">
+                              <span>{label} {i + 1}</span>
+                              <button onClick={() => hostOnly(() => emit('host_action', { type: 'remove_characteristic_value', payload: { playerId: removeTarget!, key: removeKey, value: i } }))} className="text-slate-400 hover:text-acid-400 p-0.5">×</button>
+                            </span>
+                          ))}
+                        </div>
+                      )
+                    }
+                    const renderParts = (val: string) => {
+                      if (!val) return <p className="text-[10px] text-slate-500">нет значений</p>
+                      const parts = val.split(', ').filter(Boolean)
+                      return (
+                        <div className="flex flex-wrap gap-1">
+                          {parts.map((part: string) => (
+                            <span key={part} className="flex items-center gap-1 px-2 py-0.5 rounded border border-slate-600/50 bg-slate-800/30 text-slate-200 text-[10px]">
+                              <span>{part}</span>
+                              <button onClick={() => hostOnly(() => emit('host_action', { type: 'remove_characteristic_value', payload: { playerId: removeTarget!, key: removeKey, value: part } }))} className="text-slate-400 hover:text-acid-400 p-0.5">×</button>
+                            </span>
+                          ))}
+                        </div>
+                      )
+                    }
                     if (removeKey === 'profession') {
                       const entries = p.character.professions || []
-                      const isSelf = p.id === me.id
-                      if (isSelf || p.revealed?.profession) {
-                        val = entries.map((e: any) => {
+                      if (revealed) {
+                        const val = entries.map((e: any) => {
                           const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
                           return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
                         }).join(', ')
-                      } else {
-                        return <p className="text-[10px] text-slate-500">значения скрыты, записей: {entries.length}</p>
+                        return renderParts(val)
                       }
-                    } else {
-                      val = formatRemovalValue(p.character, removeKey)
+                      return hiddenSlots('Профессия', hc.profession)
                     }
-                    if (!val) return <p className="text-[10px] text-slate-500">нет значений</p>
-                    const parts = val.split(', ').filter(Boolean)
-                    return (
-                      <div className="flex flex-wrap gap-1">
-                        {parts.map((part: string) => (
-                          <span key={part} className="flex items-center gap-1 px-2 py-0.5 rounded border border-slate-600/50 bg-slate-800/30 text-slate-200 text-[10px]">
-                            <span>{part}</span>
-                            <button onClick={() => hostOnly(() => emit('host_action', { type: 'remove_characteristic_value', payload: { playerId: removeTarget!, key: removeKey, value: part } }))} className="text-slate-400 hover:text-acid-400 p-0.5">×</button>
-                          </span>
-                        ))}
-                      </div>
-                    )
+                    if (revealed) return renderParts(formatRemovalValue(p.character, removeKey))
+                    if (isMulti) return hiddenSlots(labels[removeKey] ?? removeKey, hc[removeKey])
+                    return <p className="text-[10px] text-slate-500">скрыто</p>
                   })()}
                 </div>
               )}
