@@ -158,6 +158,11 @@ export interface Room {
   finished: boolean;
   voting: boolean;
   finalTally: VoteTally | null;
+  preFinish?: {
+    revealed: Record<string, RevealedFlags>;
+    voting: boolean;
+    finalTally: VoteTally | null;
+  };
 }
 
 export interface PlayerViewSelf {

@@ -247,12 +247,15 @@ async function main() {
   assert((await clickButton('Закрыть')) === 'clicked', 'host drawer close not found')
   await waitFor('host drawer closed', async () => !/Игроки и карты/i.test(await bodyText()), 3000)
 
-  // Finish the game by eliminating down to seats
+  // Finish the game by eliminating down to seats, then finish_game (manual elimination alone no longer finishes)
   const bp1Id2 = await getId(guests[0])
   const bp2Id2 = await getId(guests[1])
   await call(host, 'manual_eliminate', { playerId: bp1Id2 })
   await waitFor('p1 eliminated', () => hostStates.get(host)?.players.find((p) => p.name === 'BP1')?.status === 'eliminated')
   await call(host, 'manual_eliminate', { playerId: bp2Id2 })
+  await waitFor('p2 eliminated', () => hostStates.get(host)?.players.find((p) => p.name === 'BP2')?.status === 'eliminated')
+  await waitFor('not finished at seats until finish_game', () => hostStates.get(host)?.finished === false, 5000)
+  await call(host, 'finish_game', {})
   await waitFor('game finished', () => hostStates.get(host)?.finished === true, 5000)
   await waitFor('host finished UI', async () => /Игра завершена/.test(await bodyText()), 5000)
   text = await bodyText()

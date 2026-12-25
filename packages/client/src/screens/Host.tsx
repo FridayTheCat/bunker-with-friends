@@ -193,9 +193,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     <p className="mt-1 text-[10px] text-slate-500">Раскрыто: {revealedMainCount(p.revealed)}/{mainKeys.length}</p>
                     <div className="mt-3 pt-2 border-t border-slate-800/50 flex flex-wrap gap-2">
                       {p.status === 'alive' ? (
-                        <button className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: p.id }))}>Исключить</button>
+                        <button className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" disabled={view.finished} title={view.finished ? 'Сначала отмените финал' : undefined} onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: p.id }))}>Исключить</button>
                       ) : (
-                        <button className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" onClick={() => hostOnly(() => emit('manual_return', { playerId: p.id }))}>Вернуть</button>
+                        <button className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" disabled={view.finished} title={view.finished ? 'Сначала отмените финал' : undefined} onClick={() => hostOnly(() => emit('manual_return', { playerId: p.id }))}>Вернуть</button>
                       )}
                     </div>
                     <div className="mt-3">
@@ -229,10 +229,24 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               {manualTarget && (
                 <div className="space-y-2 pt-2 border-t border-slate-800">
                   <p className="text-[11px] text-slate-400 mb-2">Цель: {players.find((p) => p.id === manualTarget)?.name}</p>
-                  <button className="w-full py-2 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: manualTarget }))}>Исключить вручную</button>
+                  <button className="w-full py-2 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" disabled={view.finished} title={view.finished ? 'Сначала отмените финал' : undefined} onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: manualTarget }))}>Исключить вручную</button>
                   <button className="w-full py-2 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" onClick={() => setManualTarget(null)}>Отмена</button>
                 </div>
               )}
+              <div className="panel p-4 space-y-3">
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Завершение партии</h3>
+                {view.finished ? (
+                  <>
+                    <button className="w-full py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" onClick={() => hostOnly(() => emit('undo_finish', {}))}>Отменить финал</button>
+                    <p className="text-[10px] text-slate-500">Доступно только после завершения игры</p>
+                  </>
+                ) : (
+                  <>
+                    <button className={`w-full py-2 text-xs border rounded ${alive.length > view.seats ? 'border-slate-700 text-slate-500 disabled:opacity-50' : 'border-acid-500/50 text-acid-400 hover:bg-acid-500/20'}`} disabled={alive.length > view.seats || view.finished} title={alive.length > view.seats ? 'Финал доступен, когда живых не больше мест' : undefined} onClick={() => hostOnly(() => emit('finish_game', {}))}>Завершить игру</button>
+                    <p className="text-[10px] text-slate-500">Доступно, когда живых не больше мест</p>
+                  </>
+                )}
+              </div>
               <p className="text-[10px] text-slate-500">Выберите игрока, затем выполните действие.</p>
             </div>
             <div className="panel p-4 space-y-3">

@@ -1,4 +1,4 @@
-import type { Room, Player, PlayerView, HostView, PlayerViewOther, VoteTally, Phobia, HealthSeverity, PhobiaDegree } from '@bunker/shared';
+import type { Room, Player, PlayerView, HostView, PlayerViewOther, VoteTally, Phobia, HealthSeverity, PhobiaDegree, RevealedFlags } from '@bunker/shared';
 import {
   DEFAULT_SETTINGS, REVEAL_KEYS, seatsFor, newRevealedFlags,
   generateCharacter, randomPick, PROFESSIONS, experienceLabel, generateCatastrophe,
@@ -137,43 +137,77 @@ export class GameEngine {
   manualEliminate(room: Room, hostId: string, playerId: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
-    if (room.finished) throw new Error('Игра уже завершена');
+    if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(playerId);
     if (!p) throw new Error('Игрок не найден');
     if (p.status !== 'alive') throw new Error('Игрок уже исключён');
     p.status = 'eliminated';
     this.rm.log(room, hostId, 'Исключён', `${p.name} (${playerId})`);
 
-    const alive = this.alivePlayers(room);
-    if (alive.length <= room.seats) {
-      room.finished = true;
-      room.voting = false;
-      for (const a of alive) {
-        for (const k of REVEAL_KEYS) a.revealed[k] = true;
-        a.revealed.height = true;
-        for (const e of (a.character as any)?.professions || []) {
-          a.revealed['professionAbility:' + e.entryId] = true;
-        }
-        a.revealed = syncRevealed(a.character as any, a.revealed) as any;
-      }
-      this.rm.log(room, hostId, 'Игра завершена', `Выжили: ${alive.map(a => a.name).join(', ')}`);
-    } else {
-      this.maybeAutoEndVoting(room, hostId);
-    }
+    this.maybeAutoEndVoting(room, hostId);
   }
 
   manualReturn(room: Room, hostId: string, playerId: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Сначала отмените финал');
     const p = room.players.get(playerId);
     if (!p || p.status !== 'eliminated') throw new Error('Игрок не исключён');
     p.status = 'alive';
-    if (room.finished && this.alivePlayers(room).length > room.seats) {
-      room.finished = false;
-      this.rm.log(room, hostId, 'Игра продолжается', `${p.name} возвращён`);
-    } else {
-      this.rm.log(room, hostId, 'Возвращение в лагерь', p.name);
+    this.rm.log(room, hostId, 'Возвращение в лагерь', p.name);
+  }
+
+  finishGame(room: Room, hostId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра уже завершена');
+    const alive = this.alivePlayers(room);
+    if (alive.length > room.seats) throw new Error('Финал доступен, когда живых не больше мест');
+
+    const snapshot: Record<string, RevealedFlags> = {};
+    for (const p of room.players.values()) {
+      snapshot[p.id] = { ...p.revealed };
     }
+    room.preFinish = {
+      revealed: snapshot,
+      voting: room.voting,
+      finalTally: room.finalTally
+    };
+
+    room.finished = true;
+    room.voting = false;
+
+    for (const p of room.players.values()) {
+      const flags = p.revealed as any;
+      for (const k of REVEAL_KEYS) flags[k] = true;
+      flags.height = true;
+      if (p.character) {
+        for (const e of p.character.professions || []) {
+          flags['professionAbility:' + e.entryId] = true;
+        }
+      }
+      p.revealed = syncRevealed(p.character as any, p.revealed as any) as any;
+    }
+
+    this.rm.log(room, hostId, 'Финал игры', `Выжили: ${alive.map((a) => a.name).join(', ')}`);
+  }
+
+  undoFinish(room: Room, hostId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.finished) throw new Error('Игра не завершена');
+    if (!room.preFinish) throw new Error('Нет сохранённого финала для отмены');
+
+    const { revealed: snapshot, voting, finalTally } = room.preFinish;
+    for (const [pid, flags] of Object.entries(snapshot)) {
+      const p = room.players.get(pid);
+      if (p) p.revealed = flags;
+    }
+    room.voting = voting;
+    room.finalTally = finalTally;
+    room.finished = false;
+    room.preFinish = undefined;
+
+    this.rm.log(room, hostId, 'Финал отменён', 'Игра продолжается');
   }
 
   startVoting(room: Room, hostId: string): void {
@@ -233,6 +267,7 @@ export class GameEngine {
   setCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, value: string, entryIndex?: number | 'all'): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(playerId);
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
     const ch = p.character as any;
@@ -347,6 +382,7 @@ export class GameEngine {
   addCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, value?: string, random: boolean = false): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(playerId);
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
     if (!isMultiKey(key)) throw new Error(`Характеристика „${key}“ одиночная, используйте установку значения`);
@@ -464,6 +500,7 @@ export class GameEngine {
   voteX2(room: Room, hostId: string, voterId: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(voterId);
     if (!p) throw new Error('Игрок не найден');
     p._voteWeight = 2;
@@ -473,6 +510,7 @@ export class GameEngine {
   voteBan(room: Room, hostId: string, voterId: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(voterId);
     if (!p) throw new Error('Игрок не найден');
     p._voteBanned = true;
@@ -485,6 +523,7 @@ export class GameEngine {
   resetVoteEffect(room: Room, hostId: string, voterId: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(voterId);
     if (!p) throw new Error('Игрок не найден');
     p._voteWeight = 1;
@@ -495,6 +534,7 @@ export class GameEngine {
   removeCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, valueToRemove: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(playerId);
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
     const ch = p.character as any;
@@ -597,6 +637,7 @@ export class GameEngine {
   randomizeCharacteristic(room: Room, hostId: string, playerId: string, key: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(playerId);
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
     const ch = p.character;
@@ -695,6 +736,7 @@ export class GameEngine {
   swapCharacteristic(room: Room, hostId: string, playerIdA: string, playerIdB: string, key: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
     const a = room.players.get(playerIdA);
     const b = room.players.get(playerIdB);
@@ -745,6 +787,7 @@ export class GameEngine {
   setVote(room: Room, hostId: string, voterId: string, targetId: string | null): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
     const voter = room.players.get(voterId);
     if (!voter) throw new Error('Игрок не найден');
     if (targetId === null) { room.votes.delete(voterId); voter.voteTarget = null; }
@@ -759,6 +802,7 @@ export class GameEngine {
 
   editBunker(room: Room, hostId: string, field: string, value: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (room.finished) throw new Error('Игра завершена');
     const b = room.bunker as unknown as Record<string, unknown>;
     if (!(field in b)) throw new Error('Поле бункера не найдено');
     b[field] = value;
