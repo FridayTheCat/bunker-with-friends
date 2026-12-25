@@ -47,6 +47,11 @@ function PlayView({ view }: { view: PlayerView }) {
   const me = view.me
   const ch = me.character
   const aliveOthers = view.players.filter((p) => p.status === 'alive')
+  const nonEmptyProfKeys = (ch?.professions || []).filter((e: any) => {
+    const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)
+    return ability !== null
+  }).map((e: any) => 'professionAbility:' + e.entryId)
+  const abilityKeys = [...specialKeys, ...nonEmptyProfKeys]
   const playerById = new Map<string, typeof me | (typeof view.players)[number]>();
   playerById.set(me.id, me);
   for (const p of view.players) playerById.set(p.id, p);
@@ -120,7 +125,27 @@ function PlayView({ view }: { view: PlayerView }) {
     const toHide = specialKeys.filter((k) => me.revealed[k])
     if (toHide.length === 0) return
     socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
-      if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия характеристик')
+      if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия')
+    })
+  }
+
+  const revealAllAbilities = () => {
+    setError('')
+    if (!canAct) return
+    const hidden = abilityKeys.filter((k) => !me.revealed[k])
+    if (hidden.length === 0) return
+    socket.emit('reveal', { keys: hidden }, (res: any) => {
+      if (!res?.ok) setError(res?.error ?? 'Ошибка раскрытия')
+    })
+  }
+
+  const hideAllAbilities = () => {
+    setError('')
+    if (!canAct || abilityKeys.length === 0) return
+    const toHide = abilityKeys.filter((k) => me.revealed[k])
+    if (toHide.length === 0) return
+    socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
+      if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия')
     })
   }
 
@@ -389,14 +414,14 @@ function PlayView({ view }: { view: PlayerView }) {
             <div className="flex items-center justify-between gap-3 mb-3">
               <h2 className="text-xs font-bold text-slate-400 uppercase">Ваши возможности</h2>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-slate-500">Раскрыто: {([...specialKeys, ...(me.character?.professions || []).map((e: any) => 'professionAbility:' + e.entryId)].filter((k) => me.revealed[k as keyof RevealedFlags])).length}/{2 + (me.character?.professions || []).filter((e: any) => true).length}</span>
-                {canAct && specialKeys.some((k) => !me.revealed[k]) && (
-                  <button onClick={revealAllSpecial} className="px-2 py-0.5 text-[11px] border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20">
+                <span className="text-[10px] text-slate-500">Раскрыто: {abilityKeys.filter((k) => me.revealed[k as keyof RevealedFlags]).length}/{abilityKeys.length}</span>
+                {canAct && abilityKeys.some((k) => !me.revealed[k]) && (
+                  <button onClick={revealAllAbilities} className="px-2 py-0.5 text-[11px] border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20">
                     Раскрыть всё
                   </button>
                 )}
-                {canAct && specialKeys.some((k) => me.revealed[k]) && (
-                  <button onClick={hideAllRevealedSpecial} className="px-2 py-0.5 text-[11px] border border-slate-600 rounded text-slate-300 hover:border-acid-500">
+                {canAct && abilityKeys.some((k) => me.revealed[k]) && (
+                  <button onClick={hideAllAbilities} className="px-2 py-0.5 text-[11px] border border-slate-600 rounded text-slate-300 hover:border-acid-500">
                     Скрыть всё
                   </button>
                 )}
@@ -410,16 +435,16 @@ function PlayView({ view }: { view: PlayerView }) {
                 return (
                   <div key={k} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
                     <div className="flex items-center justify-between mb-2">
-                      <span className={`${shown ? 'text-orange-400' : 'text-slate-500'} text-sm font-bold`}>{specialLabels[k]}</span>
+                      <span className="text-orange-400 text-sm font-bold">{specialLabels[k]}</span>
                       {canAct && (
                         <button className="px-2 py-0.5 text-xs border border-slate-600 rounded text-slate-300 hover:border-acid-500" onClick={() => toggleReveal(k)}>
                           {shown ? 'скрыть' : 'раскрыть'}
                         </button>
                       )}
                     </div>
-                    {shown && card && (
+                    {card && (
                       <div className="space-y-1">
-                        <div className="text-sm font-semibold text-acid-400">{card.name}</div>
+                        <div className="text-sm font-semibold text-orange-400">{card.name}</div>
                         <div className="text-xs text-slate-300 break-words">{card.description}</div>
                       </div>
                     )}
@@ -573,6 +598,14 @@ function PlayView({ view }: { view: PlayerView }) {
                           <div className="space-y-0.5">
                             <div className={`text-xs font-bold ${excluded ? 'text-slate-600' : 'text-orange-400'}`}>{card1.name}</div>
                             <div className={`text-[10px] ${excluded ? 'text-slate-500' : 'text-slate-300'} break-words`}>{card1.description}</div>
+                          </div>
+                        ) : <span className="text-slate-500"></span>}
+                      </td>
+                      <td className={`px-1.5 py-1 align-top break-words whitespace-normal ${excluded ? 'text-slate-500' : 'text-slate-300'}`}>
+                        {card2 ? (
+                          <div className="space-y-0.5">
+                            <div className={`text-xs font-bold ${excluded ? 'text-slate-600' : 'text-orange-400'}`}>{card2.name}</div>
+                            <div className={`text-[10px] ${excluded ? 'text-slate-500' : 'text-slate-300'} break-words`}>{card2.description}</div>
                           </div>
                         ) : <span className="text-slate-500"></span>}
                       </td>
