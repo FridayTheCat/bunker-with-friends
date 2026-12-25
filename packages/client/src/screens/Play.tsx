@@ -577,11 +577,19 @@ function PlayView({ view }: { view: PlayerView }) {
                         ) : <span className="text-slate-500"></span>}
                       </td>
                       <td className={`px-1.5 py-1 align-top break-words whitespace-normal ${excluded ? 'text-slate-500' : 'text-slate-300'}`}>
-                        {(p.character?.professions || []).filter((e: any) => p.revealed?.['professionAbility:' + e.entryId]).map((e: any) => {
-                          const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
-                          const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)
-                          if (!ability) return null
-                          return (
+{(p.character?.professions || []).filter((e: any) => p.revealed?.['professionAbility:' + e.entryId]).map((e: any) => {
+  const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
+  const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)
+  if (!ability) {
+    const tierLabel = experienceLabel(e.experienceMonths)
+    return (
+      <div key={e.entryId} className="space-y-0.5 mb-2">
+        {p.revealed?.profession && <div className="text-[10px] text-slate-500">{prof?.name ?? e.professionId} ({tierLabel})</div>}
+        <div className={`text-xs font-bold ${excluded ? 'text-slate-600' : 'text-orange-400'}`}>Нет способности при стаже {tierLabel}</div>
+      </div>
+    )
+  }
+  return (
                             <div key={e.entryId} className="space-y-0.5 mb-2">
                               {p.revealed?.profession && <div className="text-[10px] text-slate-500">{prof?.name ?? e.professionId} ({experienceLabel(e.experienceMonths)})</div>}
                               <div className={`text-xs font-bold ${excluded ? 'text-slate-600' : 'text-orange-400'}`}>{ability.name}</div>
