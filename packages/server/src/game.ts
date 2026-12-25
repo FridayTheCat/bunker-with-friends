@@ -261,14 +261,21 @@ export class GameEngine {
       const parts = splitList(value).filter(Boolean);
       const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
       const bodyBuild = existing.bodyBuild;
-      const diags = parts.map((part) => {
-        const m = part.match(/^(.+?)\s*\(([^)]+)\)$/);
-        const name = m ? m[1].trim() : part.trim();
-        const sev = m ? m[2].trim() : undefined;
-        if (!DIAGNOSES.includes(name)) throw new Error(`Диагноз „${name}“ не найден`);
-        if (sev && !HEALTH_SEVERITIES.includes(sev as HealthSeverity)) throw new Error(`Степень „${sev}“ некорректна`);
-        return sev ? `${name} (${sev})` : name;
-      });
+      const existingDiags = splitList(existing.diagnoses).filter(Boolean);
+      const isCurrentlyHealthy = existingDiags.length === 1 && existingDiags[0] === HEALTHY_TEXT;
+      let diags: string[];
+      if (parts.length === 0) {
+        diags = [HEALTHY_TEXT];
+      } else {
+        diags = parts.map((part) => {
+          const m = part.match(/^(.+?)\s*\(([^)]+)\)$/);
+          const name = m ? m[1].trim() : part.trim();
+          const sev = m ? m[2].trim() : undefined;
+          if (!DIAGNOSES.includes(name)) throw new Error(`Диагноз „${name}“ не найден`);
+          if (sev && !HEALTH_SEVERITIES.includes(sev as HealthSeverity)) throw new Error(`Степень „${sev}“ некорректна`);
+          return sev ? `${name} (${sev})` : name;
+        });
+      }
       const diag = diags.join(', ');
       ch.health = bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
     } else if (key === 'телосложение') {
@@ -285,12 +292,43 @@ export class GameEngine {
     } else if (key === 'стаж') {
       const m = Number(value);
       const applyMonths = !Number.isNaN(m) ? Math.max(1, m) : monthsForTier(value);
-      ch.professions = (ch.professions || []).map((e: any) => ({ ...e, experienceMonths: applyMonths }));
+      const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex);
+      if (applyIdx >= 0 && (!ch.professions || applyIdx >= ch.professions.length)) {
+        throw new Error(`Индекс записи professions вне диапазона`);
+      }
+      ch.professions = (ch.professions || []).map((e: any, i: number) => {
+        if (applyIdx === -1 || i === applyIdx) return { ...e, experienceMonths: applyMonths };
+        return e;
+      });
       p.revealed = syncRevealed(ch, p.revealed) as any;
     } else if (key === 'степень болезни') {
-      ch.healthSeverity = value as HealthSeverity;
+      const sev = value as HealthSeverity;
+      if (!HEALTH_SEVERITIES.includes(sev)) throw new Error(`Степень „${sev}“ некорректна`);
+      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
+      const parts = splitList(existing.diagnoses);
+      if (parts.length === 0) throw new Error('Нет диагнозов для изменения степени');
+      const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex);
+      if (applyIdx >= 0 && (applyIdx < 0 || applyIdx >= parts.length)) throw new Error('Индекс диагноза вне диапазона');
+      const updated = parts.map((e, i) => {
+        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sev})`);
+        return e;
+      });
+      const diag = updated.join(', ');
+      ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
+      ch.healthSeverity = sev;
     } else if (key === 'степень фобии') {
-      ch.phobia = updatePhobiaDegrees(toPhobiaString(ch.phobia as string | Phobia), value as PhobiaDegree);
+      const deg = value as PhobiaDegree;
+      if (!PHOBIA_DEGREES.includes(deg)) throw new Error(`Степень фобии „${deg}“ некорректна`);
+      const cur = toPhobiaString(typeof ch.phobia === 'string' ? ch.phobia : (ch.phobia as any)?.name ?? '');
+      const parts = splitList(cur);
+      if (parts.length === 0) throw new Error('Нет фобий для изменения степени');
+      const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex);
+      if (applyIdx >= 0 && (applyIdx < 0 || applyIdx >= parts.length)) throw new Error('Индекс фобии вне диапазона');
+      const updated = parts.map((e, i) => {
+        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|выраженная|паническая)\)/, `(${deg})`);
+        return e;
+      });
+      ch.phobia = updated.join(', ');
     } else if (key === 'рост') {
       const m = Number(value);
       if (!Number.isFinite(m) || m < 1) throw new Error(`Рост „${value}“ некорректен`);
@@ -592,10 +630,66 @@ export class GameEngine {
       const entries = ch.professions || [];
       ch.professions = entries.map((e) => ({ ...e, experienceMonths: rollDifferentMonths(e.experienceMonths) }));
       p.revealed = syncRevealed(ch, p.revealed);
+    } else if (isMultiKey(key)) {
+      this.randomizeMultiCharacteristic(room, p, ch as any, key);
     } else {
       randomizeCharacteristic(ch, key);
     }
     this.rm.log(room, hostId, 'Рандомизация характеристики', `${p.name}: ${key}`);
+  }
+
+  private randomizeMultiCharacteristic(room: Room, p: any, ch: any, key: string): void {
+    const current = typeof ch[key] === 'string' ? ch[key] : '';
+    const parts = splitList(current).filter(Boolean);
+    const count = parts.length || 1;
+
+    const used = new Set<string>();
+    for (const pp of room.players.values()) {
+      if (pp.id === p.id) continue;
+      const curVal = typeof (pp.character as any)?.[key] === 'string' ? (pp.character as any)[key] : '';
+      for (const part of splitList(curVal)) {
+        const pr = key === 'hobby' ? parseHobbyText(part) : (key === 'phobia' ? parsePhobiaText(part) : null);
+        used.add(pr ? pr.name : part.trim());
+      }
+    }
+
+    const newParts: string[] = [];
+    const r = () => Math.random();
+    for (let i = 0; i < count; i++) {
+      let val: string;
+      let attempts = 0;
+      do {
+        if (key === 'hobby') {
+          const m = Math.floor(r() * 60) + 1;
+          val = `${randomPick(HOBBIES)} (${hobbyLabel(m)})`;
+        } else if (key === 'phobia') {
+          val = `${randomPick(PHOBIAS)} (${randomPick(PHOBIA_DEGREES)})`;
+        } else if (key === 'health') {
+          val = `${randomPick(DIAGNOSES)} (${randomPick(HEALTH_SEVERITIES)})`;
+        } else if (key === 'trait') {
+          val = randomPick(TRAITS);
+        } else if (key === 'bigInventory') {
+          val = randomPick(BIG_INVENTORY);
+        } else if (key === 'backpack') {
+          val = randomPick(BACKPACK);
+        } else {
+          val = randomPick(FACTS);
+        }
+        attempts++;
+        if (attempts > 200) throw new Error(`Не удалось сгенерировать уникальные значения для ${key}`);
+      } while (used.has(val));
+      newParts.push(val);
+      used.add(val);
+    }
+
+    if (key === 'health') {
+      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
+      const bodyBuild = existing.bodyBuild;
+      const diag = newParts.join(', ');
+      ch.health = bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
+    } else {
+      ch[key] = joinList(newParts);
+    }
   }
 
   swapCharacteristic(room: Room, hostId: string, playerIdA: string, playerIdB: string, key: string): void {

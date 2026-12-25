@@ -491,6 +491,74 @@ async function case17(room) {
   assert(Number(view(room, host).players.find((pl) => pl.id === ids.p1).character.hiddenCounts?.bigInventory) === 3, 'hiddenCounts.bigInventory === 3')
 }
 
+async function case18(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+  const shared = require('@bunker/shared')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург (36), Терапевт (12)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 2, '2 professions')
+  const profs = view(room, p1).me.character.professions
+  const firstMonths = profs[0].experienceMonths
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '50', entryIndex: 1, random: false } })
+  await waitForView(room, p1, (v) => {
+    const p = v.me.character.professions
+    return p.length === 2 && p[1].experienceMonths === 50 && p[0].experienceMonths === firstMonths
+  }, 'стаж второй профессии изменен, первая не затронута')
+}
+
+async function case19(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+  const shared = require('@bunker/shared')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая), Астма (средняя)', random: false } })
+  await waitForView(room, p1, (v) => shared.splitList(v.me.character.health).length === 2, '2 diagnoses')
+  const health = view(room, p1).me.character.health
+  const diags = shared.splitList(health)
+  const firstSev = diags[0].match(/\((.*?)\)/)[1]
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'степень болезни', value: 'тяжелая', entryIndex: 0, random: false } })
+  await waitForView(room, p1, (v) => {
+    const d = shared.splitList(v.me.character.health)
+    return d.length === 2 && d[0].includes('(тяжелая)') && d[1].includes('(средняя)')
+  }, 'степень первого диагноза изменена, второй не затронут')
+}
+
+async function case20(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'start healthy')
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.includes('Близорукость'), 'health has diagnosis')
+  const afterDiag = view(room, p1).me.character.health
+  assert(!afterDiag.startsWith('идеально здоров'), 'healthy marker removed on diagnosis add')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'back to healthy')
+}
+
+async function case21(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+  const shared = require('@bunker/shared')
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Мыловарение (Продвинутый)', random: false } })
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Рыболовные сети (Новичок)', random: false } })
+  await waitForView(room, p1, (v) => shared.splitList(v.me.character.hobby).length === 2, '2 hobbies')
+
+  await callRaw(host, 'host_action', { type: 'randomize_characteristic', payload: { playerId: ids.p1, key: 'hobby', random: true } })
+  await waitForView(room, p1, (v) => shared.splitList(v.me.character.hobby).length === 2, 'hobby count preserved after randomize')
+  const hobbies = shared.splitList(view(room, p1).me.character.hobby)
+  assert(hobbies[0] !== hobbies[1], 'hobby values are unique')
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -510,6 +578,10 @@ async function main() {
     { name: '15. добавление в gender даёт ошибку одиночной характеристики', fn: case15 },
     { name: '16. удаление gender даёт ошибку', fn: case16 },
     { name: '17. hiddenCounts.trait равен числу частей', fn: case17 },
+    { name: '18. стаж второй профессии по entryIndex без затрагивания первой', fn: case18 },
+    { name: '19. степень первого диагноза по entryIndex без затрагивания второго', fn: case19 },
+    { name: '20. переход здоровый → диагноз → здоровый', fn: case20 },
+    { name: '21. рандомизация hobby сохраняет число записей и уникальность', fn: case21 },
   ]
 
   for (const c of cases) {
