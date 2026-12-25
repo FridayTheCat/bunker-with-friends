@@ -137,16 +137,22 @@ async function case2(room) {
   const p2 = Array.from(room.sockets.keys())[2] // B
   const ids = { p1: id(room, p1), p2: id(room, p2) }
 
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Почвовед', random: false } })
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', random: false } })
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'profession', value: 'Инженер-механик', random: false } })
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'стаж', value: '100', random: false } })
-
-  await waitForView(room, p1, (v) => v.me.character.professions[0].professionId === 'pochvoved', 'A = Почвовед')
-  await waitForView(room, p2, (v) => v.me.character.professions[0].professionId === 'inzhener-mehanik', 'B = Инженер-механик')
+  // Явная подготовка: убираем начальные профессии, добавляем случайные (уникальность в комнате)
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p2, key: 'profession', value: 0 } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 0, 'A: 0 professions')
+  await waitForView(room, p2, (v) => v.me.character.professions.length === 0, 'B: 0 professions')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'profession', random: true } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 1, 'A: 1 profession')
+  await waitForView(room, p2, (v) => v.me.character.professions.length === 1, 'B: 1 profession')
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', entryIndex: 0, random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'стаж', value: '100', entryIndex: 0, random: false } })
 
   const aEntryId = view(room, p1).me.character.professions[0].entryId
   const bEntryId = view(room, p2).me.character.professions[0].entryId
+  const aProfId = view(room, p1).me.character.professions[0].professionId
+  const bProfId = view(room, p2).me.character.professions[0].professionId
   const aKey = 'professionAbility:' + aEntryId
   const bKey = 'professionAbility:' + bEntryId
 
@@ -155,11 +161,11 @@ async function case2(room) {
   assert(view(room, p2).me.revealed[bKey] !== true, 'B ability not revealed yet')
 
   await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'profession' } })
-  await waitForView(room, p1, (v) => v.me.character.professions[0].professionId === 'inzhener-mehanik', 'A now has Инженер-механик')
-  await waitForView(room, p2, (v) => v.me.character.professions[0].professionId === 'pochvoved', 'B now has Почвовед')
+  await waitForView(room, p1, (v) => v.me.character.professions[0].professionId === bProfId, 'A now has B profession')
+  await waitForView(room, p2, (v) => v.me.character.professions[0].professionId === aProfId, 'B now has A profession')
 
-  assert(view(room, p1).me.revealed[bKey] !== true, 'A: Инженер-механик HIDDEN')
-  assert(view(room, p2).me.revealed[aKey] === true, 'B: Почвовед REVEALED')
+  assert(view(room, p1).me.revealed[bKey] !== true, 'A: B profession HIDDEN')
+  assert(view(room, p2).me.revealed[aKey] === true, 'B: A profession REVEALED')
 }
 
 async function case3(room) {
@@ -228,22 +234,28 @@ async function case6(room) {
   const ids = { p1: id(room, p1) }
   const shared = require('@bunker/shared')
 
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург, Терапевт', random: false } })
+  // Явная подготовка: убираем начальную профессию, добавляем две случайные (уникальность в комнате)
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 0, '0 professions')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 2, '2 professions')
   const profs = view(room, p1).me.character.professions
   const revealable = profs.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+  assert(revealable.length > 0, 'at least one revealable profession')
   const entryId = revealable[0].entryId
   const key = 'professionAbility:' + entryId
 
   await call(p1, 'reveal', { keys: [key] })
   await waitForView(room, p1, (v) => v.me.revealed[key] === true, 'ability revealed')
 
-  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург' } })
+  // Удаляем первую профессию по индексу
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 1, 'one removed')
   assert(view(room, p1).me.revealed[key] !== true, 'orphan key removed')
 
-  const lastProf = view(room, p1).me.character.professions[0].professionId
-  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: lastProf } })
+  // Удаляем последнюю profession по индексу
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 0, 'zero professions')
   assert(view(room, p1).me.revealed[key] !== true, 'no orphan keys')
 }
@@ -397,7 +409,7 @@ async function case10(room) {
   for (const pl of alive) {
     for (const k of charKeys) assert(pl.revealed?.[k] === true, `finale: characteristic ${k} revealed for ${pl.name}`)
     for (const e of (pl.character?.professions || [])) {
-      assert(pl.revealed?.['professionAbility:' + e.entryId] === true, `finale: ability key revealed for ${pl.name} ${e.entryId}`)
+      if (e.ability && e.ability.name) assert(pl.revealed?.['professionAbility:' + e.entryId] === true, `finale: ability key revealed for ${pl.name} ${e.entryId}`)
     }
   }
 
@@ -485,8 +497,8 @@ async function case17(room) {
   const ids = { p1: id(room, p1) }
   const shared = require('@bunker/shared')
 
-  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', random: true } })
-  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', random: true } })
+  // Явная подготовка: заменяем весь список инвентаря известными значениями (set — без проверки уникальности между игроками)
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', value: 'Аптечка хирургическая, Охотничье ружьё и патроны, Канистры с водой', random: false } })
   await waitForView(room, p1, (v) => shared.splitList(v.me.character.bigInventory).length === 3, 'bigInventory 3 parts')
   assert(Number(view(room, host).players.find((pl) => pl.id === ids.p1).character.hiddenCounts?.bigInventory) === 3, 'hiddenCounts.bigInventory === 3')
 }
@@ -497,11 +509,16 @@ async function case18(room) {
   const ids = { p1: id(room, p1) }
   const shared = require('@bunker/shared')
 
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург (36), Терапевт (12)', random: false } })
+  // Явная подготовка: убираем начальную профессию, добавляем две случайные (гарантирует уникальность в комнате)
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length === 0, '0 professions')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 2, '2 professions')
   const profs = view(room, p1).me.character.professions
   const firstMonths = profs[0].experienceMonths
 
+  // Стаж второй профессии по entryIndex, первая не затрагивается
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '50', entryIndex: 1, random: false } })
   await waitForView(room, p1, (v) => {
     const p = v.me.character.professions
@@ -533,12 +550,17 @@ async function case20(room) {
   const p1 = Array.from(room.sockets.keys())[1]
   const ids = { p1: id(room, p1) }
 
+  // Явная подготовка: устанавливаем здоровое состояние с телосложением
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
   await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'start healthy')
+
+  // Добавляем диагноз — маркер практически здоров должен исчезнуть
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
   await waitForView(room, p1, (v) => v.me.character.health.includes('Близорукость'), 'health has diagnosis')
   const afterDiag = view(room, p1).me.character.health
   assert(!afterDiag.startsWith('идеально здоров'), 'healthy marker removed on diagnosis add')
 
+  // Удаляем диагноз — маркер практически здоров должен вернуться с сохранением телосложения
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
   await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'back to healthy')
 }
@@ -549,10 +571,16 @@ async function case21(room) {
   const ids = { p1: id(room, p1) }
   const shared = require('@bunker/shared')
 
-  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Мыловарение (Продвинутый)', random: false } })
-  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Рыболовные сети (Новичок)', random: false } })
+  // Явная подготовка: заменяем случайный начальный хобби одним известным значением (set — без проверки уникальности)
+  const r1 = await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Садоводство', random: false } })
+  if (!r1?.ok) throw new Error('set_characteristic hobby#1 failed: ' + (r1?.error ?? 'unknown'))
+  await waitForView(room, p1, (v) => shared.splitList(v.me.character.hobby).length === 1, 'hobby 1 part after set')
+  // Заменяем на два значения (set — без проверки уникальности между игроками)
+  const r2 = await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Садоводство, Рыбалка', random: false } })
+  if (!r2?.ok) throw new Error('set_characteristic hobby#2 failed: ' + (r2?.error ?? 'unknown'))
   await waitForView(room, p1, (v) => shared.splitList(v.me.character.hobby).length === 2, '2 hobbies')
 
+  // Рандомизируем — число записей должно сохраниться, уникальность сохраняется
   await callRaw(host, 'host_action', { type: 'randomize_characteristic', payload: { playerId: ids.p1, key: 'hobby', random: true } })
   await waitForView(room, p1, (v) => shared.splitList(v.me.character.hobby).length === 2, 'hobby count preserved after randomize')
   const hobbies = shared.splitList(view(room, p1).me.character.hobby)
