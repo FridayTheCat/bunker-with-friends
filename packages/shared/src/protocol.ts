@@ -53,6 +53,22 @@ export type UpdateSettingsInput = z.infer<typeof UpdateSettingsSchema>;
 export const HostActionSchema = z.object({ type: z.string().min(1), payload: z.record(z.unknown()) });
 export type HostActionInput = z.infer<typeof HostActionSchema>;
 
+export const SetCharacteristicSchema = z.object({
+  playerId: z.string().min(1),
+  key: z.string().min(1),
+  value: z.string(),
+  entryIndex: z.union([z.number().int(), z.literal('all')]).optional()
+});
+export type SetCharacteristicInput = z.infer<typeof SetCharacteristicSchema>;
+
+export const AddCharacteristicSchema = z.object({
+  playerId: z.string().min(1),
+  key: z.string().min(1),
+  value: z.string().optional(),
+  random: z.boolean().optional()
+});
+export type AddCharacteristicInput = z.infer<typeof AddCharacteristicSchema>;
+
 export type ClientToServerEvents = {
   join: JoinRoomInput;
   reconnect: ReconnectInput;

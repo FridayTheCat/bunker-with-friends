@@ -250,7 +250,9 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
             ge.randomizeCharacteristic(cur.room, cur.player.id, pid, key);
           }
         } else if (input.type === 'set_characteristic') {
-          ge.setCharacteristicValue(cur.room, cur.player.id, String(input.payload.playerId), String(input.payload.key), String(input.payload.value), input.payload.random === true);
+          ge.setCharacteristicValue(cur.room, cur.player.id, String(input.payload.playerId), String(input.payload.key), String(input.payload.value), input.payload.entryIndex as number | 'all' | undefined);
+        } else if (input.type === 'add_characteristic') {
+          ge.addCharacteristicValue(cur.room, cur.player.id, String(input.payload.playerId), String(input.payload.key), input.payload.value != null ? String(input.payload.value) : undefined, input.payload.random === true);
         } else if (input.type === 'vote_x2') {
           ge.voteX2(cur.room, cur.player.id, String(input.payload.voterId));
         } else if (input.type === 'vote_ban') {

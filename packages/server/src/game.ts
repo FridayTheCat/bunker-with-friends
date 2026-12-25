@@ -4,12 +4,13 @@ import {
   generateCharacter, randomPick, PROFESSIONS, experienceLabel, generateCatastrophe,
   randomizeCharacteristic, TRAITS, BUILDS, HEALTHY_TEXT, DIAGNOSES, HEALTH_SEVERITIES,
   HOBBIES, hobbyLabel, PHOBIAS, PHOBIA_DEGREES, BIG_INVENTORY, BACKPACK, FACTS, SPECIAL_CARDS,
-  randomCharacteristicValue,   randomDiagnosisValue, shuffle, parseHealthString, isPerfectlyHealthy,
+  randomCharacteristicValue, randomDiagnosisValue, shuffle, parseHealthString, isPerfectlyHealthy,
   stripHealthyIfDiagnosed, updatePhobiaDegrees, updateHealthSeverities, toPhobiaString,
-  getProfessionById, getProfessionByName, getProfessionAbility, formatProfessionAbility, getExperienceTier
+  getProfessionById, getProfessionByName, getProfessionAbility, formatProfessionAbility, getExperienceTier,
+  splitList, joinList, isMultiKey, MULTI_KEYS, parseHobbyText, parsePhobiaText
 } from '@bunker/shared';
 import { RoomManager } from './room';
-import { usedProfessionIds, pickFreeProfession, makeEntry, syncRevealed, parseProfessionInput, monthsForTier, findProfession } from './professionOps';
+import { usedProfessionIds, pickFreeProfession, pickFreeHobby, pickFreeBigInventory, makeEntry, syncRevealed, parseProfessionInput, monthsForTier, findProfession } from './professionOps';
 
 type CharKey = keyof ReturnType<typeof newRevealedFlags>;
 
@@ -229,68 +230,197 @@ export class GameEngine {
     this.rm.log(room, hostId, active ? 'Голосование сброшено' : 'Голоса очищены после итогов', 'Можно начать новый круг');
   }
 
-  setCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, value: string, random: boolean): void {
+  setCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, value: string, entryIndex?: number | 'all'): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
     const p = room.players.get(playerId);
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
-    const ch = p.character as any
-    const newValue = random ? randomCharacteristicValue(key) : value
+    const ch = p.character as any;
 
-    if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
+    if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа');
     if (key.startsWith('professionAbility:')) throw new Error('Возможность профессии вычисляется из профессии и стажа')
     if (key === 'profession') {
-      if (random) {
-        const used = usedProfessionIds(Array.from(room.players.values()));
-        const pick = pickFreeProfession(used);
-        if (!pick) throw new Error('Профессии в комнате закончились');
-        const entry = makeEntry(pick.id, Math.floor(Math.random() * 180) + 1);
-        ch.professions = [...(ch.professions || []), entry];
-      } else if (value && value.trim() !== '') {
-        const parsed = parseProfessionInput(value);
-        const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id));
-        for (const x of parsed) {
-          if (used.has(x.professionId)) throw new Error(`Профессия „${getProfessionById(x.professionId)?.name ?? x.professionId}“ уже занята другим игроком`);
-        }
-        ch.professions = parsed.map((x) => makeEntry(x.professionId, x.months));
-      } else {
-        throw new Error('Укажите профессию')
+      if (!value || value.trim() === '') throw new Error('Укажите профессию');
+      const parsed = parseProfessionInput(value);
+      const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id));
+      for (const x of parsed) {
+        if (used.has(x.professionId)) throw new Error(`Профессия „${getProfessionById(x.professionId)?.name ?? x.professionId}“ уже занята другим игроком`);
       }
+      ch.professions = parsed.map((x: any) => makeEntry(x.professionId, x.months));
       p.revealed = syncRevealed(ch, p.revealed) as any;
     } else if (key === 'hobby' || key === 'phobia') {
-      const cur = typeof ch[key] === 'string' ? ch[key] : ''
-      const parts = cur.split(', ').filter((v: string) => v !== newValue)
-      ch[key] = parts.length > 0 ? parts.join(', ') : ''
+      const parts = splitList(value).filter(Boolean);
+      if (parts.length === 0) throw new Error(`Укажите ${key}`);
+      for (const part of parts) {
+        const parsed = key === 'hobby' ? parseHobbyText(part) : parsePhobiaText(part);
+        const list = key === 'hobby' ? HOBBIES : PHOBIAS;
+        if (!list.includes(parsed.name)) throw new Error(`„${parsed.name}“ не найден`);
+      }
+      ch[key] = joinList(parts);
+    } else if (key === 'health') {
+      const parts = splitList(value).filter(Boolean);
+      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
+      const bodyBuild = existing.bodyBuild;
+      const diags = parts.map((part) => {
+        const m = part.match(/^(.+?)\s*\(([^)]+)\)$/);
+        const name = m ? m[1].trim() : part.trim();
+        const sev = m ? m[2].trim() : undefined;
+        if (!DIAGNOSES.includes(name)) throw new Error(`Диагноз „${name}“ не найден`);
+        if (sev && !HEALTH_SEVERITIES.includes(sev as HealthSeverity)) throw new Error(`Степень „${sev}“ некорректна`);
+        return sev ? `${name} (${sev})` : name;
+      });
+      const diag = diags.join(', ');
+      ch.health = bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
+    } else if (key === 'телосложение') {
+      const build = value.trim();
+      if (!BUILDS.includes(build)) throw new Error(`Телосложение „${build}“ не найдено`);
+      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
+        ch.health = `${existing.diagnoses} · телосложение: ${build}`;
+    } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
+      const parts = splitList(value).filter(Boolean);
+      if (key === 'bigInventory') {
+        for (const part of parts) if (!BIG_INVENTORY.includes(part)) throw new Error(`„${part}“ не найден`);
+      }
+      ch[key] = joinList(parts);
     } else if (key === 'стаж') {
       const m = Number(value);
       const applyMonths = !Number.isNaN(m) ? Math.max(1, m) : monthsForTier(value);
       ch.professions = (ch.professions || []).map((e: any) => ({ ...e, experienceMonths: applyMonths }));
       p.revealed = syncRevealed(ch, p.revealed) as any;
     } else if (key === 'степень болезни') {
-      ch.healthSeverity = null
+      ch.healthSeverity = value as HealthSeverity;
     } else if (key === 'степень фобии') {
-      ch.phobia = updatePhobiaDegrees(toPhobiaString(ch.phobia as string | Phobia), 'лёгкая')
-    } else if (key === 'телосложение') {
-      if (typeof ch.health === 'string') {
-        const { diagnoses } = parseHealthString(ch.health)
-        ch.health = diagnoses
-      }
-    } else if (key === 'health') {
-      // Remove one diagnosis but KEEP body build (independence)
-      if (typeof ch.health === 'string') {
-        const existing = parseHealthString(ch.health)
-        const parts = existing.diagnoses.split(', ').filter((v: string) => v !== newValue)
-        const diag = parts.join(', ')
-        ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag
-      }
+      ch.phobia = updatePhobiaDegrees(toPhobiaString(ch.phobia as string | Phobia), value as PhobiaDegree);
     } else if (key === 'рост') {
-      ch.height = 0
+      const m = Number(value);
+      if (!Number.isFinite(m) || m < 1) throw new Error(`Рост „${value}“ некорректен`);
+      ch.height = m;
     } else if (key === 'orientation') {
-      ch.orientation = ''
+      ch.orientation = value;
+    } else if (key === 'gender') {
+      if (value !== 'm' && value !== 'f') throw new Error(`Пол „${value}“ некорректен`);
+      ch.gender = value;
     } else {
-      throw new Error(`Характеристика „${key}“ недоступна для редактирования`)
+      throw new Error(`Характеристика „${key}“ недоступна для редактирования`);
     }
-    this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${newValue}'`);
+    this.rm.log(room, hostId, 'Характеристика установлена', `${p.name}: ${key} = '${value}'`);
+  }
+
+  addCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, value?: string, random: boolean = false): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const p = room.players.get(playerId);
+    if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
+    if (!isMultiKey(key)) throw new Error(`Характеристика „${key}“ одиночная, используйте установку значения`);
+    const ch = p.character as any;
+
+    let entry: string;
+    if (random) {
+      if (key === 'profession') {
+        const used = usedProfessionIds(Array.from(room.players.values()));
+        const pick = pickFreeProfession(used);
+        if (!pick) throw new Error('Профессии в комнате закончились');
+        ch.professions = [...(ch.professions || []), makeEntry(pick.id, Math.floor(Math.random() * 180) + 1)];
+        p.revealed = syncRevealed(ch, p.revealed) as any;
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`);
+        return;
+      }
+      if (key === 'hobby') {
+        const used = new Set<string>();
+        for (const pp of room.players.values()) {
+          if (pp.id === p.id) continue;
+          for (const part of splitList(typeof pp.character?.hobby === 'string' ? pp.character.hobby : '')) {
+            const pr = parseHobbyText(part);
+            used.add(pr.name);
+          }
+        }
+        const pick = pickFreeHobby(used);
+        if (!pick) throw new Error('Хобби закончились');
+        const cur = typeof ch.hobby === 'string' ? ch.hobby : '';
+        const parts = splitList(cur);
+        parts.push(`${pick} (${hobbyLabel(Math.floor(Math.random() * 60) + 1)})`);
+        ch.hobby = joinList(parts);
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick}'`);
+        return;
+      }
+      if (key === 'bigInventory') {
+        const used = new Set<string>();
+        for (const pp of room.players.values()) {
+          if (pp.id === p.id) continue;
+          for (const part of splitList(typeof pp.character?.bigInventory === 'string' ? pp.character.bigInventory : '')) used.add(part);
+        }
+        const pick = pickFreeBigInventory(used);
+        if (!pick) throw new Error('Крупный инвентарь закончился');
+        const cur = typeof ch.bigInventory === 'string' ? ch.bigInventory : '';
+        const parts = splitList(cur);
+        parts.push(pick);
+        ch.bigInventory = joinList(parts);
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick}'`);
+        return;
+      }
+      entry = randomCharacteristicValue(key);
+    } else {
+      if (!value || value.trim() === '') throw new Error(`Укажите значение для ${key}`);
+      entry = value.trim();
+    }
+
+    if (key === 'profession') {
+      const parsed = parseProfessionInput(entry);
+      const used = usedProfessionIds(Array.from(room.players.values()));
+      for (const x of parsed) {
+        if (used.has(x.professionId)) throw new Error(`Профессия „${getProfessionById(x.professionId)?.name ?? x.professionId}“ уже занята другим игроком`);
+      }
+      ch.professions = [...(ch.professions || []), ...parsed.map((x: any) => makeEntry(x.professionId, x.months))];
+      p.revealed = syncRevealed(ch, p.revealed) as any;
+    } else if (key === 'hobby' || key === 'phobia') {
+      const parsed = key === 'hobby' ? parseHobbyText(entry) : parsePhobiaText(entry);
+      const list = key === 'hobby' ? HOBBIES : PHOBIAS;
+      if (!list.includes(parsed.name)) throw new Error(`„${parsed.name}“ не найден`);
+      const allUsed = new Set<string>();
+      for (const pp of room.players.values()) {
+        if (pp.id === p.id) continue;
+        const cur = typeof pp.character?.[key] === 'string' ? pp.character[key] : '';
+        for (const part of splitList(cur)) {
+          const pr = key === 'hobby' ? parseHobbyText(part) : parsePhobiaText(part);
+          allUsed.add(pr.name);
+        }
+      }
+      if (allUsed.has(parsed.name)) throw new Error(`„${parsed.name}“ уже взято другим игроком`);
+      const cur = typeof ch[key] === 'string' ? ch[key] : '';
+      const parts = splitList(cur);
+      const stored = key === 'hobby' ? `${parsed.name} (${(parsed as { level: string }).level})` : `${parsed.name} (${(parsed as { degree: PhobiaDegree }).degree})`;
+      parts.push(stored);
+      ch[key] = joinList(parts);
+    } else if (key === 'health') {
+      const m = entry.match(/^(.+?)\s*\(([^)]+)\)$/);
+      const name = m ? m[1].trim() : entry.trim();
+      const sev = m ? m[2].trim() : undefined;
+      if (!DIAGNOSES.includes(name)) throw new Error(`Диагноз „${name}“ не найден`);
+      if (sev && !HEALTH_SEVERITIES.includes(sev as HealthSeverity)) throw new Error(`Степень „${sev}“ некорректна`);
+      const stored = sev ? `${name} (${sev})` : name;
+      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
+      const parts = splitList(existing.diagnoses);
+      parts.push(stored);
+      const diag = parts.join(', ');
+      ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
+    } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
+      if (key === 'bigInventory') {
+        if (!BIG_INVENTORY.includes(entry)) throw new Error(`„${entry}“ не найден`);
+        const allUsed = new Set<string>();
+        for (const pp of room.players.values()) {
+          if (pp.id === p.id) continue;
+          for (const part of splitList(typeof pp.character?.[key] === 'string' ? pp.character[key] : '')) allUsed.add(part);
+        }
+        if (allUsed.has(entry)) throw new Error(`„${entry}“ уже взято другим игроком`);
+      }
+      const cur = typeof ch[key] === 'string' ? ch[key] : '';
+      const parts = splitList(cur);
+      parts.push(entry);
+      ch[key] = joinList(parts);
+    } else {
+      throw new Error(`Характеристика „${key}“ недоступна для добавления`);
+    }
+    this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${entry}'`);
   }
 
   voteX2(room: Room, hostId: string, voterId: string): void {
@@ -331,6 +461,8 @@ export class GameEngine {
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
     const ch = p.character as any;
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа');
+    const singleKeys = ['gender', 'age', 'height', 'orientation', 'телосложение', 'стаж', 'степень болезни', 'степень фобии'];
+    if (singleKeys.includes(key)) throw new Error(`Характеристика „${key}“ не может быть удалена`);
     if (key === 'profession') {
       const profs = ch.professions || [];
       let targetIdx = -1;
@@ -444,11 +576,13 @@ export class GameEngine {
       for (const e of entries) used.add(e.professionId);
       if (entries.length === 0) {
         const pick = pickFreeProfession(used);
+        if (!pick) throw new Error('Профессии в комнате закончились');
         used.add(pick.id);
         ch.professions = [makeEntry(pick.id, rollDifferentMonths(0))];
       } else {
         ch.professions = entries.map((e) => {
           const pick = pickFreeProfession(used);
+          if (!pick) throw new Error('Профессии в комнате закончились');
           used.add(pick.id);
           return { entryId: e.entryId, professionId: pick.id, experienceMonths: rollDifferentMonths(e.experienceMonths) };
         });

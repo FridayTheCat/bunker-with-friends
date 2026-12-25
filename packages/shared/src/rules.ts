@@ -484,7 +484,7 @@ export function parsePhobiaText(text: string): { name: string; degree: PhobiaDeg
   return { name, degree }
 }
 
-function splitEntries(s: string): string[] { return String(s ?? '').split(', ').filter(Boolean) }
+function splitEntries(s: string): string[] { return splitList(s) }
 
 export function toPhobiaString(p: string | Phobia): string {
   return typeof p === 'string' ? p : `${p.name} (${p.degree})`
@@ -745,6 +745,22 @@ export const REVEAL_KEYS: (keyof RevealedFlags)[] = [
   'gender','age','orientation','trait','profession','health','hobby',
   'phobia','bigInventory','backpack','fact','specialCard','specialCard2'
 ];
+
+export const MULTI_KEYS: string[] = [
+  'profession', 'hobby', 'phobia', 'health', 'trait', 'bigInventory', 'backpack', 'fact'
+];
+
+export function isMultiKey(key: string): boolean {
+  return MULTI_KEYS.includes(key);
+}
+
+export function splitList(s: string): string[] {
+  return String(s ?? '').split(', ').filter(Boolean);
+}
+
+export function joinList(parts: string[]): string {
+  return parts.join(', ');
+}
 
 export function characterTextValue(char: Character, key: string): string {
   const textFields = ['profession','health','bigInventory','backpack','fact','стаж','степень болезни']

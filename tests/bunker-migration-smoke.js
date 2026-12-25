@@ -207,7 +207,7 @@ async function case5(room) {
   const p1 = Array.from(room.sockets.keys())[1]
   const ids = { p1: id(room, p1) }
 
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: '', random: true } })
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 2, 'random add -> 2')
 
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург', random: false } })
@@ -348,7 +348,7 @@ async function case9(room) {
   const host = room.host
 
   for (const s of room.sockets.keys()) {
-    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: id(room, s), key: 'profession', value: '', random: true } })
+    await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: id(room, s), key: 'profession', random: true } })
   }
   await waitFor(() => {
     let ok = true
@@ -441,6 +441,56 @@ async function case12(room) {
   assert(!('cardRequests' in v), 'no cardRequests field')
 }
 
+async function case13(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+  const shared = require('@bunker/shared')
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'trait', value: 'Молчаливый' } })
+  await waitForView(room, p1, (v) => shared.splitList(v.me.character.trait).length === 2, 'trait has 2 parts')
+  await waitForView(room, host, (v) => Number(v.players.find((pl) => pl.id === ids.p1).character.hiddenCounts?.trait) === 2, 'hiddenCounts.trait === 2')
+}
+
+async function case14(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'trait', value: 'Молчаливый' } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'trait', value: 'Любопытный' } })
+  await waitForView(room, p1, (v) => v.me.character.trait === 'Любопытный', 'trait replaced')
+  assert(Number(view(room, host).players.find((pl) => pl.id === ids.p1).character.hiddenCounts?.trait) === 1, 'hiddenCounts.trait === 1 after replace')
+}
+
+async function case15(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await assertFail(callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'gender', value: 'm' } }), 'add to single gender', 'одиночная')
+}
+
+async function case16(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  await assertFail(callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'gender', value: 'm' } }), 'remove single gender', 'не может быть удалена')
+}
+
+async function case17(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+  const shared = require('@bunker/shared')
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', random: true } })
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', random: true } })
+  await waitForView(room, p1, (v) => shared.splitList(v.me.character.bigInventory).length === 3, 'bigInventory 3 parts')
+  assert(Number(view(room, host).players.find((pl) => pl.id === ids.p1).character.hiddenCounts?.bigInventory) === 3, 'hiddenCounts.bigInventory === 3')
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -455,6 +505,11 @@ async function main() {
     { name: '10. Финал раскрывает все ключи способностей живых', fn: case10 },
     { name: '11. voteX2, voteBan, сброс эффектов после голосования', fn: case11 },
     { name: '12. apply_card/reject_card отвергаются, нет поля cardRequests', fn: case12 },
+    { name: '13. добавление текстом в trait дописывает вторую черту', fn: case13 },
+    { name: '14. установка текстом в trait заменяет список целиком', fn: case14 },
+    { name: '15. добавление в gender даёт ошибку одиночной характеристики', fn: case15 },
+    { name: '16. удаление gender даёт ошибку', fn: case16 },
+    { name: '17. hiddenCounts.trait равен числу частей', fn: case17 },
   ]
 
   for (const c of cases) {
