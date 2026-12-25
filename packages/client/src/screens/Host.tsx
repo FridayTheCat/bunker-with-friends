@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-import type { PlayerView, RevealedFlags } from '@bunker/shared'
-import { characterTextValue, experienceLabel, parseHealthString, PROFESSIONS } from '@bunker/shared'
+import type { Player, PlayerView, RevealedFlags } from '@bunker/shared'
+import { characterTextValue, experienceLabel, parseHealthString, PROFESSIONS, SPECIAL_CARDS, getProfessionAbility } from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
 import { useSocket } from '../hooks/useSocket'
 
@@ -32,6 +32,74 @@ const attributeKeys: string[] = ['стаж', 'степень болезни', '�
 const charValue = (ch: any, key: string) => (ch ? characterTextValue(ch, key) : '—')
 const revealedCount = (flags: RevealedFlags) => keys.filter((k) => flags[k]).length
 const revealedMainCount = (flags: RevealedFlags) => mainKeys.filter((k) => flags[k]).length
+
+const getCard = (id: string | null | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
+
+const renderPlayerAbilities = (p: Player, isMe: boolean) => {
+  const ch = p.character
+  if (!ch) return null
+  const excluded = p.status === 'eliminated'
+  const cards = [
+    { field: 'specialCard' as const, idField: 'specialCardId' as const, label: 'Спец. возможность 1' },
+    { field: 'specialCard2' as const, idField: 'specialCardId2' as const, label: 'Спец. возможность 2' },
+  ]
+  const mutedDim = excluded ? 'text-slate-600' : 'text-slate-500'
+  const cardEls = cards.map(({ field, idField, label }) => {
+    const shown = isMe || !!p.revealed[field]
+    const cardId = (ch as any)[idField] ?? (ch as any)[field]
+    const card = getCard(cardId)
+    return (
+      <div key={field} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2">
+        <div className="text-[10px] font-bold text-slate-400 mb-1">{label}</div>
+        {shown && card ? (
+          <div className="space-y-0.5">
+            <div className={`text-xs font-bold text-orange-400 ${excluded ? 'text-slate-600' : ''}`}>{card.name}</div>
+            <div className={`text-[10px] ${mutedDim} break-words`}>{card.description}</div>
+          </div>
+        ) : (
+          <div className={`text-[10px] ${mutedDim}`}>скрыто</div>
+        )}
+      </div>
+    )
+  })
+  const profEls = (ch.professions || []).map((e: any) => {
+    const shown = isMe || !!p.revealed['professionAbility:' + e.entryId]
+    if (!shown) return null
+    const ability = isMe ? (e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)) : e.ability
+    const isEmpty = !ability || ability.name === ''
+    let signature: string | null = null
+    if (e.professionName && e.tierLabel) {
+      signature = `${e.professionName} (${e.tierLabel})`
+    } else if (e.professionId) {
+      const prof = PROFESSIONS.find((x) => x.id === e.professionId)
+      const tierLabel = e.experienceMonths != null ? experienceLabel(e.experienceMonths) : '—'
+      signature = prof ? `${prof.name} (${tierLabel})` : `${e.professionId} (${tierLabel})`
+    }
+    const muted = excluded ? 'text-slate-600' : 'text-orange-400'
+    return (
+      <div key={e.entryId} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2">
+        {signature && <div className={`text-[10px] ${mutedDim}`}>{signature}</div>}
+        {isEmpty ? (
+          <div className={`text-xs ${mutedDim}`}>Нет способности при стаже {experienceLabel(e.experienceMonths ?? 0)}</div>
+        ) : (
+          <div className="space-y-0.5">
+            <div className={`text-xs font-bold ${muted}`}>{ability.name}</div>
+            <div className={`text-[10px] ${mutedDim} break-words`}>{ability.description}</div>
+          </div>
+        )}
+      </div>
+    )
+  })
+  return (
+    <div className="mt-3 pt-2 border-t border-slate-800/50 space-y-2">
+      <h3 className="text-[10px] font-bold text-slate-400 uppercase">Возможности</h3>
+      <div className="space-y-2">
+        {cardEls}
+        {profEls.filter(Boolean)}
+      </div>
+    </div>
+  )
+}
 
 const formatRemovalValue = (ch: any, key: string): string => {
   if (!ch) return ''
@@ -191,6 +259,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       </div>
                     ) : <p className="text-slate-500 text-xs">персонаж не выдан</p>}
                     <p className="mt-1 text-[10px] text-slate-500">Раскрыто: {revealedMainCount(p.revealed)}/{mainKeys.length}</p>
+                    {renderPlayerAbilities(p, p.id === me.id)}
                     <div className="mt-3 pt-2 border-t border-slate-800/50 flex flex-wrap gap-2">
                       {p.status === 'alive' ? (
                         <button className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" disabled={view.finished} title={view.finished ? 'Сначала отмените финал' : undefined} onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: p.id }))}>Исключить</button>

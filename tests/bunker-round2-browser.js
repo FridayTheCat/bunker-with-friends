@@ -499,6 +499,52 @@ async function main() {
     console.log('  ok: case 5 редактирование через панель ведущего (установка/добавление черты + удаление по слоту)')
   }
 
+  // ---------- Case X: хост-панель — мини-блок «Возможности» в карточках игроков ----------
+  {
+    const bp1Socket = guests[0].socket
+    const bp1Id = await getId(guests[0])
+    const bp1Full = guestStates.get(bp1Socket).me.character
+    const card1 = shared.SPECIAL_CARDS.find((c) => c.id === bp1Full.specialCardId)
+    const card2 = shared.SPECIAL_CARDS.find((c) => c.id === bp1Full.specialCardId2)
+    assert(card1 && card2, 'caseX: у BP1 две спецкарты')
+    // гость раскрывает первую спецкарту
+    await call(bp1Socket, 'reveal', { keys: ['specialCard'] })
+    await waitFor('caseX bp1 card1 revealed', () => {
+      const v = guestStates.get(bp1Socket)
+      return v && v.me && v.me.revealed && v.me.revealed.specialCard === true
+    }, 5000)
+    // гость раскрывает способность первой профессии (если она не пустая)
+    const prof0 = (bp1Full.professions || []).find((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+    if (prof0) {
+      await call(bp1Socket, 'reveal', { keys: ['professionAbility:' + prof0.entryId] })
+      await waitFor('caseX bp1 prof ability revealed', () => {
+        const v = guestStates.get(bp1Socket)
+        return v && v.me && v.me.revealed && v.me.revealed['professionAbility:' + prof0.entryId] === true
+      }, 5000)
+    }
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await openHostDrawer()
+    await waitFor('caseX host drawer', async () => /Игроки и карты/i.test(await bodyText()), 5000)
+    const mini = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /BP1/.test(x.innerText || '') && [...x.querySelectorAll('h3')].some((h) => h.textContent.trim() === 'Возможности'))
+      if (!p) return 'nocard'
+      const text = p.innerText || ''
+      return { text, hasCard1: text.includes(${JSON.stringify(card1.name)}), hasCard2: text.includes(${JSON.stringify(card2.name)}) }
+    })()`)
+    assert(mini !== 'nocard', 'caseX: карточка BP1 не найдена в хост-панели')
+    assert(mini !== 'noabilities', 'caseX: мини-блок «Возможности» не найден в карточке BP1')
+    assert(mini.hasCard1, `caseX: название раскрытой спецкарты должно быть в мини-блоке, текст: ${(mini.text || '').slice(0, 300)}`)
+    assert(!mini.hasCard2, `caseX: название нераскрытой спецкарты не должно быть в мини-блоке, текст: ${(mini.text || '').slice(0, 300)}`)
+    if (prof0) {
+      const ab = shared.getProfessionAbility(prof0.professionId, prof0.experienceMonths)
+      if (ab) assert((mini.text || '').includes(ab.name), `caseX: способность ${ab.name} должна быть в мини-блоке, текст: ${(mini.text || '').slice(0, 300)}`)
+    }
+    await closeHostDrawer()
+    console.log('  ok: case X мини-блок «Возможности» в карточке игрока хост-панели')
+  }
+
   // ---------- Case 6: ручной финал с отменой и блокировкой изменений ----------
   {
     const bp1Id2 = await getId(guests[0])
