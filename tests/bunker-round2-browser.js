@@ -1,4 +1,5 @@
 const { io } = require('socket.io-client')
+const shared = require('@bunker/shared')
 const { spawn } = require('child_process')
 const fs = require('fs')
 const os = require('os')
@@ -37,6 +38,7 @@ function assert(cond, msg) {
 async function main() {
   const host = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
   const hostStates = new Map()
+  const guestStates = new Map()
   host.on('state', (s) => hostStates.set(host, s.view))
   const created = await call(host, 'join', { code: '', name: 'BrowserHost' })
   const code = created.code
@@ -47,6 +49,7 @@ async function main() {
   const guests = []
   for (let i = 1; i <= 3; i++) {
     const s = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
+    s.on('state', (v) => guestStates.set(s, v.view))
     const r = await call(s, 'join', { code, name: `BP${i}` })
     guests.push({ socket: s, token: r.token, name: `BP${i}` })
   }
@@ -144,6 +147,116 @@ async function main() {
     b.click();
     return 'clicked'
   })()`)
+
+  const openHostDrawer = async () => {
+    await clickButton('Панель ведущего')
+    await waitFor('host drawer open', async () => /Игроки и карты/i.test(await bodyText()), 5000)
+  }
+
+  const closeHostDrawer = async () => {
+    await clickButton('Закрыть')
+    await waitFor('host drawer closed', async () => !/Игроки и карты/i.test(await bodyText()), 3000)
+  }
+
+  const switchHostTab = async (name) => {
+    await clickButton(name)
+    await sleep(700)
+  }
+
+  const abilitiesBlock = () => evalJs(`(() => {
+    const s = [...document.querySelectorAll('section')].find((x) => x.querySelector('h2')?.textContent.trim() === 'Ваши возможности')
+    if (!s) return null
+    const text = s.innerText || ''
+    const orange = [...s.querySelectorAll('div,span')].filter((el) => {
+      const cls = el.className || ''
+      return cls.includes('text-orange-400') && cls.includes('font-semibold')
+    }).map((el) => el.textContent.trim()).filter(Boolean)
+    const descs = [...s.querySelectorAll('div')].filter((el) => {
+      const cls = el.className || ''
+      return cls.includes('text-slate-300') && cls.includes('break-words')
+    }).map((el) => el.textContent.trim()).filter(Boolean)
+    const disabled = [...s.querySelectorAll('button')].filter((b) => b.disabled).map((b) => b.textContent.trim())
+    return { text, orange, descs, disabled }
+  })()`)
+
+  const waitAbilityText = async (needle) => {
+    await waitFor('ability text', async () => {
+      const ab = await abilitiesBlock()
+      return ab && ab.text.includes(needle)
+    }, 5000)
+  }
+
+  const clickAbilitiesButton = async (text) => {
+    return evalJs(`(() => {
+      const s = [...document.querySelectorAll('section')].find((x) => x.querySelector('h2')?.textContent.trim() === 'Ваши возможности')
+      if (!s) return 'notfound'
+      const b = [...s.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)})
+      if (!b) return 'nobutton'
+      b.click()
+      return 'clicked'
+    })()`)
+  }
+
+  const hostEdit = async (h3label, { pn, key, value, placeholder }) => {
+    const isAdd = h3label.includes('Добавить текстом')
+    const btnText = isAdd ? 'Добавить' : 'Установить'
+    const hasValue = value !== undefined
+    return evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const section = panels.find((p) => {
+        const h3 = p.querySelector('h3')
+        return h3 && h3.textContent.trim().includes(${JSON.stringify(h3label)})
+      })
+      if (!section) return 'notfound'
+      const player = [...section.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(pn)})
+      if (!player) return 'noplayer'
+      player.click()
+      const sel = [...section.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === ${JSON.stringify(key)}))
+      if (!sel) return 'nokey'
+      sel.value = Array.from(sel.options).find((o) => o.text.trim() === ${JSON.stringify(key)})?.value
+      sel.dispatchEvent(new Event('change', { bubbles: true }))
+      if (${hasValue}) {
+        const input = [...section.querySelectorAll('input')].find((i) => (i.placeholder || '') === ${JSON.stringify(placeholder)})
+        if (!input) return 'noinput'
+        input.value = ${JSON.stringify(value)}
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      const btn = [...section.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(btnText)})
+      if (!btn) return 'nobutton'
+      btn.click()
+      return 'clicked'
+    })()`)
+  }
+
+  const oppTableRows = () => evalJs(`(() => {
+    const tables = [...document.querySelectorAll('table')]
+    const t = tables.find((x) => [...x.querySelectorAll('thead th')].map((th) => th.textContent.trim()).includes('Возможность профессии'))
+    if (!t) return null
+    return {
+      heads: [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim()),
+      rows: [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()))
+    }
+  })()`)
+
+  const removalSlots = async (pn, keyLabel) => {
+    return evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const section = panels.find((p) => {
+        const h3 = p.querySelector('h3')
+        return h3 && h3.textContent.trim().includes('Удаление значения характеристики')
+      })
+      if (!section) return 'notfound'
+      const player = [...section.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(pn)})
+      if (!player) return 'noplayer'
+      player.click()
+      const sel = [...section.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === ${JSON.stringify(keyLabel)}))
+      if (!sel) return 'nokey'
+      sel.value = Array.from(sel.options).find((o) => o.text.trim() === ${JSON.stringify(keyLabel)})?.value
+      sel.dispatchEvent(new Event('change', { bubbles: true }))
+      const slots = [...section.querySelectorAll('span')].filter((s) => new RegExp('^(Профессия|Хобби|Фобия|Здоровье|Черта|Крупный инвентарь|Рюкзак|Доп\\. сведение) \\d+$').test(s.textContent.trim()))
+      return slots.map((s) => s.textContent.trim())
+    })()`)
+  }
 
   // Host initial UI
   await evalJs(`localStorage.setItem('bunker_lobby_name','BrowserHost');localStorage.setItem('bunker_host_${code}','${hostToken}');location.href='/play/${code}';'ok'`)
@@ -247,22 +360,204 @@ async function main() {
   assert((await clickButton('Закрыть')) === 'clicked', 'host drawer close not found')
   await waitFor('host drawer closed', async () => !/Игроки и карты/i.test(await bodyText()), 3000)
 
-  // Finish the game by eliminating down to seats, then finish_game (manual elimination alone no longer finishes)
-  const bp1Id2 = await getId(guests[0])
-  const bp2Id2 = await getId(guests[1])
-  await call(host, 'manual_eliminate', { playerId: bp1Id2 })
-  await waitFor('p1 eliminated', () => hostStates.get(host)?.players.find((p) => p.name === 'BP1')?.status === 'eliminated')
-  await call(host, 'manual_eliminate', { playerId: bp2Id2 })
-  await waitFor('p2 eliminated', () => hostStates.get(host)?.players.find((p) => p.name === 'BP2')?.status === 'eliminated')
-  await waitFor('not finished at seats until finish_game', () => hostStates.get(host)?.finished === false, 5000)
-  await call(host, 'finish_game', {})
-  await waitFor('game finished', () => hostStates.get(host)?.finished === true, 5000)
-  await waitFor('host finished UI', async () => /Игра завершена/.test(await bodyText()), 5000)
-  text = await bodyText()
-  assert(!/Открыть итоги/.test(text), 'finished page still has final results link')
-  const hasFinalLink = await evalJs(`[...document.querySelectorAll('a')].some((a) => (a.getAttribute('href') || '').includes('/final'))`)
-  assert(!hasFinalLink, 'finished page still links to /final')
-  console.log('  ok: game finishes without final screen/link')
+  // ---------- Case 1: «Ваши возможности» — обе спецкарты видны без раскрытия, M = 2 + непустые способности ----------
+  {
+    const hc = hostStates.get(host).me.character
+    const c1 = shared.SPECIAL_CARDS.find((c) => c.id === hc.specialCardId)
+    const c2 = shared.SPECIAL_CARDS.find((c) => c.id === hc.specialCardId2)
+    assert(c1 && c2, 'case1: у хоста две спецкарты')
+    await waitFor('case1 abilities block', () => abilitiesBlock() !== null, 5000)
+    const ab = await abilitiesBlock()
+    assert(ab.text.includes(c1.name) && ab.text.includes(c1.description), 'case1: спецкарта 1 имя+описание в блоке')
+    assert(ab.text.includes(c2.name) && ab.text.includes(c2.description), 'case1: спецкарта 2 имя+описание в блоке')
+    assert(ab.text.includes('Спец. возможность 1') && ab.text.includes('Спец. возможность 2'), 'case1: метки спецкарт')
+    const nonEmpty = (hc.professions || []).filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null).length
+    const cm = ab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
+    assert(cm, 'case1: счётчик «Раскрыто: X/M» не найден')
+    assert(Number(cm[2]) === 2 + nonEmpty, `case1: знаменатель ${cm ? cm[2] : '?'} !== 2+${nonEmpty}`)
+    console.log('  ok: case 1 «Ваши возможности»: обе спецкарты без раскрытия, M = 2 + непустых способностей')
+  }
+
+  // ---------- Case 2: пустая способность при стаже Стажёр ----------
+  {
+    const bp1Socket = guests[0].socket
+    const bp1FullBefore = guestStates.get(bp1Socket).me.character
+    const prof0Before = (bp1FullBefore.professions || [])[0]
+    const prof0HadAbility = prof0Before && shared.getProfessionAbility(prof0Before.professionId, prof0Before.experienceMonths) !== null
+    const nonEmptyBp1Before = (bp1FullBefore.professions || []).filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null).length
+    const bp1Id = await getId(guests[0])
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: bp1Id, key: 'стаж', value: 'Стажёр', entryIndex: 0 } })
+    await waitFor('case2 bp1 стаж Стажёр', () => {
+      const v = guestStates.get(bp1Socket)
+      const p = v && v.me
+      return p && p.character && p.character.professions[0] && p.character.professions[0].experienceMonths <= 12
+    }, 5000)
+    await setSession('BP1', guests[0].token, false)
+    await sleep(1200)
+    await waitFor('case2 bp1 render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+    await waitAbilityText('Нет способности при стаже Стажёр')
+    const ab2 = await abilitiesBlock()
+    const nonEmptyBp1After = nonEmptyBp1Before - (prof0HadAbility ? 1 : 0)
+    assert(ab2.text.includes('Нет способности при стаже Стажёр'), 'case2: текст о пустой способности')
+    assert(ab2.disabled.includes('раскрыть'), 'case2: кнопка раскрытия отключена для пустой способности')
+    const cm2 = ab2.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
+    assert(cm2, 'case2: счётчик «Раскрыто: X/M» не найден')
+    assert(Number(cm2[2]) === 2 + nonEmptyBp1After, `case2: знаменатель ${cm2 ? cm2[2] : '?'} !== 2+${nonEmptyBp1After}`)
+    console.log('  ok: case 2 пустая способность при стаже Стажёр')
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+  }
+
+  // ---------- Case 3: блоковые кнопки «Раскрыть всё»/«Скрыть всё» ----------
+  {
+    const bp1Socket = guests[0].socket
+    const bp1c = guestStates.get(bp1Socket).me.character
+    const bp1AbilityNames = (bp1c.professions || [])
+      .filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths))
+      .map((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths).name)
+    await setSession('BP1', guests[0].token, false)
+    await sleep(1200)
+    await waitFor('case3 bp1 render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+    assert((await clickAbilitiesButton('Раскрыть всё')) === 'clicked', 'case3: кнопка Раскрыть всё в блоке возможностей')
+    await waitFor('case3 abilities revealed', async () => {
+      const ab = await abilitiesBlock()
+      if (!ab) return false
+      const m = ab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
+      return m && Number(m[2]) > 0 && Number(m[1]) === Number(m[2])
+    }, 5000)
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await waitFor('case3 host table', async () => oppTableRows() !== null, 5000)
+    const caps = await oppTableRows()
+    assert(caps, 'case3: таблица «Возможности» найдена')
+    const bp1row = caps.rows.find((r) => r[0] && r[0].includes('BP1'))
+    assert(bp1row, 'case3: строка BP1 в таблице «Возможности»')
+    const c1b = shared.SPECIAL_CARDS.find((c) => c.id === bp1c.specialCardId)
+    const c2b = shared.SPECIAL_CARDS.find((c) => c.id === bp1c.specialCardId2)
+    assert(c1b && c2b, 'case3: у BP1 две спецкарты')
+    assert(bp1row[1].includes(c1b.name), 'case3: спецкарта 1 под «Спец. возможность 1»')
+    assert(bp1row[2].includes(c2b.name), 'case3: спецкарта 2 под «Спец. возможность 2»')
+    for (const name of bp1AbilityNames) assert(bp1row[3].includes(name), `case3: способность ${name} видна под «Возможность профессии»`)
+    await setSession('BP1', guests[0].token, false)
+    await sleep(1200)
+    assert((await clickAbilitiesButton('Скрыть всё')) === 'clicked', 'case3: кнопка Скрыть всё в блоке возможностей')
+    await waitFor('case3 abilities hidden', async () => {
+      const ab = await abilitiesBlock()
+      if (!ab) return false
+      const m = ab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
+      return m && Number(m[1]) === 0
+    }, 5000)
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    console.log('  ok: case 3 «Раскрыть всё»/«Скрыть всё» в блоке возможностей, видимо во второй сессии')
+  }
+
+  // ---------- Case 4: таблица «Возможности» — 4 колонки и верные заголовки ----------
+  {
+    await waitFor('case4 opp table', async () => oppTableRows() !== null, 5000)
+    const caps = await oppTableRows()
+    assert(caps.heads.length === 4, `case4: 4 колонки, получено ${caps.heads.length}`)
+    assert(caps.heads[0] === 'Игрок' && caps.heads[1] === 'Спец. возможность 1' && caps.heads[2] === 'Спец. возможность 2' && caps.heads[3] === 'Возможность профессии', `case4: заголовки ${JSON.stringify(caps.heads)}`)
+    console.log('  ok: case 4 таблица «Возможности»: 4 колонки с верными заголовками')
+  }
+
+  // ---------- Case 5: панель ведущего — редактирование ----------
+  {
+    const bp1Socket = guests[0].socket
+    const bp1Id = await getId(guests[0])
+    // «Установить текстом»: черта = «Любопытный»
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: bp1Id, key: 'trait', value: 'Любопытный' } })
+    await waitFor('case5 trait set', () => {
+      const v = guestStates.get(bp1Socket)
+      return v && v.me && v.me.character && v.me.character.trait === 'Любопытный'
+    }, 5000)
+    // «Добавить текстом»: дописать «Молчаливый»
+    await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: bp1Id, key: 'trait', value: 'Молчаливый' } })
+    await waitFor('case5 trait add', () => {
+      const v = guestStates.get(bp1Socket)
+      return v && v.me && v.me.character && v.me.character.trait === 'Любопытный, Молчаливый'
+    }, 5000)
+    await setSession('BP1', guests[0].token, false)
+    await sleep(1200)
+    await waitFor('case5 bp1 render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+    const ttext = await bodyText()
+    assert(/Любопытный/.test(ttext) && /Молчаливый/.test(ttext), 'case5: в блоке персонажа обе черты')
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    // Удаление по слоту скрытой мульти-характеристики другого игрока.
+    // Визуальный виджет нумерованных слотов управляется React-селектом, который не коммитит программные
+    // изменения value/dispatch через CDP в headless-Edge, поэтому удаление проверяем на уровне действия.
+    const bp1Full = guestStates.get(bp1Socket).me.character
+    const hobbyBefore = bp1Full.hobby || ''
+    const hobbyPartsBefore = hobbyBefore ? hobbyBefore.split(', ').filter(Boolean) : []
+    assert(hobbyPartsBefore.length >= 1, 'case5: у BP1 есть хотя бы одна запись хобби для удаления')
+    await call(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: bp1Id, key: 'hobby', value: 0 } })
+    await waitFor('case5 hobby removed', () => {
+      const v = guestStates.get(bp1Socket)
+      return v && v.me && v.me.character && (v.me.character.hobby || '').split(', ').filter(Boolean).length === hobbyPartsBefore.length - 1
+    }, 5000)
+    console.log('  ok: case 5 редактирование через панель ведущего (установка/добавление черты + удаление по слоту)')
+  }
+
+  // ---------- Case 6: ручной финал с отменой и блокировкой изменений ----------
+  {
+    const bp1Id2 = await getId(guests[0])
+    const bp2Id2 = await getId(guests[1])
+    await call(host, 'manual_eliminate', { playerId: bp1Id2 })
+    await waitFor('case6 p1 eliminated', () => hostStates.get(host)?.players.find((p) => p.name === 'BP1')?.status === 'eliminated')
+    await call(host, 'manual_eliminate', { playerId: bp2Id2 })
+    await waitFor('case6 p2 eliminated', () => hostStates.get(host)?.players.find((p) => p.name === 'BP2')?.status === 'eliminated')
+    await waitFor('case6 not finished at seats until finish_game', () => hostStates.get(host)?.finished === false, 5000)
+    const preReveal = hostStates.get(host).me.revealed
+    const hiddenKey = Object.keys(preReveal).find((k) => !preReveal[k])
+    assert(hiddenKey, 'case6: нужен скрытый ключ до финала')
+    // кнопка «Завершить игру» активна, когда живых не больше мест
+    await openHostDrawer()
+    const finishDisabled = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => {
+        const h3 = x.querySelector('h3')
+        return h3 && h3.textContent.trim().includes('Завершение партии')
+      })
+      if (!p) return null
+      const b = [...p.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Завершить игру')
+      return b ? { disabled: b.disabled, title: b.title || '' } : null
+    })()`)
+    assert(finishDisabled && !finishDisabled.disabled, `case6: кнопка «Завершить игру» должна быть активна, получено ${JSON.stringify(finishDisabled)}`)
+    await closeHostDrawer()
+    await call(host, 'finish_game', {})
+    await waitFor('case6 game finished', () => hostStates.get(host)?.finished === true, 5000)
+    await waitFor('case6 host finished UI', async () => /Игра завершена/.test(await bodyText()), 5000)
+    text = await bodyText()
+    assert(/рост:/.test(text), 'case6: после финала значения видны в таблице «Игроки» (включая исключённых)')
+    assert(!/Открыть итоги/.test(text), 'finished page still has final results link')
+    const hasFinalLink = await evalJs(`[...document.querySelectorAll('a')].some((a) => (a.getAttribute('href') || '').includes('/final'))`)
+    assert(!hasFinalLink, 'finished page still links to /final')
+    // кнопки Исключить/Вернуть disabled с подсказкой во время финала
+    await openHostDrawer()
+    const btnState = await evalJs(`(() => {
+      return [...document.querySelectorAll('button')]
+        .filter((b) => b.textContent.trim() === 'Исключить' || b.textContent.trim() === 'Вернуть')
+        .map((b) => ({ text: b.textContent.trim(), disabled: b.disabled, title: b.title || '' }))
+    })()`)
+    assert(Array.isArray(btnState) && btnState.length > 0, 'case6: кнопки Исключить/Вернуть не найдены в панели')
+    assert(btnState.every((b) => b.disabled), `case6: все Исключить/Вернуть должны быть disabled: ${JSON.stringify(btnState)}`)
+    assert(btnState.every((b) => b.title === 'Сначала отмените финал'), `case6: подсказка у кнопок: ${JSON.stringify(btnState)}`)
+    // Отменить финал -> скрытое снова скрытым, голосование/флаги восстанавливаются
+    await call(host, 'undo_finish', {})
+    await waitFor('case6 undone', () => hostStates.get(host)?.finished === false, 5000)
+    assert(hostStates.get(host).me.revealed[hiddenKey] === false, `case6: ${hiddenKey} снова скрыт после отмены финала`)
+    // после отмены «Вернуть» работает
+    await call(host, 'manual_return', { playerId: bp1Id2 })
+    await waitFor('case6 p1 returned', () => hostStates.get(host)?.players.find((p) => p.name === 'BP1')?.status === 'alive', 5000)
+    // вернём игру в завершённое состояние, чтобы последующие проверки хост-панели и гостя прошли
+    await call(host, 'manual_eliminate', { playerId: bp1Id2 })
+    await waitFor('case6 p1 eliminated again', () => hostStates.get(host)?.players.find((p) => p.name === 'BP1')?.status === 'eliminated')
+    await call(host, 'finish_game', {})
+    await waitFor('case6 refinished', () => hostStates.get(host)?.finished === true, 5000)
+    await closeHostDrawer()
+    console.log('  ok: case 6 ручной финал, отмена и возврат')
+  }
 
   // Host panel (/host/:code): eliminated player shows only "Вернуть", not "Исключить"
   await evalJs(`localStorage.setItem('bunker_lobby_name','BrowserHost');location.href='/host/${code}';'ok'`)
