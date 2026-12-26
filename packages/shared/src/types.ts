@@ -222,5 +222,11 @@ export interface PlayerView {
 }
 
 export interface HostView extends Omit<Room, 'players'> {
-  players: Player[];
+  players: Player[]
+}
+
+export interface FullCharacterData {
+  id: string
+  name: string
+  character: Character
 }
