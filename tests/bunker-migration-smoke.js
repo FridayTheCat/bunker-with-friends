@@ -112,13 +112,30 @@ async function case1(room) {
 
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург, Терапевт, Медсестра', random: false } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 3, 'p1 has 3 professions')
+
+  // Детерминированный стаж: первая профессия — с способностью, вторая и третья — без.
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '60', entryIndex: 0, random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '12', entryIndex: 1, random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '2', entryIndex: 2, random: false } })
+
+  await waitForView(room, p1, (v) => {
+    const ps = v.me.character.professions
+    return ps.length === 3 && ps[0].experienceMonths === 60 && ps[1].experienceMonths === 12 && ps[2].experienceMonths === 2
+  }, 'p1 tiers set deterministically')
+
   const profs = view(room, p1).me.character.professions
   const abilityKey = (e) => 'professionAbility:' + e.entryId
   const revealable = profs.filter((e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths) !== null)
-  const key0 = abilityKey(revealable[0])
   const others = profs.filter((e) => e.entryId !== revealable[0].entryId)
+
+  assert(revealable.length === 1, 'только первая профессия имеет способность')
+  assert(others.length === 2, 'две другие профессии без способности')
+
+  const key0 = abilityKey(revealable[0])
   const key1 = abilityKey(others[0])
-  const key2 = abilityKey(others[1] || others[0])
+  const key2 = abilityKey(others[1])
+
+  assert(key0 !== key1 && key0 !== key2 && key1 !== key2, 'все три ключа различны')
 
   await call(p1, 'reveal', { keys: [key0] })
   await waitForView(room, p1, (v) => v.me.revealed[key0] === true, 'key0 revealed')
