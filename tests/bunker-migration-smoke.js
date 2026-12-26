@@ -260,6 +260,13 @@ async function case6(room) {
   await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
   await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 2, '2 professions')
+  // Устанавливаем детерминированный стаж 25 месяцев (Опытный) для обеих профессий, чтобы способность была доступна
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '25', entryIndex: 0, random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '25', entryIndex: 1, random: false } })
+  await waitForView(room, p1, (v) => {
+    const p = v.me.character.professions
+    return p.length === 2 && p[0].experienceMonths === 25 && p[1].experienceMonths === 25
+  }, 'стаж обеих профессий установлен')
   const profs = view(room, p1).me.character.professions
   const revealable = profs.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
   assert(revealable.length > 0, 'at least one revealable profession')
