@@ -1,7 +1,25 @@
 import { useState, useEffect } from 'react'
 import type { PlayerView, PlayerViewOther, RevealedFlags } from '@bunker/shared'
-import { characterTextValue, experienceLabel, parseHealthString, PROFESSIONS, SPECIAL_CARDS, getProfessionAbility } from '@bunker/shared'
+import {
+  characterTextValue,
+  experienceLabel,
+  parseHealthString,
+  PROFESSIONS,
+  SPECIAL_CARDS,
+  getProfessionAbility,
+  HEALTHY_TEXT,
+  DIAGNOSES,
+  PHOBIAS,
+  ORIENTATIONS,
+  BUILDS,
+  TRAITS,
+  HOBBIES,
+  HEALTH_SEVERITIES,
+  PHOBIA_DEGREES,
+} from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
+import SelectWithSearch from '../components/SelectWithSearch'
+import CompositeSelect from '../components/CompositeSelect'
 import { useSocket } from '../hooks/useSocket'
 
 type HostTab = 'players' | 'vote' | 'edit' | 'log'
@@ -74,6 +92,77 @@ const attrTooltip = (key: string): string => {
   return ''
 }
 const isAttributeKey = (key: string): boolean => attributeKeys.includes(key)
+
+// Пулы значений для выпадающих списков характеристик.
+const TIERS = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
+const HOBBY_LEVELS = ['Продвинутый', 'Опытный', 'Новичок']
+
+const characteristicPools: Record<string, string[]> = {
+  profession: PROFESSIONS.map((p) => p.name),
+  health: [...DIAGNOSES],
+  phobia: [...PHOBIAS],
+  hobby: [...HOBBIES],
+  стаж: TIERS,
+  'степень болезни': [...HEALTH_SEVERITIES],
+  'степень фобии': [...PHOBIA_DEGREES],
+  trait: [...TRAITS],
+  телосложение: [...BUILDS],
+  orientation: [...ORIENTATIONS],
+}
+
+const compositeKeys: Set<string> = new Set(['profession', 'health', 'phobia', 'hobby'])
+
+const compositeParts: Record<string, { label: string; options: string[] }[]> = {
+  profession: [
+    { label: 'Профессия', options: [...PROFESSIONS.map((p) => p.name)] },
+    { label: 'Стаж', options: TIERS },
+  ],
+  health: [
+    { label: 'Диагноз', options: [...DIAGNOSES] },
+    { label: 'Степень болезни', options: [...HEALTH_SEVERITIES] },
+  ],
+  phobia: [
+    { label: 'Фобия', options: [...PHOBIAS] },
+    { label: 'Степень фобии', options: [...PHOBIA_DEGREES] },
+  ],
+  hobby: [
+    { label: 'Хобби', options: [...HOBBIES] },
+    { label: 'Уровень', options: HOBBY_LEVELS },
+  ],
+}
+
+const plainInput = (value: string, onChange: (v: string) => void, placeholder: string) => (
+  <input
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+    className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500 w-32"
+    placeholder={placeholder}
+  />
+)
+
+const renderValueField = (
+  key: string,
+  value: string,
+  onChange: (v: string) => void,
+  placeholder: string,
+  partValues: Record<string, string>,
+  setPart: (key: string, label: string, v: string) => void
+) => {
+  if (compositeKeys.has(key)) {
+    const parts = compositeParts[key].map((p) => ({
+      label: p.label,
+      options: p.options,
+      value: partValues[`${key}::${p.label}`] ?? '',
+      onChange: (v: string) => setPart(key, p.label, v),
+    }))
+    return <CompositeSelect parts={parts} onChange={onChange} placeholder={placeholder} />
+  }
+  const pool = characteristicPools[key]
+  if (pool) {
+    return <SelectWithSearch value={value} onChange={onChange} options={pool} placeholder={placeholder} />
+  }
+  return plainInput(value, onChange, placeholder)
+}
 
 const getCard = (id: string | null | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
 
@@ -193,11 +282,17 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const [addTextTarget, setAddTextTarget] = useState<string | null>(null)
   const [addTextKey, setAddTextKey] = useState<string>('profession')
   const [addTextValue, setAddTextValue] = useState('')
+  const [addPartValues, setAddPartValues] = useState<Record<string, string>>({})
+  const setAddPart = (key: string, label: string, v: string) =>
+    setAddPartValues((prev) => ({ ...prev, [`${key}::${label}`]: v }))
 
   // Block 4: Установить / Заменить
   const [setTarget, setSetTarget] = useState<string | null>(null)
   const [setKey, setSetKey] = useState<string>('profession')
   const [setValue, setSetValue] = useState('')
+  const [setPartValues, setSetPartValues] = useState<Record<string, string>>({})
+  const setSetPart = (key: string, label: string, v: string) =>
+    setSetPartValues((prev) => ({ ...prev, [`${key}::${label}`]: v }))
   const [setApplyTo, setSetApplyTo] = useState<'all' | number>('all')
 
   const [swapA, setSwapA] = useState<string | null>(null)
@@ -558,7 +653,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                 <select value={addTextKey} onChange={(e) => setAddTextKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
                   {addRemoveKeys.map((k) => <option key={k} value={k}>{addRemoveLabel(k)}</option>)}
                 </select>
-                <input value={addTextValue} onChange={(e) => setAddTextValue(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500 w-32" placeholder="текст" />
+                {renderValueField(addTextKey, addTextValue, setAddTextValue, 'текст', addPartValues, setAddPart)}
                 <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!addTextTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'add_characteristic', payload: { playerId: addTextTarget!, key: addTextKey, value: addTextValue } }))}>
                   Добавить
                 </button>
@@ -592,7 +687,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     </optgroup>
                   ))}
                 </select>
-                <input value={setValue} onChange={(e) => setSetValue(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500 w-32" placeholder="значение" />
+                {renderValueField(setKey, setValue, setSetValue, 'значение', setPartValues, setSetPart)}
                 {attributeKeys.includes(setKey) && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-400">Применить к:</span>
