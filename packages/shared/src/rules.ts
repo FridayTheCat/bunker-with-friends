@@ -28,6 +28,8 @@ export const DIAGNOSES = [
 
 ];
 
+export const ALL_HEALTH_OPTIONS = [HEALTHY_TEXT, ...DIAGNOSES];
+
 export const HEALTH_SEVERITIES = ['лёгкая','средняя','тяжелая'] as const;
 
 export const PHOBIAS = [
@@ -404,24 +406,25 @@ export type UsedSets = { professions: Set<string>; hobbies: Set<string>; bigInve
 
 export function generateCharacter(
   used: UsedSets,
-  forceHealth?: 'healthy' | 'diagnosis'
+  forceHealth?: 'healthy' | 'diagnosis',
+  rng: () => number = Math.random
 ): Character {
-  const gender: Gender = Math.random() < 0.5 ? 'm' : 'f';
-  const age = 18 + Math.floor(Math.random() * 63);
-  const trait = randomPick(TRAITS);
+  const gender: Gender = rng() < 0.5 ? 'm' : 'f';
+  const age = 18 + Math.floor(rng() * 63);
+  const trait = randomPick(TRAITS, rng);
 
   const professionObj = (() => {
     const pool = PROFESSIONS.filter((p) => !used.professions.has(p.id));
-    const pick = randomPick(pool.length ? pool : PROFESSIONS);
+    const pick = randomPick(pool.length ? pool : PROFESSIONS, rng);
     used.professions.add(pick.id);
     return pick;
   })();
 
-  const experienceMonths = Math.floor(Math.random() * 180) + 1;
+  const experienceMonths = Math.floor(rng() * 180) + 1;
   const entryId = crypto.randomUUID();
   const professions = [{ entryId, professionId: professionObj.id, experienceMonths }];
 
-  const build = randomPick(BUILDS);
+  const build = randomPick(BUILDS, rng);
   let health: string;
   let healthSeverity: HealthSeverity | null = null;
 
@@ -429,10 +432,9 @@ export function generateCharacter(
   if (forceHealth === 'healthy') {
     diagNames = [HEALTHY_TEXT];
   } else if (forceHealth === 'diagnosis') {
-    diagNames = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => randomPick(DIAGNOSES));
+    diagNames = [randomPick(DIAGNOSES, rng)];
   } else {
-    const count = Math.floor(Math.random() * 4);
-    diagNames = count === 0 ? [HEALTHY_TEXT] : Array.from({ length: count }, () => randomPick(DIAGNOSES));
+    diagNames = [randomPick(ALL_HEALTH_OPTIONS, rng)];
   }
 
   diagNames = stripHealthyIfDiagnosed(diagNames);
@@ -440,34 +442,34 @@ export function generateCharacter(
   if (diagNames.length === 1 && diagNames[0] === HEALTHY_TEXT) {
     health = `${HEALTHY_TEXT} · телосложение: ${build}`;
   } else {
-    health = diagNames.map((d) => `${d} (${randomPick(HEALTH_SEVERITIES)})`).join(', ');
-    healthSeverity = randomPick(HEALTH_SEVERITIES);
+    health = diagNames.map((d) => `${d} (${randomPick(HEALTH_SEVERITIES, rng)})`).join(', ');
+    healthSeverity = randomPick(HEALTH_SEVERITIES, rng);
     health += ` · телосложение: ${build}`;
   }
 
   const hobby = (() => {
     const pool = HOBBIES.filter((h) => !used.hobbies.has(h));
-    const pick = randomPick(pool.length ? pool : HOBBIES);
+    const pick = randomPick(pool.length ? pool : HOBBIES, rng);
     used.hobbies.add(pick);
-    const months = Math.floor(Math.random() * 60) + 1;
+    const months = Math.floor(rng() * 60) + 1;
     return `${pick} (${hobbyLabel(months)})`;
   })();
 
-  const phobia = `${randomPick(PHOBIAS)} (${randomPick(PHOBIA_DEGREES)})`;
+  const phobia = `${randomPick(PHOBIAS, rng)} (${randomPick(PHOBIA_DEGREES, rng)})`;
 
   const bigInventory = (() => {
     const pool = BIG_INVENTORY.filter((b) => !used.bigInventory.has(b));
-    const pick = randomPick(pool.length ? pool : BIG_INVENTORY);
+    const pick = randomPick(pool.length ? pool : BIG_INVENTORY, rng);
     used.bigInventory.add(pick);
     return pick;
   })();
 
-  const backpack = randomPick(BACKPACK);
-  const fact = randomPick(FACTS);
-  const card = randomPick(SPECIAL_CARDS);
-  const card2 = randomPick(SPECIAL_CARDS.filter((c) => c.id !== card.id));
-  const height = 150 + Math.floor(Math.random() * 51);
-  const orientation = randomPick(ORIENTATIONS);
+  const backpack = randomPick(BACKPACK, rng);
+  const fact = randomPick(FACTS, rng);
+  const card = randomPick(SPECIAL_CARDS, rng);
+  const card2 = randomPick(SPECIAL_CARDS.filter((c) => c.id !== card.id), rng);
+  const height = 150 + Math.floor(rng() * 51);
+  const orientation = randomPick(ORIENTATIONS, rng);
 
   return {
     gender, age, height, orientation, trait, professions, health, healthSeverity, hobby, phobia,
@@ -525,10 +527,10 @@ export function stripHealthyIfDiagnosed(diagnoses: string[]): string[] {
   return diagnoses;
 }
 
-export function generateHealthElements(count: number): string[] {
+export function generateHealthElements(count: number, rng: () => number = Math.random): string[] {
   const elements: string[] = [];
   for (let i = 0; i < count; i++) {
-    elements.push(Math.random() < 0.6 ? HEALTHY_TEXT : randomPick(DIAGNOSES));
+    elements.push(randomPick(ALL_HEALTH_OPTIONS, rng));
   }
   return elements;
 }
