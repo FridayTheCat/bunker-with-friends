@@ -525,6 +525,31 @@ export function stripHealthyIfDiagnosed(diagnoses: string[]): string[] {
   return diagnoses;
 }
 
+export function generateHealthElements(count: number): string[] {
+  const elements: string[] = [];
+  for (let i = 0; i < count; i++) {
+    elements.push(Math.random() < 0.6 ? HEALTHY_TEXT : randomPick(DIAGNOSES));
+  }
+  return elements;
+}
+
+export function sanitizeHealthElements(diagnoses: string[]): string[] {
+  return stripHealthyIfDiagnosed(diagnoses);
+}
+
+export function regenerateHealth(currentHealth: string): string {
+  const { diagnoses, bodyBuild } = parseHealthString(currentHealth);
+  const parts = splitList(diagnoses).filter(Boolean);
+  const count = parts.length || 1;
+  const elements = generateHealthElements(count);
+  const clean = sanitizeHealthElements(elements);
+  const diag = clean.join(', ');
+  if (clean.length === 1 && clean[0] === HEALTHY_TEXT) {
+    return bodyBuild ? `${HEALTHY_TEXT} · телосложение: ${bodyBuild}` : HEALTHY_TEXT;
+  }
+  return bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
+}
+
 export function randomDiagnosisValue(): string {
   return `${randomPick(DIAGNOSES)} (${randomPick(HEALTH_SEVERITIES)})`
 }

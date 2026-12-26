@@ -7,7 +7,8 @@ import {
   randomCharacteristicValue, randomDiagnosisValue, shuffle, parseHealthString, isPerfectlyHealthy,
   stripHealthyIfDiagnosed, updatePhobiaDegrees, updateHealthSeverities, toPhobiaString,
   getProfessionById, getProfessionByName, getProfessionAbility, formatProfessionAbility, getExperienceTier,
-  splitList, joinList, isMultiKey, MULTI_KEYS, parseHobbyText, parsePhobiaText, HEALTHY_CHANCE
+  splitList, joinList, isMultiKey, MULTI_KEYS, parseHobbyText, parsePhobiaText, HEALTHY_CHANCE,
+  regenerateHealth
 } from '@bunker/shared';
 import { RoomManager } from './room';
 import { usedProfessionIds, pickFreeProfession, pickFreeHobby, pickFreeBigInventory, makeEntry, syncRevealed, parseProfessionInput, monthsForTier, findProfession } from './professionOps';
@@ -754,13 +755,7 @@ export class GameEngine {
     const count = parts.length || 1;
 
     if (key === 'health') {
-      const char = generateCharacter({ professions: new Set<string>(), hobbies: new Set<string>(), bigInventory: new Set<string>() });
-      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
-      const bodyBuild = existing.bodyBuild;
-      const charDiags = parseHealthString(char.health).diagnoses.split(', ').filter(Boolean);
-      const cleanDiags = stripHealthyIfDiagnosed(charDiags);
-      const diag = cleanDiags.join(', ');
-      ch.health = bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
+      ch.health = regenerateHealth(typeof ch.health === 'string' ? ch.health : '');
       return;
     }
 
