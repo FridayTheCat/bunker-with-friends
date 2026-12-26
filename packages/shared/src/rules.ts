@@ -774,10 +774,13 @@ export function characterTextValue(char: Character, key: string): string {
     case 'рост': return char.height > 0 ? `${char.height} см` : '—';
     case 'orientation': return char.orientation;
     case 'trait': return char.trait;
-    case 'profession': return (char.professions || []).map((e: any) => {
-      const prof = PROFESSIONS.find((p) => p.id === e.professionId);
-      return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`;
-    }).join(', ');
+    case 'profession': {
+      const list = (char as any).profession || (char.professions || [])
+      return list.map((e: any) => {
+        const prof = PROFESSIONS.find((p) => p.id === e.professionId)
+        return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
+      }).join(', ')
+    }
     case 'health': return char.health;
     case 'стаж': return char.professions && char.professions.length ? experienceLabel(char.professions[0].experienceMonths) : '—';
     case 'степень болезни': return char.healthSeverity ?? '—';

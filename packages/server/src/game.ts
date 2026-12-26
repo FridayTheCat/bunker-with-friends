@@ -805,8 +805,16 @@ export class GameEngine {
     if (room.finished) throw new Error('Игра завершена');
     const b = room.bunker as unknown as Record<string, unknown>;
     if (!(field in b)) throw new Error('Поле бункера не найдено');
-    b[field] = value;
-    this.rm.log(room, hostId, 'Бункер изменён', `${field} = ${value}`);
+    const numericFields = ['year', 'areaM2', 'bedrooms'];
+    if (numericFields.includes(field)) {
+      const trimmed = String(value).trim()
+      const n = Number(trimmed)
+      if (trimmed === '' || !Number.isFinite(n)) throw new Error(`Поле „${field}“ должно быть числом, получено „${value}“`)
+      b[field] = n
+    } else {
+      b[field] = value
+    }
+    this.rm.log(room, hostId, 'Бункер изменён', `${field} = ${b[field]}`)
   }
 
   saveNote(room: Room, actorId: string, targetPlayerId: string | null, note: string): void {

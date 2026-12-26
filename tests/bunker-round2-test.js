@@ -88,6 +88,7 @@ async function waitForView(room, socket, predicate, label) {
 }
 
 async function main() {
+  const shared = require('@bunker/shared')
   const room = await createRoom(7, 6)
   const host = room.host
   const guests = Array.from(room.sockets.entries()).filter(([s]) => s !== host)
@@ -286,6 +287,147 @@ async function main() {
     assert(a0 && a0.experienceMonths !== before0, 'server index 0 profession changed (' + e0.entryId + ')')
     assert(a1 && a1.experienceMonths === before1, 'server index 1 profession unchanged (' + e1.entryId + ')')
     console.log('  ok: host slot index aligns with server array index (desync fixed)')
+  }
+
+  // НОВЫЕ КЕЙСЫ: раскрытая profession из полного списка, обменvisibility, сброс бана, числовые поля бункера
+
+  // НОВОЕ: раскрытая профессия видна другим по полному списку, даже без раскрытых способностей
+  {
+    // P1: две профессии, entry0 Новичок (нет способности), entry1 Профессионал (есть способность)
+    for (let i = 0; i < 4; i++) {
+      await call(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
+      await sleep(120)
+    }
+    await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
+    await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
+    await waitForView(room, p1, (v) => (v.me.character?.professions || []).length === 2, 'p1 two professions')
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: 'Новичок', entryIndex: 0 } })
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: 'Профессионал', entryIndex: 1 } })
+    await waitForView(room, p1, (v) => {
+      const ps = v.me.character?.professions || []
+      return ps.length === 2 &&
+        shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths) === null &&
+        shared.getProfessionAbility(ps[1].professionId, ps[1].experienceMonths) !== null
+    }, 'p1 entry0 Новичок, entry1 Профессионал')
+    const p1Profs = view(room, p1).me.character.professions
+    assert(p1Profs.length === 2, 'p1 has 2 professions')
+
+    // раскрыт ТОЛЬКО ключ profession, способности не раскрыты
+    await call(p1, 'reveal', { keys: ['profession'] })
+    await waitForView(room, p1, (v) => v.me.revealed.profession === true, 'p1 profession key revealed')
+    assert(view(room, p1).me.revealed['professionAbility:' + p1Profs[1].entryId] !== true, 'ability of entry1 not revealed')
+
+    const profText = (ch) => (ch.profession || []).map((e) => {
+      const prof = shared.PROFESSIONS.find((x) => x.id === e.professionId)
+      return `${prof?.name ?? e.professionId} (${shared.experienceLabel(e.experienceMonths)})`
+    }).join(', ')
+
+    const p0Name = shared.getProfessionById(p1Profs[0].professionId).name
+    const p1Name = shared.getProfessionById(p1Profs[1].professionId).name
+
+    // маска хоста: profession содержит обе записи, текст содержит оба названия
+    const hMask = view(room, host).players.find((pl) => pl.id === ids.p1).character
+    assert(hMask && hMask.profession && hMask.profession.length === 2, 'host mask profession has 2 entries')
+    assert(hMask.profession.map((e) => e.entryId).sort().join(',') === p1Profs.map((e) => e.entryId).sort().join(','), 'host mask profession entryIds match')
+    assert(profText(hMask).includes(p0Name) && profText(hMask).includes(p1Name), 'host mask profession text contains both names')
+
+    // маска второго игрока (P2 смотрит на P1): то же самое
+    const p2Mask = view(room, p2).players.find((pl) => pl.id === ids.p1).character
+    assert(p2Mask && p2Mask.profession && p2Mask.profession.length === 2, 'p2 mask profession has 2 entries')
+    assert(profText(p2Mask).includes(p0Name) && profText(p2Mask).includes(p1Name), 'p2 mask profession text contains both names')
+
+    // при НЕраскрытом ключе profession значения нет: profession === null, текст пуст
+    await call(p1, 'hide_reveal', { keys: ['profession'] })
+    await waitForView(room, p1, (v) => v.me.revealed.profession === false, 'p1 profession key hidden')
+    const hMask2 = view(room, host).players.find((pl) => pl.id === ids.p1).character
+    assert(hMask2.profession === null, 'host mask profession is null when key hidden')
+    assert(profText(hMask2) === '', 'host mask profession text empty when key hidden')
+    console.log('  ok: revealed profession renders from full list in host and other-player masks')
+  }
+
+  // НОВОЕ: обмен профессией — видимость следует за флагом revealed.profession
+  {
+    // P2 тоже получает профессию
+    for (let i = 0; i < 4; i++) {
+      await call(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p2, key: 'profession', value: 0 } })
+      await sleep(120)
+    }
+    await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'profession', random: true } })
+    await waitForView(room, p2, (v) => (v.me.character?.professions || []).length === 1, 'p2 one profession')
+    const p1ProfsBefore = view(room, p1).me.character.professions.map((e) => e.entryId)
+    const p2ProfsBefore = view(room, p2).me.character.professions.map((e) => e.entryId)
+    assert(p1ProfsBefore.length === 2 && p2ProfsBefore.length === 1, 'preconditions: p1 2 professions, p2 1 profession')
+
+    // у P1 раскрыт ключ profession, у P2 нет
+    await call(p1, 'reveal', { keys: ['profession'] })
+    await waitForView(room, p1, (v) => v.me.revealed.profession === true, 'p1 profession revealed')
+    assert(view(room, p2).me.revealed.profession !== true, 'p2 profession not revealed')
+
+    const beforeMaskP1 = view(room, host).players.find((pl) => pl.id === ids.p1).character
+    const beforeMaskP2 = view(room, host).players.find((pl) => pl.id === ids.p2).character
+    assert(beforeMaskP1.profession && beforeMaskP1.profession.length === 2, 'before: p1 profession visible in host mask')
+    assert(beforeMaskP2.profession === null, 'before: p2 profession hidden in host mask')
+
+    await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'profession' } })
+    await waitForView(room, p1, (v) => v.me.character.professions.length === 1, 'p1 has 1 profession after swap')
+    await waitForView(room, p2, (v) => v.me.character.professions.length === 2, 'p2 has 2 professions after swap')
+    assert(view(room, p1).me.character.professions[0].entryId === p2ProfsBefore[0], 'p1 got p2 profession')
+    assert(view(room, p2).me.character.professions.map((e) => e.entryId).sort().join(',') === p1ProfsBefore.sort().join(','), 'p2 got p1 professions')
+
+    // профессии видны у P2 (флаг перешёл к нему) и не видны у P1
+    const afterMaskP1 = view(room, host).players.find((pl) => pl.id === ids.p1).character
+    const afterMaskP2 = view(room, host).players.find((pl) => pl.id === ids.p2).character
+    assert(afterMaskP1.profession === null, 'after: p1 profession not visible in host mask')
+    assert(afterMaskP2.profession && afterMaskP2.profession.length === 2, 'after: p2 profession visible in host mask')
+    assert(view(room, p2).me.revealed.profession === true, 'after: p2 own flag revealed.profession === true')
+    assert(view(room, p1).me.revealed.profession !== true, 'after: p1 own flag revealed.profession not true')
+    console.log('  ok: swap moves profession visibility with the revealed flag')
+  }
+
+  // НОВОЕ: сброс эффекта голосования vote_reset возвращает забаненному игроку право голосовать
+  {
+    await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
+    await waitForView(room, host, (v) => v.voting === true, 'voting started')
+    await callRaw(host, 'host_action', { type: 'vote_ban', payload: { voterId: ids.p1 } })
+    await waitForView(room, host, (v) => v.players.find((pl) => pl.id === ids.p1)?._voteBanned === true, 'p1 banned')
+    assert(view(room, p1).me._voteBanned === true, 'p1 sees own ban')
+    await assertFail(callRaw(p1, 'vote', { targetId: ids.p3 }), 'banned p1 cannot vote', 'запрещено')
+    await callRaw(host, 'host_action', { type: 'vote_reset', payload: { voterId: ids.p1 } })
+    await waitForView(room, host, (v) => {
+      const pl = v.players.find((p) => p.id === ids.p1)
+      return pl && pl._voteBanned === false && pl._voteWeight === 1
+    }, 'p1 effect reset')
+    assert(view(room, p1).me._voteBanned === false && view(room, p1).me._voteWeight === 1, 'p1 sees own reset')
+    await call(p1, 'vote', { targetId: ids.p5 })
+    await waitForView(room, host, (v) => (v.voteCounts[ids.p5] ?? 0) > 0, 'p1 vote counted after reset')
+    console.log('  ok: vote_reset unbans player and they can vote again')
+  }
+
+  // НОВОЕ: edit_bunker — числовые поля только числами, нечисловой ввод отвергается
+  {
+    const b0 = view(room, host).bunker
+    assert(typeof b0.year === 'number' && typeof b0.areaM2 === 'number' && typeof b0.bedrooms === 'number', 'initial bunker has numeric year/areaM2/bedrooms')
+    await callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'year', value: '2024' } })
+    await waitForView(room, host, (v) => v.bunker.year === 2024 && typeof v.bunker.year === 'number', 'year set as number')
+    assert(typeof view(room, host).bunker.year === 'number', 'snapshot year is a number')
+
+    await assertFail(callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'year', value: 'abc' } }), 'non-numeric year rejected', 'должно быть числом')
+    assert(view(room, host).bunker.year === 2024, 'year unchanged after rejected input')
+    await assertFail(callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'year', value: '' } }), 'empty year rejected', 'должно быть числом')
+    assert(view(room, host).bunker.year === 2024, 'year still 2024 after empty input')
+
+    await callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'areaM2', value: '250' } })
+    await waitForView(room, host, (v) => v.bunker.areaM2 === 250 && typeof v.bunker.areaM2 === 'number', 'areaM2 set as number')
+    await callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'bedrooms', value: '5' } })
+    await waitForView(room, host, (v) => v.bunker.bedrooms === 5 && typeof v.bunker.bedrooms === 'number', 'bedrooms set as number')
+
+    await callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'location', value: 'Заброшенная шахта' } })
+    await waitForView(room, host, (v) => v.bunker.location === 'Заброшенная шахта' && typeof v.bunker.location === 'string', 'location is string')
+    await callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'stayDuration', value: '3-5 лет' } })
+    await waitForView(room, host, (v) => v.bunker.stayDuration === '3-5 лет' && typeof v.bunker.stayDuration === 'string', 'stayDuration is string')
+    await callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'foodNote', value: 'Еды мало' } })
+    await waitForView(room, host, (v) => v.bunker.foodNote === 'Еды мало' && typeof v.bunker.foodNote === 'string', 'foodNote is string')
+    console.log('  ok: edit_bunker coerces year/areaM2/bedrooms to numbers and rejects non-numeric input')
   }
 
   console.log('\nROUND2_E2E_OK')

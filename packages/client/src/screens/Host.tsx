@@ -643,11 +643,15 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок:</span>
-                {eligible.map((p) => (
+              {alive.map((p) => {
+                const voteEffect = p._voteBanned ? 'запрет' : p._voteWeight === 2 ? 'x2' : null
+                return (
                   <button key={p.id} className={`px-2 py-1 rounded text-xs border ${voteVoter === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setVoteVoter(p.id)}>
                     {p.name}
+                    {voteEffect && <span className={`px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}>{voteEffect}</span>}
                   </button>
-                ))}
+                )
+              })}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Действие:</span>
