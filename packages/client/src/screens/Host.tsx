@@ -331,6 +331,16 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
     if (isAttributeKey(swapKey) && (attrDisabled(swapKey, targetPlayerOf(swapA)) || attrDisabled(swapKey, targetPlayerOf(swapB)))) setSwapKey('profession')
   }, [swapA, swapB, swapKey])
 
+  useEffect(() => {
+    setAddTextValue('')
+    setAddPartValues({})
+  }, [addTextKey])
+
+  useEffect(() => {
+    setSetValue('')
+    setSetPartValues({})
+  }, [setKey])
+
   const me = view.me
   const playersByOrder = new Map<string, typeof me | (typeof view.players)[number]>();
   playersByOrder.set(me.id, me);
@@ -654,7 +664,11 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                   {addRemoveKeys.map((k) => <option key={k} value={k}>{addRemoveLabel(k)}</option>)}
                 </select>
                 {renderValueField(addTextKey, addTextValue, setAddTextValue, 'текст', addPartValues, setAddPart)}
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!addTextTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'add_characteristic', payload: { playerId: addTextTarget!, key: addTextKey, value: addTextValue } }))}>
+                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!addTextTarget} onClick={() => hostOnly(() => {
+                  emit('host_action', { type: 'add_characteristic', payload: { playerId: addTextTarget!, key: addTextKey, value: addTextValue } })
+                  setAddTextValue('')
+                  setAddPartValues({})
+                })}>
                   Добавить
                 </button>
               </div>
@@ -704,7 +718,11 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     </select>
                   </div>
                 )}
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!setTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'set_characteristic', payload: { playerId: setTarget!, key: setKey, value: setValue, entryIndex: setApplyTo } }))}>
+                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!setTarget} onClick={() => hostOnly(() => {
+                  emit('host_action', { type: 'set_characteristic', payload: { playerId: setTarget!, key: setKey, value: setValue, entryIndex: setApplyTo } })
+                  setSetValue('')
+                  setSetPartValues({})
+                })}>
                   Установить
                 </button>
               </div>
