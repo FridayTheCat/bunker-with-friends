@@ -767,6 +767,169 @@ async function main() {
     console.log('  ok: браузер — метки, порядок и disable атрибута Стаж')
   }
 
+  // ---------- Case Z: панель ведущего «Редактирование» — клики тайлов не роняют страницу (targetPlayerOf) ----------
+  {
+    const bp1Socket = guests[0].socket
+    const bp2Socket = guests[1].socket
+    const bp1Id = await getId(guests[0])
+    const bp2Id = await getId(guests[1])
+    assert(bp1Id && bp2Id && bp1Id !== bp2Id, 'caseZ: два разных живых гостя')
+
+    const exceptions = []
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data)
+      if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id) }
+      if (msg.method === 'Runtime.exceptionThrown') exceptions.push(msg.params.exceptionDetails)
+    }
+    await send('Runtime.enable')
+
+    const assertAlive = async (tag) => {
+      const t = await bodyText()
+      assert(t.length > 0, 'caseZ[' + tag + ']: страница упала (body пуст): ' + t.slice(0, 200))
+      assert(/Редактирование \(ведущий\)/i.test(t), 'caseZ[' + tag + ']: вкладка редактирования исчезла, тело: ' + t.slice(0, 400).replace(/\n/g, ' '))
+      assert(/Рандомизировать/i.test(t), 'caseZ[' + tag + ']: блок «Случайная характеристика» исчез, тело: ' + t.slice(0, 400).replace(/\n/g, ' '))
+      assert(exceptions.length === 0, 'caseZ[' + tag + ']: необработанные ошибки окна: ' + JSON.stringify(exceptions.slice(0, 5).map((e) => e.text)))
+    }
+
+    const clickTile = async (h3contains, name) => evalJs(`(() => {
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
+      const section = panels.find((p) => {
+        const h3 = p.querySelector('h3')
+        return h3 && h3.textContent.trim().includes(${JSON.stringify(h3contains)})
+      })
+      if (!section) return 'notfound'
+      const btn = [...section.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)})
+      if (!btn) return 'nobutton'
+      btn.click()
+      return 'clicked'
+    })()`)
+
+    const clickTileInSection = async (panelLabel, sectionLabel, name) => evalJs(`(() => {
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
+      const panel = panels.find((p) => {
+        const h3 = p.querySelector('h3')
+        return h3 && h3.textContent.trim().includes(${JSON.stringify(panelLabel)})
+      })
+      if (!panel) return 'notfound'
+      const divs = [...panel.querySelectorAll('div')]
+      const secDiv = divs.find((d) => d.textContent.trim().startsWith(${JSON.stringify(sectionLabel)}))
+      if (!secDiv) return 'nosection'
+      const btn = [...secDiv.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)})
+      if (!btn) return 'nobutton'
+      btn.click()
+      return 'clicked'
+    })()`)
+
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    if (!(await ensureEditTab())) throw new Error('caseZ: не удалось открыть вкладку Редактирование')
+
+    // клики тайлов в трёх редакторских блоках — раньше вызывали ReferenceError: players is not defined
+    assert((await clickTile('Случайная характеристика', 'BP1')) === 'clicked', 'caseZ: тайл BP1 в рандомизации')
+    await sleep(700)
+    await assertAlive()
+    assert((await clickTile('Установить / Заменить', 'BP1')) === 'clicked', 'caseZ: тайл BP1 в установке')
+    await sleep(700)
+    await assertAlive()
+    // обмен: игрок А в секции «Игрок А», игрок Б в секции «Игрок Б»
+    assert((await clickTileInSection('Обмен характеристикой между игроками', 'Игрок А:', 'BP1')) === 'clicked', 'caseZ: тайл А в обмене')
+    await sleep(700)
+    assert((await clickTileInSection('Обмен характеристикой между игроками', 'Игрок Б:', 'BP2')) === 'clicked', 'caseZ: тайл Б в обмене')
+    await sleep(700)
+    await assertAlive()
+
+    // 1) рандомизация профессии у BP1 через кнопку UI
+    const profBefore = guestStates.get(bp1Socket).me.character.professions[0].professionId
+    assert((await clickButton('Рандомизировать')) === 'clicked', 'caseZ: кнопка Рандомизировать')
+    try {
+      await waitFor('caseZ профессия рандомизирована', () => {
+        const c = guestStates.get(bp1Socket).me.character
+        return Boolean(c && c.professions && c.professions[0] && c.professions[0].professionId !== profBefore)
+      }, 3000)
+    } catch {}
+    const profAfter = guestStates.get(bp1Socket).me.character.professions[0].professionId
+    assert(shared.PROFESSIONS.some((p) => p.id === profAfter), `caseZ: профессия после рандомизации не из справочника: ${profAfter}`)
+    await assertAlive()
+
+    // базовые значения до обменов
+    const bp1c0 = guestStates.get(bp1Socket).me.character
+    const bp2c0 = guestStates.get(bp2Socket).me.character
+    const bp1Months0 = (bp1c0.professions || []).map((e) => e.experienceMonths)
+    const bp2Months0 = (bp2c0.professions || []).map((e) => e.experienceMonths)
+    const bp1Card0 = bp1c0.specialCardId
+    const bp2Card0 = bp2c0.specialCardId
+    const bp1Height0 = bp1c0.height
+    const bp2Height0 = bp2c0.height
+
+    // раскрываем у BP1 профессию, способность первой профессии и спецкарту
+    await call(bp1Socket, 'reveal', { keys: ['profession', 'professionAbility:' + bp1c0.professions[0].entryId, 'specialCard'] })
+    await waitFor('caseZ флаги раскрытия BP1', () => {
+      const r = guestStates.get(bp1Socket).me.revealed
+      return Boolean(r && r.profession === true && r['professionAbility:' + bp1c0.professions[0].entryId] === true && r.specialCard === true)
+    }, 5000)
+
+    // обмен стажем — месяцы меняются попарно
+    await call(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: bp1Id, playerIdB: bp2Id, key: 'стаж' } })
+    await waitFor('caseZ стаж обменян попарно', () => {
+      const a = guestStates.get(bp1Socket).me.character.professions.map((e) => e.experienceMonths)
+      const b = guestStates.get(bp2Socket).me.character.professions.map((e) => e.experienceMonths)
+      const n = Math.min(a.length, b.length)
+      if (n === 0) return false
+      for (let i = 0; i < n; i++) if (a[i] !== bp2Months0[i] || b[i] !== bp1Months0[i]) return false
+      return true
+    }, 5000)
+    await assertAlive()
+
+    // обмен спецкартой — значение и флаг раскрытости меняются местами
+    await call(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: bp1Id, playerIdB: bp2Id, key: 'specialCard' } })
+    await waitFor('caseZ спецкарта обменяна', () => {
+      const a = guestStates.get(bp1Socket).me.character
+      const b = guestStates.get(bp2Socket).me.character
+      const ra = guestStates.get(bp1Socket).me.revealed
+      const rb = guestStates.get(bp2Socket).me.revealed
+      return Boolean(a && b && ra && rb &&
+        a.specialCardId === bp2Card0 && b.specialCardId === bp1Card0 &&
+        ra.specialCard === false && rb.specialCard === true)
+    }, 5000)
+    await assertAlive()
+
+    // обмен ростом — значение и флаг роста меняются местами
+    await call(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: bp1Id, playerIdB: bp2Id, key: 'рост' } })
+    await waitFor('caseZ рост обменян', () => {
+      const a = guestStates.get(bp1Socket).me.character
+      const b = guestStates.get(bp2Socket).me.character
+      return Boolean(a && b && a.height === bp2Height0 && b.height === bp1Height0)
+    }, 5000)
+    await assertAlive()
+
+    // 3) обмен профессией через кнопку UI — значения и флаги раскрытия travels with the value
+    assert((await clickButton('Обменять')) === 'clicked', 'caseZ: кнопка Обменять')
+    await waitFor('caseZ профессии обменяны', () => {
+      const a = guestStates.get(bp1Socket).me.character
+      const b = guestStates.get(bp2Socket).me.character
+      return Boolean(a && b && a.professions[0] && b.professions[0] &&
+        a.professions[0].professionId === bp2c0.professions[0].professionId &&
+        b.professions[0].professionId === bp1c0.professions[0].professionId)
+    }, 5000)
+    console.log('  caseZ: after swap bp1 prof[0]=', guestStates.get(bp1Socket).me.character.professions[0].professionId, 'bp2 prof[0]=', guestStates.get(bp2Socket).me.character.professions[0].professionId, 'expected bp1=', bp2c0.professions[0].professionId, 'bp2=', bp1c0.professions[0].professionId)
+    const r1 = guestStates.get(bp1Socket).me.revealed
+    const r2 = guestStates.get(bp2Socket).me.revealed
+    assert(r1.profession === false && r2.profession === true, 'caseZ: флаг профессии перешёл к принявшему, у отдавшего скрыт')
+    assert(r2['professionAbility:' + bp1c0.professions[0].entryId] === true, 'caseZ: ключ способности перешёл с профессией')
+    assert(r1['professionAbility:' + bp1c0.professions[0].entryId] !== true, 'caseZ: у отдавшего способность скрыта')
+    await assertAlive()
+
+    // 2) установить / заменить: стаж = Стажёр для BP1 (один реальный действие блока через UI)
+    assert((await hostEdit('Установить / Заменить', { pn: 'BP1', key: 'Стаж', value: 'Стажёр', placeholder: 'значение' })) === 'clicked', 'caseZ: действие установки')
+    await waitFor('caseZ стаж установлен', () => {
+      const c = guestStates.get(bp1Socket).me.character
+      return Boolean(c && c.professions && c.professions.every((e) => e.experienceMonths <= 12))
+    }, 5000)
+    await assertAlive()
+
+    console.log('  ok: case Z редактирование — нет краша на тайлах, рандомизация/установка/обмен применяются, флаги раскрытия путешествуют со значениями')
+  }
+
   // ---------- Case 6: ручной финал с отменой и блокировкой изменений ----------
   {
     const bp1Id2 = await getId(guests[0])

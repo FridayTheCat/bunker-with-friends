@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import type { Player, PlayerView, RevealedFlags } from '@bunker/shared'
+import type { PlayerView, PlayerViewOther, RevealedFlags } from '@bunker/shared'
 import { characterTextValue, experienceLabel, parseHealthString, PROFESSIONS, SPECIAL_CARDS, getProfessionAbility } from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
 import { useSocket } from '../hooks/useSocket'
@@ -44,20 +44,20 @@ const attributeKeys: string[] = ['стаж', 'степень болезни', '�
 
 const charValue = (ch: any, key: string) => (ch ? characterTextValue(ch, key) : '—')
 const revealedMainCount = (flags: RevealedFlags) => mainKeys.filter((k) => flags[k]).length
-const entryCountFor = (key: string, p: Player) => {
+const entryCountFor = (key: string, p: PlayerViewOther) => {
   const ch = p.character
   if (!ch) return 0
-  const slotCounts = ch.slotCounts
+  const slotCounts = (ch as any).slotCounts
   if (key === 'стаж') return slotCounts?.profession ?? (ch.professions || []).length
   if (key === 'степень болезни') return slotCounts?.health ?? parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length
   if (key === 'степень фобии') return slotCounts?.phobia ?? (ch.phobia || '').split(', ').filter(Boolean).length
   return 0
 }
 
-const attrDisabled = (key: string, p: Player | null): boolean => {
+const attrDisabled = (key: string, p: PlayerViewOther | null): boolean => {
   if (!p || !p.character) return true
   const ch = p.character
-  const sc = ch.slotCounts || {}
+  const sc = (ch as any).slotCounts || {}
   if (key === 'стаж') return Number(sc.profession ?? (ch.professions || []).length) === 0
   if (key === 'степень болезни') {
     return Number(sc.health ?? parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length) === 0
@@ -74,11 +74,10 @@ const attrTooltip = (key: string): string => {
   return ''
 }
 const isAttributeKey = (key: string): boolean => attributeKeys.includes(key)
-const targetPlayerOf = (id: string | null): Player | null => id ? players.find((x) => x.id === id) ?? null : null
 
 const getCard = (id: string | null | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
 
-const renderPlayerAbilities = (p: Player, isMe: boolean) => {
+const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
   const ch = p.character
   if (!ch) return null
   const excluded = p.status === 'eliminated'
@@ -243,6 +242,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   for (const p of view.players) playersByOrder.set(p.id, p);
   const players = (view.playerOrder.length > 0 ? view.playerOrder : []).map((id) => playersByOrder.get(id)).filter(Boolean) as typeof view.players;
   if (players.length === 0 && me) players.push(me)
+  const targetPlayerOf = (id: string | null): PlayerViewOther | null => id ? players.find((x) => x.id === id) ?? null : null
   const alive = players.filter((p) => p.status === 'alive')
   const eligible = players.filter((p) => p.status === 'alive' && !p._voteBanned)
   const pending = new Set(view.pendingElimination)
@@ -259,9 +259,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   }
 
   const valueFor = (p: (typeof players)[number], key: keyof RevealedFlags) => {
-    if (p.id === me.id) return charValue(p.character, key)
+    if (p.id === me.id) return charValue(p.character, key as string)
     if (!p.character || !p.revealed[key]) return ''
-    return charValue(p.character, key)
+    return charValue(p.character, key as string)
   }
 
   return (
@@ -712,7 +712,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     }
                     if (removeKey === 'profession') {
                       if (revealed) {
-                        const entries = (isSelf ? p.character.professions : p.character.profession) || []
+                         const entries = (isSelf ? p.character.professions : (p.character as any).profession) || []
                         const val = entries.map((e: any) => {
                           const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
                           return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
@@ -747,7 +747,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Действие:</span>
-                <select value={voteAction} onChange={(e) => setVoteAction(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                <select value={voteAction} onChange={(e) => setVoteAction(e.target.value as 'x2' | 'ban' | 'reset')} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
                   <option value="x2">Голос x2</option>
                   <option value="ban">Запрет голосования</option>
                   <option value="reset">Сбросить эффект</option>
