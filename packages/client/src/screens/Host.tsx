@@ -44,6 +44,7 @@ const renderPlayerAbilities = (p: Player, isMe: boolean) => {
     { field: 'specialCard2' as const, idField: 'specialCardId2' as const, label: 'Спец. возможность 2' },
   ]
   const mutedDim = excluded ? 'text-slate-600' : 'text-slate-500'
+  const muted = excluded ? 'text-slate-600' : 'text-orange-400'
   const cardEls = cards.map(({ field, idField, label }) => {
     const shown = isMe || !!p.revealed[field]
     const cardId = (ch as any)[idField] ?? (ch as any)[field]
@@ -53,7 +54,7 @@ const renderPlayerAbilities = (p: Player, isMe: boolean) => {
         <div className="text-[10px] font-bold text-slate-400 mb-1">{label}</div>
         {shown && card ? (
           <div className="space-y-0.5">
-            <div className={`text-xs font-bold text-orange-400 ${excluded ? 'text-slate-600' : ''}`}>{card.name}</div>
+            <div className={`text-xs font-bold ${muted}`}>{card.name}</div>
             <div className={`text-[10px] ${mutedDim} break-words`}>{card.description}</div>
           </div>
         ) : (

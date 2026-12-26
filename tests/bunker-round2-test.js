@@ -175,7 +175,13 @@ async function main() {
       assert(p.revealed?.[k] === true, `stat ${k} revealed for ${p.name}`)
     }
     for (const e of (p.character?.professions || [])) {
-      assert(p.revealed?.['professionAbility:' + e.entryId] === true, `ability revealed for ${p.name} ${e.entryId}`)
+      const key = 'professionAbility:' + e.entryId
+      const ability = shared.getProfessionAbility(e.professionId, e.experienceMonths)
+      if (ability !== null) {
+        assert(p.revealed?.[key] === true, `ability revealed for ${p.name} ${e.entryId}`)
+      } else {
+        assert(p.revealed?.[key] !== true, `empty ability key removed for ${p.name} ${e.entryId}`)
+      }
     }
   }
   const excluded = fh.players.filter((p) => p.status === 'eliminated')
@@ -185,7 +191,22 @@ async function main() {
       assert(p.revealed?.[k] === true, `excluded stat ${k} revealed for ${p.name}`)
     }
     for (const e of (p.character?.professions || [])) {
-      assert(p.revealed?.['professionAbility:' + e.entryId] === true, `excluded ability revealed for ${p.name} ${e.entryId}`)
+      const key = 'professionAbility:' + e.entryId
+      const ability = shared.getProfessionAbility(e.professionId, e.experienceMonths)
+      if (ability !== null) {
+        assert(p.revealed?.[key] === true, `excluded ability revealed for ${p.name} ${e.entryId}`)
+      } else {
+        assert(p.revealed?.[key] !== true, `excluded empty ability key removed for ${p.name} ${e.entryId}`)
+      }
+    }
+  }
+  // Masked foreign-player invariant: each masked profession entry carries a revealed ability key
+  for (const p of fh.players) {
+    if (p.id === fh.me.id) continue
+    const ch = p.character
+    if (!ch) continue
+    for (const e of ch.professions || []) {
+      assert(p.revealed?.[e.entryId && 'professionAbility:' + e.entryId] === true, `foreign profession ${e.entryId} masked with revealed ability`)
     }
   }
   assert(fh.voting === false, 'voting stops when game finishes')
