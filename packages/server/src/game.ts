@@ -12,6 +12,16 @@ import {
 import { RoomManager } from './room';
 import { usedProfessionIds, pickFreeProfession, pickFreeHobby, pickFreeBigInventory, makeEntry, syncRevealed, parseProfessionInput, monthsForTier, findProfession } from './professionOps';
 
+const normText = (s: string): string => s.trim().toLowerCase().replace(/ё/g, 'е');
+
+const findSpecialCardByName = (query: string) => {
+  const q = normText(query);
+  for (const c of SPECIAL_CARDS) {
+    if (normText(c.name) === q || normText(c.id) === q) return c;
+  }
+  return null;
+};
+
 type CharKey = keyof ReturnType<typeof newRevealedFlags>;
 
 export class GameEngine {
@@ -373,6 +383,13 @@ export class GameEngine {
     } else if (key === 'gender') {
       if (value !== 'm' && value !== 'f') throw new Error(`Пол „${value}“ некорректен`);
       ch.gender = value;
+    } else if (key === 'specialCard' || key === 'specialCard2') {
+      const card = findSpecialCardByName(value);
+      if (!card) throw new Error(`Спецкарта „${value}“ не найдена`);
+      const field = key === 'specialCard' ? 'specialCardId' : 'specialCardId2';
+      const otherField = key === 'specialCard' ? 'specialCardId2' : 'specialCardId';
+      if (ch[otherField] === card.id) throw new Error(`Такая спецкарта уже назначена`);
+      ch[field] = card.id;
     } else {
       throw new Error(`Характеристика „${key}“ недоступна для редактирования`);
     }
@@ -634,7 +651,7 @@ export class GameEngine {
     this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`);
   }
 
-  randomizeCharacteristic(room: Room, hostId: string, playerId: string, key: string): void {
+  randomizeCharacteristic(room: Room, hostId: string, playerId: string, key: string, entryIndex?: number | 'all'): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     if (!room.started) throw new Error('Игра ещё не начата');
     if (room.finished) throw new Error('Игра завершена');
@@ -649,6 +666,7 @@ export class GameEngine {
       }
       return oldMonths % 180 + 1;
     };
+    const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex);
     if (key === 'profession') {
       const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id));
       const entries = ch.professions || [];
@@ -666,16 +684,43 @@ export class GameEngine {
           return { entryId: e.entryId, professionId: pick.id, experienceMonths: rollDifferentMonths(e.experienceMonths) };
         });
       }
-      p.revealed = syncRevealed(ch, p.revealed);
     } else if (key === 'стаж') {
       const entries = ch.professions || [];
-      ch.professions = entries.map((e) => ({ ...e, experienceMonths: rollDifferentMonths(e.experienceMonths) }));
-      p.revealed = syncRevealed(ch, p.revealed);
+      if (applyIdx >= 0 && (!entries || applyIdx >= entries.length)) throw new Error(`Индекс записи professions вне диапазона`);
+      ch.professions = entries.map((e, i) => {
+        if (applyIdx === -1 || i === applyIdx) return { ...e, experienceMonths: rollDifferentMonths(e.experienceMonths) };
+        return e;
+      });
+    } else if (key === 'степень болезни') {
+      const sev = randomPick(HEALTH_SEVERITIES)
+      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '')
+      const parts = splitList(existing.diagnoses)
+      if (parts.length === 0) throw new Error('Нет диагнозов для рандомизации степени')
+      if (applyIdx >= 0 && (applyIdx < 0 || applyIdx >= parts.length)) throw new Error('Индекс диагноза вне диапазона')
+      const updated = parts.map((e, i) => {
+        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sev})`)
+        return e
+      })
+      const diag = updated.join(', ')
+      ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag
+      ch.healthSeverity = sev
+    } else if (key === 'степень фобии') {
+      const deg = randomPick(PHOBIA_DEGREES)
+      const cur = toPhobiaString(ch.phobia)
+      const parts = splitList(cur)
+      if (parts.length === 0) throw new Error('Нет фобий для рандомизации степени')
+      if (applyIdx >= 0 && (applyIdx < 0 || applyIdx >= parts.length)) throw new Error('Индекс фобии вне диапазона')
+      const updated = parts.map((e, i) => {
+        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|выраженная|паническая)\)/, `(${deg})`)
+        return e
+      })
+      ch.phobia = updated.join(', ')
     } else if (isMultiKey(key)) {
       this.randomizeMultiCharacteristic(room, p, ch as any, key);
     } else {
       randomizeCharacteristic(ch, key);
     }
+    p.revealed = syncRevealed(ch, p.revealed);
     this.rm.log(room, hostId, 'Рандомизация характеристики', `${p.name}: ${key}`);
   }
 
@@ -743,6 +788,19 @@ export class GameEngine {
     if (!a || !b || !a.character || !b.character) throw new Error('Игроки или персонажи не найдены');
     const ta = a.character;
     const tb = b.character;
+    const flagOf = (k: string): string => (k === 'рост' ? 'height' : k)
+    const revealedKeys = new Set(Object.keys(newRevealedFlags()))
+    const swapRevealed = (flag: string): void => {
+      if (!revealedKeys.has(flag)) return
+      const ra = a.revealed
+      const rb = b.revealed
+      const fa = ra ? ra[flag] : false
+      const fb = rb ? rb[flag] : false
+      if (ra) ra[flag] = fb
+      if (rb) rb[flag] = fa
+    }
+    const reassembleHealth = (diagnoses: string, bodyBuild: string | null): string =>
+      bodyBuild ? `${diagnoses} · телосложение: ${bodyBuild}` : diagnoses
     if (key === 'profession') {
       const oldA = [...(ta.professions || [])];
       const oldB = [...(tb.professions || [])];
@@ -763,24 +821,72 @@ export class GameEngine {
       if (b.revealed) b.revealed.profession = tmpProfFlag;
       ta.professions = oldB;
       tb.professions = oldA;
-      a.revealed = syncRevealed(ta, a.revealed);
-      b.revealed = syncRevealed(tb, b.revealed);
     } else if (key === 'стаж') {
       const aMonths = (ta.professions || []).map((e) => e.experienceMonths);
       const bMonths = (tb.professions || []).map((e) => e.experienceMonths);
       const n = Math.min(aMonths.length, bMonths.length);
-      for (let i=0;i<n;i++){
-        const tmp = aMonths[i]; aMonths[i]=bMonths[i]; bMonths[i]=tmp;
+      for (let i = 0; i < n; i++) {
+        const tmp = aMonths[i]; aMonths[i] = bMonths[i]; bMonths[i] = tmp;
       }
       ta.professions = (ta.professions || []).map((e, i) => ({ ...e, experienceMonths: (i < aMonths.length ? aMonths[i] : e.experienceMonths) }));
       tb.professions = (tb.professions || []).map((e, i) => ({ ...e, experienceMonths: (i < bMonths.length ? bMonths[i] : e.experienceMonths) }));
-      a.revealed = syncRevealed(ta, a.revealed);
-      b.revealed = syncRevealed(tb, b.revealed);
+    } else if (key === 'рост') {
+      const tmp = ta.height;
+      ta.height = tb.height;
+      tb.height = tmp;
+      swapRevealed(flagOf(key));
+    } else if (key === 'телосложение') {
+      const ha = parseHealthString(typeof ta.health === 'string' ? ta.health : '');
+      const hb = parseHealthString(typeof tb.health === 'string' ? tb.health : '');
+      ta.health = reassembleHealth(ha.diagnoses, hb.bodyBuild);
+      tb.health = reassembleHealth(hb.diagnoses, ha.bodyBuild);
+      swapRevealed(flagOf(key));
+    } else if (key === 'specialCard') {
+      const tmp = ta.specialCardId;
+      ta.specialCardId = tb.specialCardId;
+      tb.specialCardId = tmp;
+      swapRevealed(flagOf(key));
+    } else if (key === 'specialCard2') {
+      const tmp = ta.specialCardId2;
+      ta.specialCardId2 = tb.specialCardId2;
+      tb.specialCardId2 = tmp;
+      swapRevealed(flagOf(key));
+    } else if (key === 'степень болезни') {
+      const ea = splitList(parseHealthString(typeof ta.health === 'string' ? ta.health : '').diagnoses);
+      const eb = splitList(parseHealthString(typeof tb.health === 'string' ? tb.health : '').diagnoses);
+      const sev = (e: string) => { const m = e.match(/\((лёгкая|средняя|тяжелая)\)/); return m ? m[1] : null; };
+      const n = Math.min(ea.length, eb.length);
+      for (let i = 0; i < n; i++) {
+        const sa = sev(ea[i]), sb = sev(eb[i]);
+        if (sa) ea[i] = ea[i].replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sb})`);
+        if (sb) eb[i] = eb[i].replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sa})`);
+      }
+      const ha = parseHealthString(typeof ta.health === 'string' ? ta.health : '');
+      const hb = parseHealthString(typeof tb.health === 'string' ? tb.health : '');
+      ta.health = reassembleHealth(joinList(ea), ha.bodyBuild);
+      tb.health = reassembleHealth(joinList(eb), hb.bodyBuild);
+      swapRevealed(flagOf(key));
+    } else if (key === 'степень фобии') {
+      const fa = splitList(typeof ta.phobia === 'string' ? ta.phobia : '');
+      const fb = splitList(typeof tb.phobia === 'string' ? tb.phobia : '');
+      const deg = (e: string) => { const m = e.match(/\((лёгкая|выраженная|паническая)\)/); return m ? m[1] : null; };
+      const n = Math.min(fa.length, fb.length);
+      for (let i = 0; i < n; i++) {
+        const da = deg(fa[i]), db = deg(fb[i]);
+        if (da) fa[i] = fa[i].replace(/\((лёгкая|выраженная|паническая)\)/, `(${db})`);
+        if (db) fb[i] = fb[i].replace(/\((лёгкая|выраженная|паническая)\)/, `(${da})`);
+      }
+      ta.phobia = joinList(fa);
+      tb.phobia = joinList(fb);
+      swapRevealed(flagOf(key));
     } else {
       const tmp = Reflect.get(ta, key);
       Reflect.set(ta, key, Reflect.get(tb, key));
       Reflect.set(tb, key, tmp);
+      swapRevealed(flagOf(key));
     }
+    a.revealed = syncRevealed(ta, a.revealed);
+    b.revealed = syncRevealed(tb, b.revealed);
     this.rm.log(room, hostId, 'Обмен характеристикой', `${a.name} ↔ ${b.name}: ${key}`);
   }
 

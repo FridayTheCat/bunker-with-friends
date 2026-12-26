@@ -430,6 +430,77 @@ async function main() {
     console.log('  ok: edit_bunker coerces year/areaM2/bedrooms to numbers and rejects non-numeric input')
   }
 
+  // НОВОЕ: обмен ростом — значения меняются местами у обоих
+  {
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'рост', value: '180' } })
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'рост', value: '160' } })
+    await waitForView(room, p1, (v) => v.me.character.height === 180, 'p1 height 180')
+    await waitForView(room, p2, (v) => v.me.character.height === 160, 'p2 height 160')
+    await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'рост' } })
+    await waitForView(room, p1, (v) => v.me.character.height === 160, 'p1 height swapped to 160')
+    await waitForView(room, p2, (v) => v.me.character.height === 180, 'p2 height swapped to 180')
+    console.log('  ok: обмен ростом меняет значения у обоих')
+  }
+
+  // НОВОЕ: обмен спецкартой — значения и флаг revealed перемещаются
+  {
+    const cards = shared.SPECIAL_CARDS
+    const choose = (blocked) => cards.find((c) => !blocked.has(c.id))
+    const p1Cur = view(room, p1).me.character
+    const blocked1 = new Set([p1Cur.specialCardId, p1Cur.specialCardId2].filter(Boolean))
+    const cardA = choose(blocked1)
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'specialCard', value: cardA.name } })
+    await waitForView(room, p1, (v) => v.me.character.specialCardId === cardA.id, 'p1 specialCard set by name')
+    await assertFail(call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'specialCard2', value: cardA.name } }), 'спецкарта уже в другом слоте', 'уже назначена')
+    const cardB = choose(new Set([cardA.id]))
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'specialCard2', value: cardB.name } })
+    await waitForView(room, p1, (v) => v.me.character.specialCardId2 === cardB.id, 'p1 specialCard2 set')
+    const p2Cur = view(room, p2).me.character
+    const blocked2 = new Set([p2Cur.specialCardId, p2Cur.specialCardId2].filter(Boolean))
+    const cardC = choose(blocked2)
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'specialCard', value: cardC.name } })
+    await waitForView(room, p2, (v) => v.me.character.specialCardId === cardC.id, 'p2 specialCard set')
+    await call(p1, 'reveal', { keys: ['specialCard'] })
+    await waitForView(room, p1, (v) => v.me.revealed.specialCard === true, 'p1 specialCard revealed')
+    assert(view(room, p2).me.revealed.specialCard !== true, 'p2 specialCard not revealed')
+    await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'specialCard' } })
+    await waitForView(room, p1, (v) => v.me.character.specialCardId === cardC.id, 'p1 got p2 card')
+    await waitForView(room, p2, (v) => v.me.character.specialCardId === cardA.id, 'p2 got p1 card')
+    const hP1 = view(room, host).players.find((pl) => pl.id === ids.p1)
+    const hP2 = view(room, host).players.find((pl) => pl.id === ids.p2)
+    assert(hP1.revealed.specialCard !== true, 'отдавший: спецкарта скрыта')
+    assert(hP2.revealed.specialCard === true, 'принявший: спецкарта раскрыта')
+    assert(hP1.character.specialCard === null, 'отдавший: спецкарта не видна хосту')
+    assert(hP2.character.specialCard === cardA.id, 'принявший: спецкарта видна хосту')
+    console.log('  ok: обмен спецкартой переносит значения и флаг revealed')
+  }
+
+  // НОВОЕ: обмен телосложения — только телосложение меняется, диагнозы остаются
+  {
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)' } })
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'телосложение', value: 'Атлетическое' } })
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'health', value: 'Аллергия на пыльцу (средняя)' } })
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'телосложение', value: 'Худощавое' } })
+    await waitForView(room, p1, (v) => v.me.character.health === 'Близорукость (лёгкая) · телосложение: Атлетическое', 'p1 health set')
+    await waitForView(room, p2, (v) => v.me.character.health === 'Аллергия на пыльцу (средняя) · телосложение: Худощавое', 'p2 health set')
+    await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'телосложение' } })
+    await waitForView(room, p1, (v) => v.me.character.health === 'Близорукость (лёгкая) · телосложение: Худощавое', 'p1 build swapped')
+    await waitForView(room, p2, (v) => v.me.character.health === 'Аллергия на пыльцу (средняя) · телосложение: Атлетическое', 'p2 build swapped')
+    console.log('  ok: обмен телосложения меняет только телосложение, диагнозы остаются')
+  }
+
+  // НОВОЕ: обмен степенью болезни — первый диагноз меняется у обоих, второй не тронут
+  {
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая), Астма (средняя)' } })
+    await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'health', value: 'Аллергия на пыльцу (тяжелая)' } })
+    await waitForView(room, p1, (v) => v.me.character.health.includes('Близорукость (лёгкая)') && v.me.character.health.includes('Астма (средняя)'), 'p1 two diagnoses')
+    await waitForView(room, p2, (v) => v.me.character.health.startsWith('Аллергия на пыльцу (тяжелая)'), 'p2 one diagnosis')
+    await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'степень болезни' } })
+    await waitForView(room, p1, (v) => v.me.character.health.includes('Близорукость (тяжелая)') && v.me.character.health.includes('Астма (средняя)'), 'p1 first severity swapped, second untouched')
+    await waitForView(room, p2, (v) => v.me.character.health.startsWith('Аллергия на пыльцу (лёгкая)'), 'p2 first severity swapped')
+    console.log('  ok: обмен степенью болезни меняет первый диагноз у обоих, второй не тронут')
+  }
+
   console.log('\nROUND2_E2E_OK')
   process.exit(0)
 }

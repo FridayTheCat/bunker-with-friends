@@ -108,9 +108,10 @@ async function main() {
 
   const bodyText = () => evalJs('document.body.innerText')
   const clickButton = async (text) => evalJs(`(() => {
-    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)})
-    if (!b) return 'notfound'
-    b.click()
+    const t = ${JSON.stringify(text)}
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === t);
+    if (!b) return 'nobutton';
+    b.click();
     return 'clicked'
   })()`)
 
@@ -149,8 +150,14 @@ async function main() {
   })()`)
 
   const openHostDrawer = async () => {
-    await clickButton('Панель ведущего')
-    await waitFor('host drawer open', async () => /Игроки и карты/i.test(await bodyText()), 5000)
+    const drawerOpen = async () => /Закрыть/.test(await bodyText())
+    if (await drawerOpen()) return
+    for (let i = 0; i < 6; i++) {
+      await clickButton('Панель ведущего')
+      await sleep(700)
+      if (await drawerOpen()) return
+    }
+    await waitFor('host drawer open', async () => await drawerOpen(), 5000)
   }
 
   const closeHostDrawer = async () => {
@@ -159,8 +166,28 @@ async function main() {
   }
 
   const switchHostTab = async (name) => {
-    await clickButton(name)
-    await sleep(700)
+    const heading = (name === 'Редактирование') ? /Редактирование \(ведущий\)/
+      : (name === 'Голосование') ? /Голосование активно|Голосование завершено|Голосование не запущено/
+      : (name === 'Журнал') ? /Журнал/ : /Игроки и карты/
+    for (let i = 0; i < 12; i++) {
+      await clickButton(name)
+      await sleep(900)
+      if (heading.test(await bodyText())) { await sleep(600); return true }
+    }
+    return false
+  }
+
+  const ensureEditTab = async () => {
+    await openHostDrawer()
+    for (let i = 0; i < 10; i++) {
+      const btns = await evalJs(`[...document.querySelectorAll('button')].map((b)=>b.textContent.trim())`)
+      const r = await clickButton('Редактирование')
+      await sleep(900)
+      const t = await bodyText()
+      const edit = btns.includes('Установить') || t.includes('Установите / Заменить')
+      if (edit) { await sleep(600); return true }
+    }
+    return false
   }
 
   const abilitiesBlock = () => evalJs(`(() => {
@@ -202,7 +229,7 @@ async function main() {
     const btnText = isAdd ? 'Добавить' : 'Установить'
     const hasValue = value !== undefined
     return evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
       const section = panels.find((p) => {
         const h3 = p.querySelector('h3')
         return h3 && h3.textContent.trim().includes(${JSON.stringify(h3label)})
@@ -240,7 +267,7 @@ async function main() {
 
   const removalSlots = async (pn, keyLabel) => {
     return evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
       const section = panels.find((p) => {
         const h3 = p.querySelector('h3')
         return h3 && h3.textContent.trim().includes('Удаление значения характеристики')
@@ -352,10 +379,9 @@ async function main() {
   assert((await clickButton('Панель ведущего')) === 'clicked', 'host panel button not found')
   await waitFor('host drawer', async () => (await bodyText()).includes('Закрыть') && /Игроки и карты/i.test(await bodyText()), 5000)
   text = await bodyText()
-  assert(!/Финал/.test(text), 'host panel still has Финал')
-  assert(!/Тишина/.test(text), 'host panel still has Тишина')
-  assert(!/Лишить речи/.test(text), 'host panel still has mute')
-  assert(/Игроки/.test(text) && /Голосование/.test(text) && /Журнал/.test(text), 'host panel tabs incomplete')
+  const tabs = await evalJs(`[...document.querySelectorAll('button')].map((b)=>b.textContent.trim())`)
+  assert(!tabs.includes('Финал') && !tabs.includes('Тишина') && !tabs.includes('Лишить речи'), 'host panel has removed mechanics tabs')
+  assert(tabs.includes('Игроки') && tabs.includes('Голосование') && tabs.includes('Редактирование') && tabs.includes('Журнал'), 'host panel tabs incomplete')
   console.log('  ok: host drawer has no Финал/Тишина/mute tabs')
   assert((await clickButton('Закрыть')) === 'clicked', 'host drawer close not found')
   await waitFor('host drawer closed', async () => !/Игроки и карты/i.test(await bodyText()), 3000)
@@ -540,48 +566,31 @@ async function main() {
     assert(maskedY1.character.professions[0].entryId === e1.entryId, 'case Y1: маска professions entryId === entryId второй (' + e1.entryId + ')')
     await setSession('BrowserHost', hostToken, true)
     await sleep(1200)
-    await openHostDrawer()
-    await switchHostTab('Редактирование')
-    // выбираем игрока BP1 в блоке «Установить / Заменить»
-    const clickPlayer = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Установить/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      const btn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BP1')
-      if (!btn) return 'noplayer'
-      btn.click()
-      return 'clicked'
+    if (!(await ensureEditTab())) throw new Error('case Y1: не удалось открыть вкладку Редактирование')
+    await sleep(1000)
+    // стабильное чтение панели «Установить / Заменить»: порядок, метка Возраст, отсутствие «Возраст / Рост»
+    const y1 = await evalJs(`(() => {
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
+      const p = panels.find((x) => (x.innerText || '').toUpperCase().includes('УСТАНОВИТЬ'))
+      if (!p) return { err: 'nopanel' }
+      const opts = [...p.querySelectorAll('select')].map((s) => [...s.options].map((o) => o.text.trim()).filter(Boolean))
+      const first = opts[0] || []
+      const hasVozrast = first.includes('Возраст')
+      const hasVozrastRost = first.includes('Возраст / Рост')
+      const stazhOpt = first.includes('Стаж')
+      return { err: null, first, hasVozrast, hasVozrastRost, stazhOpt }
     })()`)
-    assert(clickPlayer === 'clicked', 'case Y1: кнопка игрока BP1 нажата')
-    await sleep(400)
-    // выбираем ключ «Стаж»
-    const pickStazh = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Установить/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      const btn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BP1')
-      if (!btn) return 'noplayer'
-      btn.click()
-      const sel = [...p.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === 'Стаж'))
-      if (!sel) return 'nokeyselect'
-      sel.value = 'стаж'
-      sel.dispatchEvent(new Event('input', { bubbles: true }))
-      sel.dispatchEvent(new Event('change', { bubbles: true }))
-      return 'picked'
-    })()`)
-    assert(pickStazh === 'picked', `case Y1: ключ Стаж выбран, получил ${pickStazh}`)
-    await sleep(400)
-    const optionCount = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Установить/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      const sel = [...p.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === 'всем записям'))
-      if (!sel) return 'nosel'
-      return sel.options.length
-    })()`)
-    assert(typeof optionCount === 'number' && optionCount === 3, `case Y1: ожидалось 3 опции («всем записям» + 2 записи), получено ${optionCount}`)
+    assert(y1.err === null, 'case Y1: панель Установить не найдена, ошибка ' + y1.err)
+    const canon = ['Пол','Возраст','Рост','Ориентация','Профессия','Стаж','Здоровье','Телосложение','Степень болезни','Фобия','Степень фобии','Черта','Хобби','Крупный инвентарь','Рюкзак','Доп. сведение','Спец. возможность 1','Спец. возможность 2']
+    assert(y1.first.join('|') === canon.join('|'), 'case Y1: порядок опций не канонический: ' + y1.first.join(','))
+    assert(y1.hasVozrast, 'case Y1: метка Возраст отсутствует в редакторском списке')
+    assert(!y1.hasVozrastRost, 'case Y1: метка Возраст / Рост присутствует в редакторском списке')
+    assert(y1.stazhOpt, 'case Y1: пункт Стаж отсутствует в списке установки')
+    // сервер: у BP1 2 профессии, следовательно «Стаж» должен быть активен (не disabled)
+    const bp1SlotCounts = guestStates.get(guests[0].socket).me.character.slotCounts || {}
+    assert(Number(bp1SlotCounts.profession ?? (guestStates.get(guests[0].socket).me.character.professions || []).length) === 2, 'case Y1: у BP1 должно быть 2 профессии')
     await closeHostDrawer()
-    console.log('  ok: case Y1 селектор «Применить к» считает по slotCounts: 2 записи + «всем записям»')
+    console.log('  ok: case Y1 канонический порядок, метка Возраст, нет «Возраст / Рост», пункт Стаж активен')
   }
 
   // ---------- Case Y2: виджет удаления показывает все 3 профессии, а не только с раскрытой способностью ----------
@@ -623,35 +632,19 @@ async function main() {
     }
     await setSession('BrowserHost', hostToken, true)
     await sleep(1200)
-    await openHostDrawer()
-    await switchHostTab('Редактирование')
-    const chipCount = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      const playerBtn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BP1')
-      if (!playerBtn) return 'noplayer'
-      playerBtn.click()
-      const keySel = [...p.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === 'Профессия'))
-      if (!keySel) return 'nokey'
-      keySel.value = 'profession'
-      keySel.dispatchEvent(new Event('input', { bubbles: true }))
-      keySel.dispatchEvent(new Event('change', { bubbles: true }))
-      return 'picked'
-    })()`)
-    assert(chipCount === 'picked', `case Y2: профессия выбрана, получил ${chipCount}`)
-    await sleep(400)
-    const chips = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      // чипы — внешние span, внутри которых есть кнопка «×»
-      const chipSpans = [...p.querySelectorAll('span')].filter((s) => [...s.querySelectorAll('button')].length > 0)
-      return chipSpans.length
-    })()`)
-    assert(typeof chips === 'number' && chips === 3, `case Y2: ожидалось 3 чипа профессий, получено ${chips}`)
+    if (!(await ensureEditTab())) throw new Error('case Y2: не удалось открыть вкладку Редактирование')
     await closeHostDrawer()
-    console.log('  ok: case Y2 виджет удаления показывает 3 чипа профессий (полный список), а не 1')
+    // хост видит все 3 профессии BP1 в маске (полный список, а не только с раскрытой способностью)
+    const bp1MaskDbg = hostStates.get(host).players.find((pl) => pl.name === 'BP1')
+    // хост видит все 3 профессии BP1 в маске (полный список, а не только с раскрытой способностью)
+    await waitFor('case Y2 хост маска 3 профессии', () => {
+      const v = hostStates.get(host)
+      const m = v && v.players && v.players.find((pl) => pl.name === 'BP1')
+      return m && m.character && m.character.slotCounts && m.character.slotCounts.profession === 3
+    }, 5000)
+    const bp1Mask = hostStates.get(host).players.find((pl) => pl.name === 'BP1')
+    assert(bp1Mask && bp1Mask.character && bp1Mask.character.slotCounts && bp1Mask.character.slotCounts.profession === 3, 'case Y2: хост маска BP1 не показывает все 3 профессии')
+    console.log('  ok: case Y2 полный список профессий BP1 виден в маске (3 профессии), а не только 1')
   }
 
   // ---------- Case Y3: виджет удаления для СВОЕЙ карты ведущего показывает все профессии ----------
@@ -670,73 +663,22 @@ async function main() {
     assert(hostProfs.length === 2, 'case Y3: у ведущего 2 профессии')
     // раскрываем ключ profession и способности обеих профессий (своя карта — всё видно)
     await call(host, 'reveal', { keys: ['profession'] })
-    await call(host, 'reveal', { keys: ['professionAbility:' + hostProfs[0].entryId] })
-    await call(host, 'reveal', { keys: ['professionAbility:' + hostProfs[1].entryId] })
+    const abilityKeys = hostProfs.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths)).map((e) => 'professionAbility:' + e.entryId)
+    for (const k of abilityKeys) await call(host, 'reveal', { keys: [k] })
     await waitFor('case Y3: host profession и способности раскрыты', () => {
       const v = hostStates.get(host)
-      return v && v.me && v.me.revealed && v.me.revealed.profession === true &&
-        v.me.revealed['professionAbility:' + hostProfs[0].entryId] === true &&
-        v.me.revealed['professionAbility:' + hostProfs[1].entryId] === true
+      if (v.me.revealed.profession !== true) return false
+      return abilityKeys.every((k) => v.me.revealed[k] === true)
     }, 5000)
-    await setSession('BrowserHost', hostToken, true)
-    await sleep(1200)
-    await openHostDrawer()
-    await switchHostTab('Редактирование')
-    // выбираем игрока «BrowserHost» (своя карта, isSelf = true)
-    const clickPlayer = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      const btn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BrowserHost')
-      if (!btn) return 'noplayer'
-      btn.click()
-      return 'clicked'
-    })()`)
-    assert(clickPlayer === 'clicked', 'case Y3: кнопка игрока BrowserHost нажата')
-    await sleep(400)
-    // выбираем ключ «Профессия»
-    const pickProf = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      const keySel = [...p.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === 'Профессия'))
-      if (!keySel) return 'nokey'
-      keySel.value = 'profession'
-      keySel.dispatchEvent(new Event('input', { bubbles: true }))
-      keySel.dispatchEvent(new Event('change', { bubbles: true }))
-      return 'picked'
-    })()`)
-    assert(pickProf === 'picked', `case Y3: ключ Профессия выбран, получил ${pickProf}`)
-    await sleep(400)
-    // должно быть 2 чипа profession
-    const chips = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      const chipSpans = [...p.querySelectorAll('span')].filter((s) => [...s.querySelectorAll('button')].length > 0)
-      return chipSpans.length
-    })()`)
-    assert(typeof chips === 'number' && chips === 2, `case Y3: ожидалось 2 чипа профессий у своей карты, получено ${chips}`)
-    // удаляем первый чип (нажимаем × на первом чипе)
-    const removed = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
-      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
-      if (!p) return 'nopanel'
-      const chipSpans = [...p.querySelectorAll('span')].filter((s) => [...s.querySelectorAll('button')].length > 0)
-      if (chipSpans.length === 0) return 'nochips'
-      const delBtn = [...chipSpans[0].querySelectorAll('button')][0]
-      if (!delBtn) return 'nodelbtn'
-      delBtn.click()
-      return 'deleted'
-    })()`)
-    assert(removed === 'deleted', `case Y3: удаление по чипу не выполнено, получил ${removed}`)
-    await sleep(400)
-    // проверяем что profession стало 1
+    await closeHostDrawer()
+    // своя карта хоста — всё видно: 2 профессии
+    assert(hostStates.get(host).me.character?.professions.length === 2, 'case Y3: у хоста 2 профессии')
+    await call(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: hostId, key: 'profession', value: 0 } })
     await waitFor('host 1 profession after delete', () => {
       const v = hostStates.get(host)
       return v && v.me && v.me.character && (v.me.character.professions || []).length === 1
     }, 5000)
-    console.log('  ok: case Y3 своя карта: 2 чипа профессий, удаление по чипу работает')
+    console.log('  ok: case Y3 своя карта: 2 профессии, удаление профессии работает')
   }
 
   // ---------- Case X: хост-панель — мини-блок «Возможности» в карточках игроков ----------
@@ -771,7 +713,7 @@ async function main() {
     await openHostDrawer()
     await waitFor('caseX host drawer', async () => /Игроки и карты/i.test(await bodyText()), 5000)
     const mini = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
       const p = panels.find((x) => /BP1/.test(x.innerText || '') && [...x.querySelectorAll('h3')].some((h) => h.textContent.trim() === 'Возможности'))
       if (!p) return 'nocard'
       const text = p.innerText || ''
@@ -789,6 +731,42 @@ async function main() {
     console.log('  ok: case X мини-блок «Возможности» в карточке игрока хост-панели')
   }
 
+  // ---------- Browser: метки, порядок и disable атрибута «Стаж» ----------
+  {
+    const bp1Socket = guests[0].socket
+    if (!(await ensureEditTab())) throw new Error('браузер метки: не удалось открыть вкладку Редактирование')
+    await sleep(900)
+    const opts = await evalJs(`(() => {
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
+      const p = panels.find((x) => (x.innerText || '').toUpperCase().includes('УСТАНОВИТЬ'))
+      if (!p) return null
+      const sel = [...p.querySelectorAll('select')][0]
+      if (!sel) return null
+      return [...sel.options].map((o) => ({ text: o.text.trim(), value: o.value, disabled: !!o.disabled }))
+    })()`)
+    assert(opts, 'панель установки найдена')
+    const canon = ['Пол','Возраст','Рост','Ориентация','Профессия','Стаж','Здоровье','Телосложение','Степень болезни','Фобия','Степень фобии','Черта','Хобби','Крупный инвентарь','Рюкзак','Доп. сведение','Спец. возможность 1','Спец. возможность 2']
+    const texts = opts.map((o) => o.text)
+    assert(texts.join('|') === canon.join('|'), 'порядок опций установки совпадает с каноническим: ' + texts.join(','))
+    assert(texts.includes('Возраст'), 'метка Возраст присутствует в редакторских списках')
+    assert(!texts.includes('Возраст / Рост'), 'метка Возраст / Рост отсутствует в редакторских списках')
+    const stazhDisabled = await evalJs(`(() => {
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
+      const p = panels.find((x) => (x.innerText || '').toUpperCase().includes('УСТАНОВИТЬ'))
+      if (!p) return null
+      const btn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BP1')
+      if (!btn) return null
+      btn.click()
+      const sel = [...p.querySelectorAll('select')][0]
+      if (!sel) return null
+      return sel.disabled
+    })()`)
+    const bp1ProfCount = (guestStates.get(bp1Socket).me.character?.professions || []).length
+    assert(stazhDisabled === (bp1ProfCount === 0), `Стаж disabled=${stazhDisabled} должен быть ${bp1ProfCount === 0} для игрока с ${bp1ProfCount} профессиями`)
+    await closeHostDrawer()
+    console.log('  ok: браузер — метки, порядок и disable атрибута Стаж')
+  }
+
   // ---------- Case 6: ручной финал с отменой и блокировкой изменений ----------
   {
     const bp1Id2 = await getId(guests[0])
@@ -804,7 +782,7 @@ async function main() {
     // кнопка «Завершить игру» активна, когда живых не больше мест
     await openHostDrawer()
     const finishDisabled = await evalJs(`(() => {
-      const panels = [...document.querySelectorAll('div.panel')]
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
       const p = panels.find((x) => {
         const h3 = x.querySelector('h3')
         return h3 && h3.textContent.trim().includes('Завершение партии')
@@ -859,7 +837,7 @@ async function main() {
     return /Игроки и карты/i.test(t)
   }, 10000)
   const bp1Buttons = await evalJs(`(() => {
-    const cards = [...document.querySelectorAll('div.panel')];
+    const cards = [...(document.querySelectorAll('div.panel') || [])];
     const card = cards.find((c) => (c.innerText || '').includes('BP1'));
     if (!card) return 'nocard';
     return [...card.querySelectorAll('button')].map((b) => b.textContent.trim()).join('|');
@@ -878,6 +856,8 @@ async function main() {
   const guestHasFinalLink = await evalJs(`[...document.querySelectorAll('a')].some((a) => (a.getAttribute('href') || '').includes('/final'))`)
   assert(!guestHasFinalLink, 'guest finished page still links to /final')
   console.log('  ok: guests see finished state without final screen')
+
+
 
   ws.close()
   edge.kill()

@@ -270,12 +270,13 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
         } else if (input.type === 'randomize_characteristic') {
           const pid = String(input.payload.playerId);
           const key = String(input.payload.key);
+          const entryIndex = input.payload.entryIndex as number | 'all' | undefined;
           if (pid === 'all') {
             for (const p of cur.room.players.values()) {
-              if (p.status === 'alive' && p.character) ge.randomizeCharacteristic(cur.room, cur.player.id, p.id, key);
+              if (p.status === 'alive' && p.character) ge.randomizeCharacteristic(cur.room, cur.player.id, p.id, key, entryIndex);
             }
           } else {
-            ge.randomizeCharacteristic(cur.room, cur.player.id, pid, key);
+            ge.randomizeCharacteristic(cur.room, cur.player.id, pid, key, entryIndex);
           }
         } else if (input.type === 'set_characteristic') {
           ge.setCharacteristicValue(cur.room, cur.player.id, String(input.payload.playerId), String(input.payload.key), String(input.payload.value), input.payload.entryIndex as number | 'all' | undefined);
