@@ -611,17 +611,17 @@ async function case20(room) {
 
   // Явная подготовка: устанавливаем здоровое состояние с телосложением
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
-  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'start healthy')
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'start healthy')
 
-  // Добавляем диагноз — маркер практически здоров должен исчезнуть
+  // Добавляем диагноз — маркер Идеально здоров должен исчезнуть
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
   await waitForView(room, p1, (v) => v.me.character.health.includes('Близорукость'), 'health has diagnosis')
   const afterDiag = view(room, p1).me.character.health
-  assert(!afterDiag.startsWith('идеально здоров'), 'healthy marker removed on diagnosis add')
+  assert(!afterDiag.startsWith('Идеально здоров'), 'healthy marker removed on diagnosis add')
 
-  // Удаляем диагноз — маркер практически здоров должен вернуться с сохранением телосложения
+  // Удаляем диагноз — маркер Идеально здоров должен вернуться с сохранением телосложения
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
-  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'back to healthy')
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'back to healthy')
 }
 
 async function case21(room) {
@@ -651,28 +651,28 @@ async function case23(room) {
   const p1 = Array.from(room.sockets.keys())[1]
   const ids = { p1: id(room, p1) }
 
-  // Установка здорового состояния (set с пустым значением -> 'идеально здоров')
+  // Установка здорового состояния (set с пустым значением -> 'Идеально здоров')
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
-  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'p1 healthy')
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy')
 
-  // Добавление диагноза — маркер практически здоров должен исчезнуть
+  // Добавление диагноза — маркер Идеально здоров должен исчезнуть
   await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
   await waitForView(room, p1, (v) => {
     const h = v.me.character.health
-    return h.includes('Близорукость') && !h.startsWith('практически здоров') && !h.startsWith('идеально здоров')
+    return h.includes('Близорукость') && !h.startsWith('Идеально здоров') && !h.startsWith('Идеально здоров')
   }, 'p1 diagnosis added, healthy marker removed')
 
   const afterAdd = view(room, p1).me.character.health
-  assert(!afterAdd.includes('практически здоров') && !afterAdd.includes('идеально здоров'), 'healthy marker should be removed when diagnosis added')
+  assert(!afterAdd.includes('Идеально здоров') && !afterAdd.includes('Идеально здоров'), 'healthy marker should be removed when diagnosis added')
   assert(afterAdd.includes('Близорукость'), 'diagnosis should be present')
   assert(afterAdd.includes('телосложение'), 'body build should be preserved')
 
-  // Удаление диагноза — маркер практически здоров должен вернуться
+  // Удаление диагноза — маркер Идеально здоров должен вернуться
   await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
-  await waitForView(room, p1, (v) => v.me.character.health.startsWith('практически здоров') || v.me.character.health.startsWith('идеально здоров'), 'p1 healthy again')
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров') || v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy again')
 
   const afterRemove = view(room, p1).me.character.health
-  assert(afterRemove.startsWith('практически здоров') || afterRemove.startsWith('идеально здоров'), 'healthy marker should return when last diagnosis removed')
+  assert(afterRemove.startsWith('Идеально здоров') || afterRemove.startsWith('Идеально здоров'), 'healthy marker should return when last diagnosis removed')
   assert(afterRemove.includes('телосложение'), 'body build should be preserved')
   assert(!afterRemove.startsWith(' ·'), 'no leading dot/space')
 }
@@ -684,19 +684,19 @@ async function case24(room) {
 
   // Установка здорового состояния без телосложения
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
-  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'p1 healthy no build')
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy no build')
 
   // Добавление диагноза
   await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Астма (средняя)', random: false } })
   await waitForView(room, p1, (v) => v.me.character.health.includes('Астма'), 'p1 asthma added')
 
   const afterAdd = view(room, p1).me.character.health
-  assert(!afterAdd.startsWith('практически здоров') && !afterAdd.startsWith('идеально здоров'), 'healthy marker removed')
+  assert(!afterAdd.startsWith('Идеально здоров') && !afterAdd.startsWith('Идеально здоров'), 'healthy marker removed')
   assert(afterAdd.includes('Астма'), 'diagnosis present')
 
   // Удаление диагноза
   await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'health', value: 'Астма (средняя)', random: false } })
-  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров') || v.me.character.health.startsWith('практически здоров'), 'p1 healthy again no build')
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров') || v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy again no build')
 }
 
 async function main() {

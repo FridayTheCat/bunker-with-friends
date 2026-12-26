@@ -490,7 +490,7 @@ export class GameEngine {
       if (sev && !HEALTH_SEVERITIES.includes(sev as HealthSeverity)) throw new Error(`Степень „${sev}“ некорректна`);
       const stored = sev ? `${name} (${sev})` : name;
       const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
-      const healthyMarkers = ['идеально здоров', 'практически здоров'];
+      const healthyMarkers = [HEALTHY_TEXT];
       const parts = splitList(existing.diagnoses).filter((p) => !healthyMarkers.includes(p.trim()));
       parts.push(stored);
       const diag = parts.join(', ');
@@ -588,10 +588,10 @@ export class GameEngine {
             const existing = parseHealthString(ch.health);
             const parts = existing.diagnoses.split(', ').filter(Boolean);
             if (idx >= 0 && idx < parts.length) parts.splice(idx, 1);
-            const healthyMarkers = ['идеально здоров', 'практически здоров'];
+            const healthyMarkers = [HEALTHY_TEXT];
             const real = parts.filter((p) => !healthyMarkers.includes(p.trim()));
             if (real.length === 0) {
-              ch.health = existing.bodyBuild ? `практически здоров · телосложение: ${existing.bodyBuild}` : 'практически здоров';
+              ch.health = existing.bodyBuild ? `${HEALTHY_TEXT} · телосложение: ${existing.bodyBuild}` : HEALTHY_TEXT;
             } else {
               const diag = real.join(', ');
               ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
@@ -619,10 +619,10 @@ export class GameEngine {
         if (typeof ch.health === 'string') {
           const existing = parseHealthString(ch.health);
           const parts = existing.diagnoses.split(', ').filter((v: string) => v !== valueToRemove);
-          const healthyMarkers = ['идеально здоров', 'практически здоров'];
+          const healthyMarkers = [HEALTHY_TEXT];
           const real = parts.filter((p) => !healthyMarkers.includes(p.trim()));
           if (real.length === 0) {
-            ch.health = existing.bodyBuild ? `практически здоров · телосложение: ${existing.bodyBuild}` : 'практически здоров';
+            ch.health = existing.bodyBuild ? `${HEALTHY_TEXT} · телосложение: ${existing.bodyBuild}` : HEALTHY_TEXT;
           } else {
             const diag = real.join(', ');
             ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
