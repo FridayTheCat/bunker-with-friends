@@ -48,16 +48,17 @@ function describeCharacter(character: Character): string {
 }
 
 function generateCharacterPrompt(character: Character): string {
-  return `Портрет персонажа:\n${describeCharacter(character)}\n${STYLE_SUFFIX}`
+  return `Сгенерируй изображение персонажа в полный рост:\n${describeCharacter(character)}\n${STYLE_SUFFIX}`
 }
 
-function generateSurvivorsPrompt(characters: Character[]): string {
+function generateSurvivorsPrompt(characters: Character[], bunker: Bunker, catastrophe: Catastrophe): string {
   const blocks = characters.map((c, i) => `Персонаж ${i + 1}:\n${describeCharacter(c)}`).join('\n\n')
-  return `Группа выживших, ${characters.length} человек, стоят вместе в бункере:\n${blocks}\n\n${STYLE_SUFFIX}`
+  return `Сгенерируй изображение:\nГруппа выживших, ${characters.length} человек, в бункере "${bunker.location}" (${bunker.year} год) после катаклизма "${catastrophe.name}":\n\n${blocks}\n\n${STYLE_SUFFIX}`
 }
 
 function generateBunkerPrompt(bunker: Bunker): string {
   const lines: string[] = [
+    'Сгенерируй изображение:',
     'Интерьер постапокалиптического бункера:',
     `местоположение: ${bunker.location}`,
     `год: ${bunker.year}`,
@@ -74,6 +75,7 @@ function generateBunkerPrompt(bunker: Bunker): string {
 
 function generateCatastrophePrompt(catastrophe: Catastrophe): string {
   const lines: string[] = [
+    'Сгенерируй изображение:',
     `Постапокалиптическая сцена после катаклизма "${catastrophe.name}"`,
     `описание: ${stripTrailingDot(catastrophe.description)}`,
     `опасность: ${stripTrailingDot(catastrophe.surfaceDanger)}`,
@@ -188,7 +190,7 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
         </div>
         <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => {
           const chars = fullCharacters.filter((c) => selectedSurvivors.has(c.id))
-          setSurvivorsPrompt(generateSurvivorsPrompt(chars.map((c) => c.character)))
+          setSurvivorsPrompt(generateSurvivorsPrompt(chars.map((c) => c.character), view.bunker, view.catastrophe))
         }}>
           Сгенерировать промпт
         </button>
