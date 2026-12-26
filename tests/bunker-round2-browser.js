@@ -780,6 +780,8 @@ async function main() {
     const hiddenKey = Object.keys(preReveal).find((k) => !preReveal[k])
     assert(hiddenKey, 'case6: нужен скрытый ключ до финала')
     // кнопка «Завершить игру» активна, когда живых не больше мест
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
     await openHostDrawer()
     const finishDisabled = await evalJs(`(() => {
       const panels = [...(document.querySelectorAll('div.panel') || [])]
