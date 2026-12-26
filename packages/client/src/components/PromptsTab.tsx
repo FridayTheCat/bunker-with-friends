@@ -4,7 +4,7 @@ import { getProfessionById, experienceLabel, parseHealthString } from '@bunker/s
 import type { Socket } from 'socket.io-client'
 
 // Стиль пока захардкожен, позже будет браться из контентного пака.
-const STYLE_SUFFIX = 'Фотореалистичный стиль, детализированное лицо, драматичное освещение.'
+const STYLE_SUFFIX = 'Фотореалистичный стиль.'
 
 const textareaCls = "w-full bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono"
 const textareaLargeCls = "w-full h-48 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono"
@@ -23,8 +23,8 @@ function genderLabel(gender: string): string {
 function describeCharacter(character: Character): string {
   const parts: string[] = []
   if (character.gender) parts.push(`пол: ${genderLabel(character.gender)}`)
-  if (character.age) parts.push(`возраст: ${character.age}`)
-  if (character.height) parts.push(`рост: ${character.height} см`)
+  if (character.age) parts.push(`возраст (лет): ${character.age}`)
+  if (character.height) parts.push(`рост (см): ${character.height}`)
   if (character.orientation) parts.push(`ориентация: ${character.orientation}`)
   if (character.professions?.length) {
     const profs = character.professions.map((e) => {
@@ -33,14 +33,14 @@ function describeCharacter(character: Character): string {
       const tier = experienceLabel(e.experienceMonths)
       return `${name} (${tier})`
     }).join(', ')
-    parts.push(`профессии: ${profs}`)
+    parts.push(`профессии (стаж): ${profs}`)
   }
   const health = parseHealthString(character.health ?? '')
   if (health.bodyBuild) parts.push(`телосложение: ${health.bodyBuild}`)
-  if (health.diagnoses) parts.push(`здоровье: ${health.diagnoses}`)
+  if (health.diagnoses) parts.push(`здоровье (диагноз, степень): ${health.diagnoses}`)
   if (character.trait) parts.push(`черта характера: ${character.trait}`)
-  if (character.hobby) parts.push(`хобби: ${character.hobby}`)
-  if (character.phobia) parts.push(`фобия: ${character.phobia}`)
+  if (character.hobby) parts.push(`хобби (уровень): ${character.hobby}`)
+  if (character.phobia) parts.push(`фобия (степень): ${character.phobia}`)
   if (character.bigInventory) parts.push(`крупный инвентарь: ${character.bigInventory}`)
   if (character.backpack) parts.push(`рюкзак: ${character.backpack}`)
   if (character.fact) parts.push(`дополнительно: ${character.fact}`)
@@ -53,7 +53,7 @@ function generateCharacterPrompt(character: Character): string {
 
 function generateSurvivorsPrompt(characters: Character[], bunker: Bunker, catastrophe: Catastrophe): string {
   const blocks = characters.map((c, i) => `Персонаж ${i + 1}:\n${describeCharacter(c)}`).join('\n\n')
-  return `Сгенерируй изображение:\nГруппа выживших, ${characters.length} человек, в бункере "${bunker.location}" (${bunker.year} год) после катаклизма "${catastrophe.name}":\n\n${blocks}\n\n${STYLE_SUFFIX}`
+  return `Сгенерируй изображение:\nГруппа выживших, ${characters.length} человек, в бункере "${bunker.location}" (построен в ${bunker.year} году) после катаклизма "${catastrophe.name}":\n\n${blocks}\n\n${STYLE_SUFFIX}`
 }
 
 function generateBunkerPrompt(bunker: Bunker): string {
@@ -61,7 +61,7 @@ function generateBunkerPrompt(bunker: Bunker): string {
     'Сгенерируй изображение:',
     'Интерьер постапокалиптического бункера:',
     `местоположение: ${bunker.location}`,
-    `год: ${bunker.year}`,
+    `год постройки бункера: ${bunker.year}`,
     `площадь: ${bunker.areaM2} квадратных метров`,
     `комнат: ${bunker.bedrooms}`,
     `автономность: ${bunker.stayDuration}`,
