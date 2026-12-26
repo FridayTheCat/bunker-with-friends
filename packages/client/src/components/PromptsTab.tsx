@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-import type { PlayerView, FullCharacterData, Bunker, Catastrophe, Character } from '@bunker/shared'
-import { getProfessionById, experienceLabel, parseHealthString } from '@bunker/shared'
+import type { PlayerView, FullCharacterData, Bunker, Catastrophe, Character, Player } from '@bunker/shared'
+import { getProfessionById, experienceLabel, parseHealthString, generateSurvivalPrompt } from '@bunker/shared'
 import type { Socket } from 'socket.io-client'
 
 // Стиль пока захардкожен, позже будет браться из контентного пака.
@@ -98,6 +98,7 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
   const [catastrophePrompt, setCatastrophePrompt] = useState('')
   const [characterPrompt, setCharacterPrompt] = useState('')
   const [survivorsPrompt, setSurvivorsPrompt] = useState('')
+  const [survivalPrompt, setSurvivalPrompt] = useState('')
 
   useEffect(() => {
     socket.emit('get_full_characters', {}, (res: any) => {
@@ -198,6 +199,26 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
           <div className="flex gap-2">
             <textarea value={survivorsPrompt} readOnly className={textareaLargeCls} />
             <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivorsPrompt)}>Копировать</button>
+          </div>
+        )}
+      </div>
+
+      <div className="panel p-4 space-y-3">
+        <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Моделирование выживания отряда</h3>
+        <p className="text-[10px] text-slate-500">Живые попадают в бункер, исключённые — нет</p>
+        <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => {
+          const players: Player[] = [
+            view.me,
+            ...view.players.map((p) => ({ ...p, token: '', lastSeen: 0 })),
+          ]
+          setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, players))
+        }}>
+          Сгенерировать промпт
+        </button>
+        {survivalPrompt && (
+          <div className="flex gap-2">
+            <textarea value={survivalPrompt} readOnly className={textareaLargeCls} />
+            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivalPrompt)}>Копировать</button>
           </div>
         )}
       </div>
