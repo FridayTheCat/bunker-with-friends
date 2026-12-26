@@ -154,17 +154,15 @@ async function case2(room) {
   const p2 = Array.from(room.sockets.keys())[2] // B
   const ids = { p1: id(room, p1), p2: id(room, p2) }
 
-  // Явная подготовка: убираем начальные профессии, добавляем случайные (уникальность в комнате)
+  // Явная подготовка: убираем начальные профессии, задаём детерминированные профессии с опытом >12 месяцев
   await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
   await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p2, key: 'profession', value: 0 } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 0, 'A: 0 professions')
   await waitForView(room, p2, (v) => v.me.character.professions.length === 0, 'B: 0 professions')
-  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
-  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'profession', random: true } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург (Опытный)', random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'profession', value: 'Терапевт (Опытный)', random: false } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 1, 'A: 1 profession')
   await waitForView(room, p2, (v) => v.me.character.professions.length === 1, 'B: 1 profession')
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', entryIndex: 0, random: false } })
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'стаж', value: '100', entryIndex: 0, random: false } })
 
   const aEntryId = view(room, p1).me.character.professions[0].entryId
   const bEntryId = view(room, p2).me.character.professions[0].entryId
@@ -172,6 +170,11 @@ async function case2(room) {
   const bProfId = view(room, p2).me.character.professions[0].professionId
   const aKey = 'professionAbility:' + aEntryId
   const bKey = 'professionAbility:' + bEntryId
+
+  // Убеждаемся, что у профессии есть способность (опыт Опытный = 36 месяцев > 12)
+  const profs = view(room, p1).me.character.professions
+  const revealable = profs.filter((e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+  assert(revealable.length > 0, 'at least one revealable profession')
 
   await call(p1, 'reveal', { keys: [aKey] })
   await waitForView(room, p1, (v) => v.me.revealed[aKey] === true, 'A ability revealed')
