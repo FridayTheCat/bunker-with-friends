@@ -7,7 +7,7 @@ import {
   randomCharacteristicValue, randomDiagnosisValue, shuffle, parseHealthString, isPerfectlyHealthy,
   stripHealthyIfDiagnosed, updatePhobiaDegrees, updateHealthSeverities, toPhobiaString,
   getProfessionById, getProfessionByName, getProfessionAbility, formatProfessionAbility, getExperienceTier,
-  splitList, joinList, isMultiKey, MULTI_KEYS, parseHobbyText, parsePhobiaText
+  splitList, joinList, isMultiKey, MULTI_KEYS, parseHobbyText, parsePhobiaText, HEALTHY_CHANCE
 } from '@bunker/shared';
 import { RoomManager } from './room';
 import { usedProfessionIds, pickFreeProfession, pickFreeHobby, pickFreeBigInventory, makeEntry, syncRevealed, parseProfessionInput, monthsForTier, findProfession } from './professionOps';
@@ -40,16 +40,25 @@ export class GameEngine {
     if (!host || !host.isHost) throw new Error('Только ведущий стартует игру');
 
     const used = { professions: new Set<string>(), hobbies: new Set<string>(), bigInventory: new Set<string>() };
-    for (const p of alive) {
-      p.character = generateCharacter(used);
-      p.revealed = newRevealedFlags();
-    p.status = 'alive';
-    if (p.character) p.revealed = syncRevealed(p.character as any, p.revealed as any) as any;
-      p.voteTarget = null;
-      p.cardsUsed = [];
-      p.notes = p.notes || '';
-      p._voteWeight = 1;
-      p._voteBanned = false;
+
+    const N = alive.length;
+    const target = HEALTHY_CHANCE * N;
+    const kBase = Math.floor(target);
+    const k = Math.max(1, kBase + (Math.random() < (target - kBase) ? 1 : 0));
+    const indices = shuffle([...Array(N).keys()]);
+    const healthyIndices = new Set(indices.slice(0, k));
+
+    for (let i = 0; i < N; i++) {
+      const forceHealth = healthyIndices.has(i) ? 'healthy' : 'diagnosis';
+      alive[i].character = generateCharacter(used, forceHealth);
+      alive[i].revealed = newRevealedFlags();
+      alive[i].status = 'alive';
+      if (alive[i].character) alive[i].revealed = syncRevealed(alive[i].character as any, alive[i].revealed as any) as any;
+      alive[i].voteTarget = null;
+      alive[i].cardsUsed = [];
+      alive[i].notes = alive[i].notes || '';
+      alive[i]._voteWeight = 1;
+      alive[i]._voteBanned = false;
     }
 
     room.speakingOrder = [host, ...players.filter(p => p.id !== hostId)].map(p => p.id);
@@ -321,6 +330,7 @@ export class GameEngine {
           return sev ? `${name} (${sev})` : name;
         });
       }
+      diags = stripHealthyIfDiagnosed(diags);
       const diag = diags.join(', ');
       ch.health = bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
     } else if (key === 'телосложение') {
@@ -493,7 +503,8 @@ export class GameEngine {
       const healthyMarkers = [HEALTHY_TEXT];
       const parts = splitList(existing.diagnoses).filter((p) => !healthyMarkers.includes(p.trim()));
       parts.push(stored);
-      const diag = parts.join(', ');
+      const cleanParts = stripHealthyIfDiagnosed(parts);
+      const diag = cleanParts.join(', ');
       ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
     } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
       if (key === 'bigInventory') {
@@ -741,6 +752,17 @@ export class GameEngine {
     const current = typeof ch[key] === 'string' ? ch[key] : '';
     const parts = splitList(current).filter(Boolean);
     const count = parts.length || 1;
+
+    if (key === 'health') {
+      const char = generateCharacter({ professions: new Set<string>(), hobbies: new Set<string>(), bigInventory: new Set<string>() });
+      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '');
+      const bodyBuild = existing.bodyBuild;
+      const charDiags = parseHealthString(char.health).diagnoses.split(', ').filter(Boolean);
+      const cleanDiags = stripHealthyIfDiagnosed(charDiags);
+      const diag = cleanDiags.join(', ');
+      ch.health = bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
+      return;
+    }
 
     const used = new Set<string>();
     for (const pp of room.players.values()) {

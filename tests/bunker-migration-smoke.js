@@ -699,6 +699,61 @@ async function case24(room) {
   await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров') || v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy again no build')
 }
 
+async function case25(room) {
+  const shared = require('@bunker/shared');
+  let healthyCount = 0;
+  let totalCount = 0;
+  for (const [s] of room.sockets) {
+    const v = view(room, s);
+    if (v && v.me && v.me.character) {
+      totalCount++;
+      const h = v.me.character.health || '';
+      if (h.startsWith('Идеально здоров')) healthyCount++;
+    }
+  }
+  assert(totalCount > 0, 'no players with characters');
+  assert(healthyCount >= 1, 'at least one healthy player, got ' + healthyCount);
+  const ratio = healthyCount / totalCount;
+  assert(ratio >= 0.15 && ratio <= 0.35, 'healthy ratio ' + ratio + ' outside 15-35%');
+}
+
+async function case26(room) {
+  const host = room.host;
+  const p1 = Array.from(room.sockets.keys())[1];
+  const ids = { p1: id(room, p1) };
+  const shared = require('@bunker/shared');
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая), Астма (средняя)', random: false } });
+  await waitForView(room, p1, (v) => shared.splitList(v.me.character.health).length === 2, 'p1 has 2 diagnoses');
+
+  for (let i = 0; i < 10; i++) {
+    await callRaw(host, 'host_action', { type: 'randomize_characteristic', payload: { playerId: ids.p1, key: 'health' } });
+    await waitForView(room, p1, (v) => v.me.character.health !== undefined, 'health randomized #' + i);
+    const h = view(room, p1).me.character.health;
+    const diags = shared.splitList(shared.parseHealthString(h).diagnoses);
+    const hasHealthy = diags.includes('Идеально здоров');
+    const hasOther = diags.some((d) => d !== 'Идеально здоров');
+    assert(!(hasHealthy && hasOther), 'healthy mixed with diagnosis: ' + h);
+  }
+}
+
+async function case27(room) {
+  const host = room.host;
+  const p1 = Array.from(room.sockets.keys())[1];
+  const ids = { p1: id(room, p1) };
+  const shared = require('@bunker/shared');
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } });
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy');
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } });
+  await waitForView(room, p1, (v) => v.me.character.health.includes('Близорукость'), 'diagnosis added');
+
+  const afterAdd = view(room, p1).me.character.health;
+  assert(!afterAdd.startsWith('Идеально здоров'), 'healthy marker should be removed: ' + afterAdd);
+  assert(afterAdd.includes('Близорукость'), 'diagnosis should be present: ' + afterAdd);
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -724,13 +779,16 @@ async function main() {
     { name: '21. рандомизация hobby сохраняет число записей и уникальность', fn: case21 },
     { name: '23. переход здоровый → диагноз → здоровый (add/remove)', fn: case23 },
     { name: '24. удаление диагноза у здорового (add/remove)', fn: case24 },
+    { name: '25. квота здоровых при старте', fn: case25 },
+    { name: '26. инвариант при перегенерации здоровья', fn: case26 },
+    { name: '27. инвариант при установке здоровья', fn: case27 },
   ]
 
   for (const c of cases) {
     console.log(`\n--- ${c.name} ---`)
     let room
     try {
-      room = await createRoom(c.name.includes('15') ? 15 : (c.name.includes('Финал') ? 7 : 6), c.name.includes('15') ? 15 : (c.name.includes('Финал') ? 6 : 4))
+      room = await createRoom(c.name.includes('25') ? 15 : (c.name.includes('15') ? 15 : (c.name.includes('Финал') ? 7 : 6)), c.name.includes('25') ? 15 : (c.name.includes('15') ? 15 : (c.name.includes('Финал') ? 6 : 4)))
     } catch (e) {
       results.push({ name: c.name, status: 'FAIL', reason: `createRoom: ${e.message}` })
       console.log(`FAIL: ${c.name} — createRoom: ${e.message}`)

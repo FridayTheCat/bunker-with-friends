@@ -21,6 +21,7 @@ export const BUILDS = [
 ];
 
 export const HEALTHY_TEXT = 'Идеально здоров';
+export const HEALTHY_CHANCE = 0.25;
 
 export const DIAGNOSES = [
   'Близорукость','Дальнозоркость','Астигматизм','Дальтонизм','Тугоухость','Глухота на одно ухо','Астма','Аллергия на пыльцу','Аллергия на пенициллин','Аллергия на орехи','Аллергия на укусы пчёл','Аллергия на консерванты','Диабет первого типа','Диабет второго типа','Гипертония','Гипотония','Аритмия','Порок сердца','Перенесённый инфаркт','Перенесённый инсульт','Мигрень','Эпилепсия','Нарколепсия','Бессонница','Лунатизм','Панические атаки','Тревожное расстройство','Депрессия','Биполярное расстройство','ОКР','ПТСР','Гастрит','Язва желудка','Колит','Гепатит','Холецистит','Панкреатит','Грыжа позвоночника','Сколиоз','Плоскостопие','Артрит','Артроз','Остеопороз','Подагра','Псориаз','Экзема','Гипотиреоз','Гипертиреоз','Анемия','Гемофилия','Тромбофлебит','Варикоз','Камни в почках','Цистит','Бесплодие','Протез бедра','Протез руки','Отсутствует один глаз','Отсутствует палец','Заикание','Нервный тик','Тремор рук','Катаракта','Глаукома','Отслоение сетчатки','Менингит в анамнезе','Онкология в ремиссии','Туберкулёз в анамнезе','Иммунодефицит','Аутоиммунное заболевание','Целиакия','Непереносимость лактозы','Вегетососудистая дистония','Морская болезнь','Укачивание в транспорте','Хронический бронхит','Апноэ сна'
@@ -399,59 +400,73 @@ export function generateCode(rng: () => number = Math.random): string {
   return code;
 }
 
+export type UsedSets = { professions: Set<string>; hobbies: Set<string>; bigInventory: Set<string> };
+
 export function generateCharacter(
-  used: { professions: Set<string>; hobbies: Set<string>; bigInventory: Set<string> },
-  rng: () => number = Math.random
+  used: UsedSets,
+  forceHealth?: 'healthy' | 'diagnosis'
 ): Character {
-  const gender: Gender = rng() < 0.5 ? 'm' : 'f';
-  const age = 18 + Math.floor(rng() * 63);
-  const trait = randomPick(TRAITS, rng);
+  const gender: Gender = Math.random() < 0.5 ? 'm' : 'f';
+  const age = 18 + Math.floor(Math.random() * 63);
+  const trait = randomPick(TRAITS);
 
   const professionObj = (() => {
     const pool = PROFESSIONS.filter((p) => !used.professions.has(p.id));
-    const pick = randomPick(pool.length ? pool : PROFESSIONS, rng);
+    const pick = randomPick(pool.length ? pool : PROFESSIONS);
     used.professions.add(pick.id);
     return pick;
   })();
 
-  const experienceMonths = Math.floor(rng() * 180) + 1;
+  const experienceMonths = Math.floor(Math.random() * 180) + 1;
   const entryId = crypto.randomUUID();
   const professions = [{ entryId, professionId: professionObj.id, experienceMonths }];
 
-  const build = randomPick(BUILDS, rng);
-  const healthy = rng() < 0.6;
+  const build = randomPick(BUILDS);
   let health: string;
   let healthSeverity: HealthSeverity | null = null;
-  if (healthy) {
+
+  let diagNames: string[];
+  if (forceHealth === 'healthy') {
+    diagNames = [HEALTHY_TEXT];
+  } else if (forceHealth === 'diagnosis') {
+    diagNames = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => randomPick(DIAGNOSES));
+  } else {
+    const count = Math.floor(Math.random() * 4);
+    diagNames = count === 0 ? [HEALTHY_TEXT] : Array.from({ length: count }, () => randomPick(DIAGNOSES));
+  }
+
+  diagNames = stripHealthyIfDiagnosed(diagNames);
+
+  if (diagNames.length === 1 && diagNames[0] === HEALTHY_TEXT) {
     health = `${HEALTHY_TEXT} · телосложение: ${build}`;
   } else {
-    const text = randomPick(DIAGNOSES, rng);
-    healthSeverity = randomPick(HEALTH_SEVERITIES, rng);
-    health = `${text} (${healthSeverity}) · телосложение: ${build}`;
+    health = diagNames.map((d) => `${d} (${randomPick(HEALTH_SEVERITIES)})`).join(', ');
+    healthSeverity = randomPick(HEALTH_SEVERITIES);
+    health += ` · телосложение: ${build}`;
   }
 
   const hobby = (() => {
     const pool = HOBBIES.filter((h) => !used.hobbies.has(h));
-    const pick = randomPick(pool.length ? pool : HOBBIES, rng);
+    const pick = randomPick(pool.length ? pool : HOBBIES);
     used.hobbies.add(pick);
-    const months = Math.floor(rng() * 60) + 1;
+    const months = Math.floor(Math.random() * 60) + 1;
     return `${pick} (${hobbyLabel(months)})`;
   })();
 
-  const phobia = `${randomPick(PHOBIAS, rng)} (${randomPick(PHOBIA_DEGREES, rng)})`;
+  const phobia = `${randomPick(PHOBIAS)} (${randomPick(PHOBIA_DEGREES)})`;
 
   const bigInventory = (() => {
     const pool = BIG_INVENTORY.filter((b) => !used.bigInventory.has(b));
-    const pick = randomPick(pool.length ? pool : BIG_INVENTORY, rng);
+    const pick = randomPick(pool.length ? pool : BIG_INVENTORY);
     used.bigInventory.add(pick);
     return pick;
   })();
 
-  const backpack = randomPick(BACKPACK, rng);
-  const fact = randomPick(FACTS, rng);
-  const card = randomPick(SPECIAL_CARDS, rng);
-  const card2 = randomPick(SPECIAL_CARDS.filter((c) => c.id !== card.id), rng);
-  const height = 150 + Math.floor(rng() * 51);
+  const backpack = randomPick(BACKPACK);
+  const fact = randomPick(FACTS);
+  const card = randomPick(SPECIAL_CARDS);
+  const card2 = randomPick(SPECIAL_CARDS.filter((c) => c.id !== card.id));
+  const height = 150 + Math.floor(Math.random() * 51);
   const orientation = randomPick(ORIENTATIONS);
 
   return {
@@ -495,11 +510,19 @@ export function isPerfectlyHealthy(health: string): boolean {
   return parts.length > 0 && parts.every((p) => p === HEALTHY_TEXT)
 }
 
-export function stripHealthyIfDiagnosed(diagnoses: string): string {
-  const parts = diagnoses.split(', ').map((s) => s.trim()).filter(Boolean)
-  const real = parts.filter((p) => p !== HEALTHY_TEXT)
-  if (real.length === 0) return parts.includes(HEALTHY_TEXT) ? HEALTHY_TEXT : diagnoses.trim()
-  return real.join(', ')
+export function stripHealthyIfDiagnosed(diagnoses: string[]): string[] {
+  const hasHealthy = diagnoses.some((d) => d.trim() === HEALTHY_TEXT);
+  const hasDiagnoses = diagnoses.some((d) => d.trim() !== HEALTHY_TEXT);
+
+  if (hasHealthy && hasDiagnoses) {
+    return diagnoses.filter((d) => d.trim() !== HEALTHY_TEXT);
+  }
+
+  if (hasHealthy && !hasDiagnoses) {
+    return [HEALTHY_TEXT];
+  }
+
+  return diagnoses;
 }
 
 export function randomDiagnosisValue(): string {
