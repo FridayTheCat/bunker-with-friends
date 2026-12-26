@@ -543,12 +543,21 @@ export function regenerateHealth(currentHealth: string): string {
   const { diagnoses, bodyBuild } = parseHealthString(currentHealth);
   const parts = splitList(diagnoses).filter(Boolean);
   const count = parts.length || 1;
+  // Генерируем элементы (только названия)
   const elements = generateHealthElements(count);
+  
+  // Применяем правило взаимоисключения
   const clean = sanitizeHealthElements(elements);
-  const diag = clean.join(', ');
+
+  // ✅ ИСПРАВЛЕНИЕ: Добавляем случайную степень тяжести к каждому диагнозу, кроме "Идеально здоров"
+  const diag = clean
+    .map((d) => d === HEALTHY_TEXT ? d : `${d} (${randomPick(HEALTH_SEVERITIES)})`)
+    .join(', ');
+
   if (clean.length === 1 && clean[0] === HEALTHY_TEXT) {
     return bodyBuild ? `${HEALTHY_TEXT} · телосложение: ${bodyBuild}` : HEALTHY_TEXT;
   }
+  
   return bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
 }
 
