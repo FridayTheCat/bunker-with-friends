@@ -504,25 +504,40 @@ async function main() {
     const bp1Socket = guests[0].socket
     const bp1Id = await getId(guests[0])
     // У BP1 ровно 2 профессии
-    const profs0 = guestStates.get(bp1Socket).me.character.professions || []
-    if (profs0.length < 2) {
+    let profs = guestStates.get(bp1Socket).me.character.professions || []
+    if (profs.length < 2) {
       await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: bp1Id, key: 'profession', random: true } })
       await waitFor('case Y1 p1 2 профессии', () => {
         const v = guestStates.get(bp1Socket)
         return v && v.me && v.me.character && (v.me.character.professions || []).length === 2
       }, 5000)
     }
-    const profs = guestStates.get(bp1Socket).me.character.professions
+    profs = guestStates.get(bp1Socket).me.character.professions
     assert(profs.length === 2, 'case Y1: у BP1 2 профессии')
-    // способность раскрыта только у второй профессии
+    // Детерминированно: entry 0 = Новичок (нет способности), entry 1 = Профессионал (есть способность)
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: bp1Id, key: 'стаж', value: 'Новичок', entryIndex: 0 } })
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: bp1Id, key: 'стаж', value: 'Профессионал', entryIndex: 1 } })
+    await waitFor('case Y1 entry0 Новичок без способности, entry1 Профессионал со способностью', () => {
+      const v = guestStates.get(bp1Socket)
+      return v && v.me && v.me.character && (v.me.character.professions || []).length === 2 &&
+        shared.getProfessionAbility(v.me.character.professions[0].professionId, v.me.character.professions[0].experienceMonths) === null &&
+        shared.getProfessionAbility(v.me.character.professions[1].professionId, v.me.character.professions[1].experienceMonths) !== null
+    }, 5000)
+    profs = guestStates.get(bp1Socket).me.character.professions
     const e1 = profs[1]
-    if (shared.getProfessionAbility(e1.professionId, e1.experienceMonths)) {
-      await call(bp1Socket, 'reveal', { keys: ['professionAbility:' + e1.entryId] })
-      await waitFor('case Y1 способность второй профессии раскрыта', () => {
-        const v = guestStates.get(bp1Socket)
-        return v && v.me && v.me.revealed && v.me.revealed['professionAbility:' + e1.entryId] === true
-      }, 5000)
-    }
+    assert(shared.getProfessionAbility(e1.professionId, e1.experienceMonths) !== null, 'case Y1: entry1 имеет способность')
+    // способность раскрыта только у второй профессии (у первой скрыта — Новичок)
+    await call(bp1Socket, 'reveal', { keys: ['professionAbility:' + e1.entryId] })
+    await waitFor('case Y1 способность второй профессии раскрыта', () => {
+      const v = guestStates.get(bp1Socket)
+      return v && v.me && v.me.revealed && v.me.revealed['professionAbility:' + e1.entryId] === true
+    }, 5000)
+    // Замаскированный вид хоста: professions содержит только запись entry 1 (ability раскрыта),
+    // slotCounts.profession === 2 — проверка числа опций ловит регресс, если селектор использует маску вместо slotCounts
+    const maskedY1 = hostStates.get(host).players.find((p) => p.id === bp1Id)
+    assert(maskedY1 && maskedY1.character && maskedY1.character.slotCounts && maskedY1.character.slotCounts.profession === 2, 'case Y1: slotCounts.profession === 2')
+    assert(maskedY1.character.professions.length === 1, 'case Y1: маска professions содержит ровно 1 запись')
+    assert(maskedY1.character.professions[0].entryId === e1.entryId, 'case Y1: маска professions entryId === entryId второй (' + e1.entryId + ')')
     await setSession('BrowserHost', hostToken, true)
     await sleep(1200)
     await openHostDrawer()
@@ -637,6 +652,91 @@ async function main() {
     assert(typeof chips === 'number' && chips === 3, `case Y2: ожидалось 3 чипа профессий, получено ${chips}`)
     await closeHostDrawer()
     console.log('  ok: case Y2 виджет удаления показывает 3 чипа профессий (полный список), а не 1')
+  }
+
+  // ---------- Case Y3: виджет удаления для СВОЕЙ карты ведущего показывает все профессии ----------
+  {
+    const hostId = hostStates.get(host).me.id
+    // У ведущего ровно 2 профессии
+    let hostProfs = hostStates.get(host).me.character?.professions || []
+    while (hostProfs.length < 2) {
+      await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: hostId, key: 'profession', random: true } })
+      await waitFor('host 2 профессии', () => {
+        const v = hostStates.get(host)
+        return v && v.me && v.me.character && (v.me.character.professions || []).length >= 2
+      }, 5000)
+      hostProfs = hostStates.get(host).me.character.professions
+    }
+    assert(hostProfs.length === 2, 'case Y3: у ведущего 2 профессии')
+    // раскрываем ключ profession и способности обеих профессий (своя карта — всё видно)
+    await call(host, 'reveal', { keys: ['profession'] })
+    await call(host, 'reveal', { keys: ['professionAbility:' + hostProfs[0].entryId] })
+    await call(host, 'reveal', { keys: ['professionAbility:' + hostProfs[1].entryId] })
+    await waitFor('case Y3: host profession и способности раскрыты', () => {
+      const v = hostStates.get(host)
+      return v && v.me && v.me.revealed && v.me.revealed.profession === true &&
+        v.me.revealed['professionAbility:' + hostProfs[0].entryId] === true &&
+        v.me.revealed['professionAbility:' + hostProfs[1].entryId] === true
+    }, 5000)
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await openHostDrawer()
+    await switchHostTab('Редактирование')
+    // выбираем игрока «BrowserHost» (своя карта, isSelf = true)
+    const clickPlayer = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      const btn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BrowserHost')
+      if (!btn) return 'noplayer'
+      btn.click()
+      return 'clicked'
+    })()`)
+    assert(clickPlayer === 'clicked', 'case Y3: кнопка игрока BrowserHost нажата')
+    await sleep(400)
+    // выбираем ключ «Профессия»
+    const pickProf = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      const keySel = [...p.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === 'Профессия'))
+      if (!keySel) return 'nokey'
+      keySel.value = 'profession'
+      keySel.dispatchEvent(new Event('input', { bubbles: true }))
+      keySel.dispatchEvent(new Event('change', { bubbles: true }))
+      return 'picked'
+    })()`)
+    assert(pickProf === 'picked', `case Y3: ключ Профессия выбран, получил ${pickProf}`)
+    await sleep(400)
+    // должно быть 2 чипа profession
+    const chips = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      const chipSpans = [...p.querySelectorAll('span')].filter((s) => [...s.querySelectorAll('button')].length > 0)
+      return chipSpans.length
+    })()`)
+    assert(typeof chips === 'number' && chips === 2, `case Y3: ожидалось 2 чипа профессий у своей карты, получено ${chips}`)
+    // удаляем первый чип (нажимаем × на первом чипе)
+    const removed = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      const chipSpans = [...p.querySelectorAll('span')].filter((s) => [...s.querySelectorAll('button')].length > 0)
+      if (chipSpans.length === 0) return 'nochips'
+      const delBtn = [...chipSpans[0].querySelectorAll('button')][0]
+      if (!delBtn) return 'nodelbtn'
+      delBtn.click()
+      return 'deleted'
+    })()`)
+    assert(removed === 'deleted', `case Y3: удаление по чипу не выполнено, получил ${removed}`)
+    await sleep(400)
+    // проверяем что profession стало 1
+    await waitFor('host 1 profession after delete', () => {
+      const v = hostStates.get(host)
+      return v && v.me && v.me.character && (v.me.character.professions || []).length === 1
+    }, 5000)
+    console.log('  ok: case Y3 своя карта: 2 чипа профессий, удаление по чипу работает')
   }
 
   // ---------- Case X: хост-панель — мини-блок «Возможности» в карточках игроков ----------

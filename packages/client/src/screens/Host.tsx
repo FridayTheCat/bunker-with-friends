@@ -620,7 +620,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     }
                     if (removeKey === 'profession') {
                       if (revealed) {
-                        const entries = p.character.profession || []
+                        const entries = (isSelf ? p.character.professions : p.character.profession) || []
                         const val = entries.map((e: any) => {
                           const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
                           return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`

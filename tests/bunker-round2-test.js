@@ -245,31 +245,46 @@ async function main() {
     await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
     await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
     await waitForView(room, p1, (v) => (v.me.character?.professions || []).length === 2, 'p1 two professions')
+    // Детерминированно: entry 0 = Новичок (нет способности), entry 1 = Профессионал (есть способность)
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: 'Новичок', entryIndex: 0 } })
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: 'Профессионал', entryIndex: 1 } })
+    await waitForView(room, p1, (v) => {
+      const ps = v.me.character?.professions || []
+      return ps.length === 2 &&
+        shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths) === null &&
+        shared.getProfessionAbility(ps[1].professionId, ps[1].experienceMonths) !== null
+    }, 'p1 entry0 Новичок без способности, entry1 Профессионал со способностью')
     const profs = view(room, p1).me.character.professions
     assert(profs.length === 2, 'p1 has 2 professions')
     const e0 = profs[0], e1 = profs[1]
+    assert(shared.getProfessionAbility(e0.professionId, e0.experienceMonths) === null, 'entry0 has no ability (Новичок)')
+    assert(shared.getProfessionAbility(e1.professionId, e1.experienceMonths) !== null, 'entry1 has ability (Профессионал)')
     // host's masked view of P1: slotCounts.profession === 2 total, independent of reveal
     const masked = view(room, host).players.find((p) => p.id === ids.p1)
     assert(masked && masked.character && masked.character.slotCounts && masked.character.slotCounts.profession === 2, 'slotCounts.profession === 2 total')
-    // reveal ability for a profession that HAS one (Новичок/Стажёр не имеют способности)
-    const revealTarget = profs.find((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
-    if (revealTarget) {
-      await call(p1, 'reveal', { keys: ['professionAbility:' + revealTarget.entryId] })
-      await waitForView(room, p1, (v) => v.me.revealed['professionAbility:' + revealTarget.entryId] === true, 'p1 ability revealed')
-    }
-    // host sets стаж по слоту 1 (entryIndex 0) -> серверный индекс 0 = e0
+    // раскрытие обязательно: только у второй записи
+    await call(p1, 'reveal', { keys: ['professionAbility:' + e1.entryId] })
+    await waitForView(room, p1, (v) => v.me.revealed['professionAbility:' + e1.entryId] === true, 'p1 entry1 ability revealed')
+    // замаскированный вид хоста: professions содержит ровно одну запись, её entryId = entryId второй, slotCounts.profession === 2
+    const maskedAfter = view(room, host).players.find((p) => p.id === ids.p1)
+    assert(maskedAfter && maskedAfter.character && maskedAfter.character.professions.length === 1, 'masked professions has exactly 1 entry')
+    assert(maskedAfter.character.professions[0].entryId === e1.entryId, 'masked entryId === entryId второй (' + e1.entryId + ')')
+    assert(maskedAfter.character.professions[0].ability && maskedAfter.character.professions[0].ability.name, 'masked entry has ability name')
+    // host sets стаж по слоту 1 (entryIndex 0) -> серверный индекс 0 = e0 (Новичок), вторая (e1) не меняется
     const before0 = e0.experienceMonths
     const before1 = e1.experienceMonths
-    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '200', entryIndex: 0 } })
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: 'Эксперт', entryIndex: 0 } })
     await waitForView(room, p1, (v) => {
-      const ps = (v.me.character?.professions || [])
-      return ps.length === 2 && ps.find((e) => e.entryId === e0.entryId)?.experienceMonths !== before0
-    }, 'p1 server index 0 стаж changed')
-    const after = view(room, p1).me.character.professions
-    const a0 = after.find((e) => e.entryId === e0.entryId)
-    const a1 = after.find((e) => e.entryId === e1.entryId)
-    assert(a0 && a0.experienceMonths !== before0, 'server index 0 profession changed')
-    assert(a1 && a1.experienceMonths === before1, 'server index 1 profession unchanged')
+      const ps = v.me.character?.professions || []
+      return ps.length === 2 &&
+        ps.find((e) => e.entryId === e0.entryId)?.experienceMonths !== before0 &&
+        ps.find((e) => e.entryId === e1.entryId)?.experienceMonths === before1
+    }, 'p1 server index 0 changed, index 1 unchanged')
+    const after2 = view(room, p1).me.character.professions
+    const a0 = after2.find((e) => e.entryId === e0.entryId)
+    const a1 = after2.find((e) => e.entryId === e1.entryId)
+    assert(a0 && a0.experienceMonths !== before0, 'server index 0 profession changed (' + e0.entryId + ')')
+    assert(a1 && a1.experienceMonths === before1, 'server index 1 profession unchanged (' + e1.entryId + ')')
     console.log('  ok: host slot index aligns with server array index (desync fixed)')
   }
 
