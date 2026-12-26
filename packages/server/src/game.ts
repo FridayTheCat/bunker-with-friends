@@ -756,6 +756,15 @@ export class GameEngine {
 
     if (key === 'health') {
       ch.health = regenerateHealth(typeof ch.health === 'string' ? ch.health : '');
+      const newParsed = parseHealthString(ch.health);
+      const newDiags = splitList(newParsed.diagnoses);
+      if (newDiags.length === 0 || (newDiags.length === 1 && newDiags[0] === HEALTHY_TEXT)) {
+        ch.healthSeverity = null;
+      } else {
+        const firstDiag = newDiags[0];
+        const sevMatch = firstDiag.match(/\((лёгкая|средняя|тяжелая)\)/);
+        ch.healthSeverity = sevMatch ? (sevMatch[1] as HealthSeverity) : null;
+      }
       return;
     }
 

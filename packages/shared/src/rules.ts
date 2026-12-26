@@ -659,8 +659,8 @@ export function randomCharacteristicValue(key: string): string {
     }
     case 'стаж': return experienceLabel(Math.floor(r() * 180) + 1)
     case 'health': {
-      if (r() < 0.6) return HEALTHY_TEXT
-      return randomDiagnosisValue()
+      // "Добавить случайно" для здоровья генерирует только болезни
+      return `${randomPick(DIAGNOSES, r)} (${randomPick(HEALTH_SEVERITIES, r)})`
     }
     case 'степень болезни': return randomPick(HEALTH_SEVERITIES)
     case 'степень фобии': return randomPick(PHOBIA_DEGREES)
