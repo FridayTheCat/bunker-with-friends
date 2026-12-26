@@ -234,6 +234,42 @@ async function main() {
   await waitForView(room, host, (v) => v.finished === false && v.players.find((p) => p.id === ids.p1)?.status === 'alive', 'returned after undo')
   console.log('  ok: manual return works after undo')
 
+  // Desync regression: host slot index must align with server array index, not reveal order
+  {
+    // clear P1 professions
+    for (let i = 0; i < 4; i++) {
+      await call(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
+      await sleep(120)
+    }
+    await waitForView(room, p1, (v) => (v.me.character?.professions || []).length === 0, 'p1 zero professions')
+    await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
+    await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
+    await waitForView(room, p1, (v) => (v.me.character?.professions || []).length === 2, 'p1 two professions')
+    const profs = view(room, p1).me.character.professions
+    assert(profs.length === 2, 'p1 has 2 professions')
+    const e0 = profs[0], e1 = profs[1]
+    // host's masked view of P1: slotCounts.profession === 2 total, independent of reveal
+    const masked = view(room, host).players.find((p) => p.id === ids.p1)
+    assert(masked && masked.character && masked.character.slotCounts && masked.character.slotCounts.profession === 2, 'slotCounts.profession === 2 total')
+    // reveal ability only for e1 (server index 1)
+    await call(p1, 'reveal', { keys: ['professionAbility:' + e1.entryId] })
+    await waitForView(room, p1, (v) => v.me.revealed['professionAbility:' + e1.entryId] === true, 'p1 e1 ability revealed')
+    // host sets стаж by slot 1 (entryIndex 0) -> server index 0 = e0
+    const before0 = e0.experienceMonths
+    const before1 = e1.experienceMonths
+    await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '200', entryIndex: 0 } })
+    await waitForView(room, p1, (v) => {
+      const ps = (v.me.character?.professions || [])
+      return ps.length === 2 && ps.find((e) => e.entryId === e0.entryId)?.experienceMonths !== before0
+    }, 'p1 server index 0 стаж changed')
+    const after = view(room, p1).me.character.professions
+    const a0 = after.find((e) => e.entryId === e0.entryId)
+    const a1 = after.find((e) => e.entryId === e1.entryId)
+    assert(a0 && a0.experienceMonths !== before0, 'server index 0 profession changed')
+    assert(a1 && a1.experienceMonths === before1, 'server index 1 profession unchanged')
+    console.log('  ok: host slot index aligns with server array index (desync fixed)')
+  }
+
   console.log('\nROUND2_E2E_OK')
   process.exit(0)
 }

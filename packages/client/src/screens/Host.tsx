@@ -30,9 +30,10 @@ const revealedMainCount = (flags: RevealedFlags) => mainKeys.filter((k) => flags
 const entryCountFor = (key: string, p: Player) => {
   const ch = p.character
   if (!ch) return 0
-  if (key === 'стаж') return (ch.professions || []).length
-  if (key === 'степень болезни') return parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length
-  if (key === 'степень фобии') return (ch.phobia || '').split(', ').filter(Boolean).length
+  const slotCounts = ch.slotCounts
+  if (key === 'стаж') return slotCounts?.profession ?? (ch.professions || []).length
+  if (key === 'степень болезни') return slotCounts?.health ?? parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length
+  if (key === 'степень фобии') return slotCounts?.phobia ?? (ch.phobia || '').split(', ').filter(Boolean).length
   return 0
 }
 
@@ -587,7 +588,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     if (!p || !p.character) return <p className="text-[10px] text-slate-500">персонаж не выдан</p>
                     const isSelf = p.id === me.id
                     const revealed = isSelf || Boolean(p.revealed?.[removeKey as any])
-                    const hc = (p.character as any).hiddenCounts || {}
+                    const sc = (p.character as any).slotCounts || {}
                     const isMulti = addMultiKeys.includes(removeKey)
                     const hiddenSlots = (label: string, n: number) => {
                       const count = Math.max(0, Math.min(Number(n) || 0, 50))
@@ -626,10 +627,10 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                         }).join(', ')
                         return renderParts(val)
                       }
-                      return hiddenSlots('Профессия', hc.profession)
+                      return hiddenSlots('Профессия', sc.profession)
                     }
                     if (revealed) return renderParts(formatRemovalValue(p.character, removeKey))
-                    if (isMulti) return hiddenSlots(labels[removeKey] ?? removeKey, hc[removeKey])
+                    if (isMulti) return hiddenSlots(labels[removeKey] ?? removeKey, sc[removeKey])
                     return <p className="text-[10px] text-slate-500">скрыто</p>
                   })()}
                 </div>

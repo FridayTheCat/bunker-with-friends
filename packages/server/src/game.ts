@@ -1014,6 +1014,7 @@ export class GameEngine {
       };
     });
     out.hiddenCounts = this.hiddenCounts(char, revealed);
+    out.slotCounts = this.slotCounts(char);
     return out;
   }
 
@@ -1036,6 +1037,20 @@ export class GameEngine {
       counts[k] = total;
     }
     return counts;
+  }
+
+  private slotCounts(char: any): Record<string, number> {
+    const split = (v: any) => (typeof v === 'string' ? v.split(', ').filter(Boolean) : []);
+    return {
+      profession: char.professions ? char.professions.length : 0,
+      hobby: split(char.hobby).length,
+      phobia: split(char.phobia).length,
+      health: parseHealthString(typeof char.health === 'string' ? char.health : '').diagnoses.split(', ').filter(Boolean).length,
+      trait: split(char.trait).length,
+      bigInventory: split(char.bigInventory).length,
+      backpack: split(char.backpack).length,
+      fact: split(char.fact).length,
+    };
   }
 }
 
