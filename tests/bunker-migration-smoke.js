@@ -636,6 +636,59 @@ async function case21(room) {
   assert(hobbies[0] !== hobbies[1], 'hobby values are unique')
 }
 
+async function case23(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  // Установка здорового состояния (set с пустым значением -> 'идеально здоров')
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'p1 healthy')
+
+  // Добавление диагноза — маркер практически здоров должен исчезнуть
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
+  await waitForView(room, p1, (v) => {
+    const h = v.me.character.health
+    return h.includes('Близорукость') && !h.startsWith('практически здоров') && !h.startsWith('идеально здоров')
+  }, 'p1 diagnosis added, healthy marker removed')
+
+  const afterAdd = view(room, p1).me.character.health
+  assert(!afterAdd.includes('практически здоров') && !afterAdd.includes('идеально здоров'), 'healthy marker should be removed when diagnosis added')
+  assert(afterAdd.includes('Близорукость'), 'diagnosis should be present')
+  assert(afterAdd.includes('телосложение'), 'body build should be preserved')
+
+  // Удаление диагноза — маркер практически здоров должен вернуться
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('практически здоров') || v.me.character.health.startsWith('идеально здоров'), 'p1 healthy again')
+
+  const afterRemove = view(room, p1).me.character.health
+  assert(afterRemove.startsWith('практически здоров') || afterRemove.startsWith('идеально здоров'), 'healthy marker should return when last diagnosis removed')
+  assert(afterRemove.includes('телосложение'), 'body build should be preserved')
+  assert(!afterRemove.startsWith(' ·'), 'no leading dot/space')
+}
+
+async function case24(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  // Установка здорового состояния без телосложения
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'p1 healthy no build')
+
+  // Добавление диагноза
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Астма (средняя)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.includes('Астма'), 'p1 asthma added')
+
+  const afterAdd = view(room, p1).me.character.health
+  assert(!afterAdd.startsWith('практически здоров') && !afterAdd.startsWith('идеально здоров'), 'healthy marker removed')
+  assert(afterAdd.includes('Астма'), 'diagnosis present')
+
+  // Удаление диагноза
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'health', value: 'Астма (средняя)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров') || v.me.character.health.startsWith('практически здоров'), 'p1 healthy again no build')
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -659,6 +712,8 @@ async function main() {
     { name: '19. степень первого диагноза по entryIndex без затрагивания второго', fn: case19 },
     { name: '20. переход здоровый → диагноз → здоровый', fn: case20 },
     { name: '21. рандомизация hobby сохраняет число записей и уникальность', fn: case21 },
+    { name: '23. переход здоровый → диагноз → здоровый (add/remove)', fn: case23 },
+    { name: '24. удаление диагноза у здорового (add/remove)', fn: case24 },
   ]
 
   for (const c of cases) {
