@@ -3,7 +3,6 @@ const shared = require('@bunker/shared')
 
 const URL = 'http://localhost:4000'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const KEYS = ['gender', 'age', 'trait', 'profession', 'health', 'hobby', 'phobia', 'bigInventory', 'backpack', 'fact', 'specialCard']
 
 function connect() {
   return io(URL, { transports: ['websocket', 'polling'], reconnection: false })
@@ -165,6 +164,22 @@ async function main() {
   const aliveAtSeats = [mid.me, ...mid.players.filter((p) => p.status === 'alive')]
   assert(aliveAtSeats.length === 3, `alive should be 3, got ${aliveAtSeats.length}`)
 
+  // Маска чужих карт до финала: в замаскированном professions нет записей без раскрытого ключа способности;
+  // у записей с раскрытой способностью professionId/experienceMonths равны null, если ключ profession не раскрыт
+  for (const p of mid.players) {
+    if (p.id === mid.me.id) continue
+    const ch = p.character
+    if (!ch) continue
+    for (const e of ch.professions || []) {
+      const key = 'professionAbility:' + e.entryId
+      assert(p.revealed?.[key] === true, `foreign profession ${e.entryId} masked with revealed ability`)
+      if (p.revealed.profession !== true) {
+        assert(e.professionId === null, `foreign profession ${e.entryId} professionId not null when profession hidden`)
+        assert(e.experienceMonths === null, `foreign profession ${e.entryId} experienceMonths not null when profession hidden`)
+      }
+    }
+  }
+
   await callRaw(host, 'finish_game', {})
   await waitForView(room, host, (v) => v.finished === true && v.voting === false, 'finished by finish_game')
   const fh = view(room, host)
@@ -198,15 +213,6 @@ async function main() {
       } else {
         assert(p.revealed?.[key] !== true, `excluded empty ability key removed for ${p.name} ${e.entryId}`)
       }
-    }
-  }
-  // Masked foreign-player invariant: each masked profession entry carries a revealed ability key
-  for (const p of fh.players) {
-    if (p.id === fh.me.id) continue
-    const ch = p.character
-    if (!ch) continue
-    for (const e of ch.professions || []) {
-      assert(p.revealed?.[e.entryId && 'professionAbility:' + e.entryId] === true, `foreign profession ${e.entryId} masked with revealed ability`)
     }
   }
   assert(fh.voting === false, 'voting stops when game finishes')

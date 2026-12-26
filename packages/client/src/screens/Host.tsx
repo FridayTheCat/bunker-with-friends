@@ -6,10 +6,6 @@ import { useSocket } from '../hooks/useSocket'
 
 type HostTab = 'players' | 'vote' | 'edit' | 'log'
 
-const keys: (keyof RevealedFlags)[] = [
-  'gender', 'age', 'orientation', 'trait', 'profession', 'health', 'hobby', 'phobia', 'bigInventory', 'backpack', 'fact', 'specialCard', 'specialCard2'
-]
-
 const mainKeys: (keyof RevealedFlags)[] = [
   'gender', 'age', 'orientation', 'trait', 'profession', 'health', 'hobby', 'phobia', 'bigInventory', 'backpack', 'fact'
 ]
@@ -30,8 +26,15 @@ const addMultiKeys: string[] = ['profession', 'hobby', 'phobia', 'health', 'trai
 const attributeKeys: string[] = ['стаж', 'степень болезни', 'степень фобии']
 
 const charValue = (ch: any, key: string) => (ch ? characterTextValue(ch, key) : '—')
-const revealedCount = (flags: RevealedFlags) => keys.filter((k) => flags[k]).length
 const revealedMainCount = (flags: RevealedFlags) => mainKeys.filter((k) => flags[k]).length
+const entryCountFor = (key: string, p: Player) => {
+  const ch = p.character
+  if (!ch) return 0
+  if (key === 'стаж') return (ch.professions || []).length
+  if (key === 'степень болезни') return parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length
+  if (key === 'степень фобии') return (ch.phobia || '').split(', ').filter(Boolean).length
+  return 0
+}
 
 const getCard = (id: string | null | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
 
@@ -76,7 +79,6 @@ const renderPlayerAbilities = (p: Player, isMe: boolean) => {
       const tierLabel = e.experienceMonths != null ? experienceLabel(e.experienceMonths) : '—'
       signature = prof ? `${prof.name} (${tierLabel})` : `${e.professionId} (${tierLabel})`
     }
-    const muted = excluded ? 'text-slate-600' : 'text-orange-400'
     return (
       <div key={e.entryId} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2">
         {signature && <div className={`text-[10px] ${mutedDim}`}>{signature}</div>}
@@ -109,9 +111,7 @@ const formatRemovalValue = (ch: any, key: string): string => {
     case 'phobia': return typeof ch.phobia === 'string' ? ch.phobia : (ch.phobia ? `${ch.phobia.name} (${ch.phobia.degree})` : '')
     case 'health': return parseHealthString(ch.health ?? '').diagnoses
     case 'телосложение': return parseHealthString(ch.health ?? '').bodyBuild ?? ''
-    case 'стаж': return ch.experienceMonths != null ? experienceLabel(ch.experienceMonths) : ''
     case 'рост': return ch.height > 0 ? `${ch.height} см` : '—'
-    case 'степень болезни': return ch.healthSeverity ?? ''
     case 'степень фобии': {
       const p = typeof ch.phobia === 'string' ? ch.phobia : (ch.phobia ? `${ch.phobia.name} (${ch.phobia.degree})` : '')
       const m = p.match(/\((лёгкая|выраженная|паническая)\)/)
@@ -179,6 +179,10 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   useEffect(() => {
     setBunkerValue(String((view.bunker as any)[bunkerField] ?? ''))
   }, [view, bunkerField])
+
+  useEffect(() => {
+    setSetApplyTo('all')
+  }, [setTarget, setKey])
 
   const me = view.me
   const playersByOrder = new Map<string, typeof me | (typeof view.players)[number]>();
@@ -512,7 +516,11 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       setSetApplyTo(v === 'all' ? 'all' : Number(v) as number)
                     }} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
                       <option value="all">всем записям</option>
-                      {[0, 1, 2, 3, 4].map((i) => <option key={i} value={String(i)}>записи {i + 1}</option>)}
+                      {(() => {
+                        const p = players.find((x) => x.id === setTarget)
+                        const n = p ? entryCountFor(setKey, p) : 0
+                        return [...Array(n)].map((_, i) => <option key={i} value={String(i)}>записи {i + 1}</option>)
+                      })()}
                     </select>
                   </div>
                 )}
