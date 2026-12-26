@@ -1,43 +1,87 @@
 import { useState, useEffect } from 'react'
-import type { PlayerView, FullCharacterData } from '@bunker/shared'
+import type { PlayerView, FullCharacterData, Bunker, Catastrophe, Character } from '@bunker/shared'
+import { getProfessionById, experienceLabel, parseHealthString } from '@bunker/shared'
 import type { Socket } from 'socket.io-client'
 
-type ProfessionEntryAny = { professionName?: string; tierLabel?: string } & Record<string, any>
+// Стиль пока захардкожен, позже будет браться из контентного пака.
+const STYLE_SUFFIX = 'Фотореалистичный стиль, детализированное лицо, драматичное освещение.'
 
-const textareaCls = "w-full h-32 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono"
+const textareaCls = "w-full bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono"
+const textareaLargeCls = "w-full h-48 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono"
 const copyBtnCls = "px-3 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
 
-function generateBunkerPrompt(bunker: any): string {
-  return `Фотореалистичное изображение постапокалиптического бункера: ${bunker.location}, ${bunker.year} год, площадь ${bunker.areaM2} квадратных метров, ${bunker.bedrooms} комнат, автономность ${bunker.stayDuration}, запас еды: ${bunker.foodNote}. Темная атмосфера, оборудование для выживания, тусклое освещение.`
+function stripTrailingDot(s: string): string {
+  return s.replace(/\.+\s*$/, '').trim()
 }
 
-function generateCatastrophePrompt(catastrophe: any): string {
-  return `Фотореалистичное изображение постапокалиптической сцены после катаклизма "${catastrophe.name}": ${catastrophe.description}. ${catastrophe.surfaceDanger}. Мрачная атмосфера, разрушения, опасность.`
+function genderLabel(gender: string): string {
+  if (gender === 'm') return 'мужчина'
+  if (gender === 'f') return 'женщина'
+  return gender
 }
 
-function generateCharacterPrompt(character: any): string {
+function describeCharacter(character: Character): string {
   const parts: string[] = []
-  if (character.gender) parts.push(`пол: ${character.gender}`)
+  if (character.gender) parts.push(`пол: ${genderLabel(character.gender)}`)
   if (character.age) parts.push(`возраст: ${character.age}`)
   if (character.height) parts.push(`рост: ${character.height} см`)
   if (character.orientation) parts.push(`ориентация: ${character.orientation}`)
   if (character.professions?.length) {
-    const profs = (character.professions as ProfessionEntryAny[]).map((p) => `${p.professionName ?? ''} (${p.tierLabel ?? ''})`).join(', ')
+    const profs = character.professions.map((e) => {
+      const p = getProfessionById(e.professionId)
+      const name = p?.name ?? e.professionId
+      const tier = experienceLabel(e.experienceMonths)
+      return `${name} (${tier})`
+    }).join(', ')
     parts.push(`профессии: ${profs}`)
   }
-  if (character.health) parts.push(`здоровье: ${character.health}`)
+  const health = parseHealthString(character.health ?? '')
+  if (health.bodyBuild) parts.push(`телосложение: ${health.bodyBuild}`)
+  if (health.diagnoses) parts.push(`здоровье: ${health.diagnoses}`)
   if (character.trait) parts.push(`черта характера: ${character.trait}`)
   if (character.hobby) parts.push(`хобби: ${character.hobby}`)
   if (character.phobia) parts.push(`фобия: ${character.phobia}`)
   if (character.bigInventory) parts.push(`крупный инвентарь: ${character.bigInventory}`)
   if (character.backpack) parts.push(`рюкзак: ${character.backpack}`)
   if (character.fact) parts.push(`дополнительно: ${character.fact}`)
-  return `Фотореалистичный портрет персонажа: ${parts.join(', ')}. Детализированное лицо, драматичное освещение.`
+  return parts.join('\n')
 }
 
-function generateSurvivorsPrompt(characters: any[]): string {
-  const chars = characters.map((c) => generateCharacterPrompt(c).replace('Фотореалистичный портрет персонажа: ', '')).join('; ')
-  return `Фотореалистичное изображение группы выживших (${characters.length} человек): ${chars}. Группа стоит вместе, мрачная атмосфера бункера.`
+function generateCharacterPrompt(character: Character): string {
+  return `Портрет персонажа:\n${describeCharacter(character)}\n${STYLE_SUFFIX}`
+}
+
+function generateSurvivorsPrompt(characters: Character[]): string {
+  const blocks = characters.map((c, i) => `Персонаж ${i + 1}:\n${describeCharacter(c)}`).join('\n\n')
+  return `Группа выживших, ${characters.length} человек, стоят вместе в бункере:\n${blocks}\n\n${STYLE_SUFFIX}`
+}
+
+function generateBunkerPrompt(bunker: Bunker): string {
+  const lines: string[] = [
+    'Интерьер постапокалиптического бункера:',
+    `местоположение: ${bunker.location}`,
+    `год: ${bunker.year}`,
+    `площадь: ${bunker.areaM2} квадратных метров`,
+    `комнат: ${bunker.bedrooms}`,
+    `автономность: ${bunker.stayDuration}`,
+    `еда: ${stripTrailingDot(bunker.foodNote)}`,
+  ]
+  if (bunker.contents?.length) lines.push(`содержимое: ${bunker.contents.join(', ')}`)
+  if (bunker.features?.length) lines.push(`возможности: ${bunker.features.join(', ')}`)
+  lines.push(STYLE_SUFFIX)
+  return lines.join('\n')
+}
+
+function generateCatastrophePrompt(catastrophe: Catastrophe): string {
+  const lines: string[] = [
+    `Постапокалиптическая сцена после катаклизма "${catastrophe.name}"`,
+    `описание: ${stripTrailingDot(catastrophe.description)}`,
+    `опасность: ${stripTrailingDot(catastrophe.surfaceDanger)}`,
+    `выживаемость: ${catastrophe.survivalRate} процентов`,
+    `поверхность опасна ещё: ${catastrophe.stayDuration}`,
+    STYLE_SUFFIX,
+  ]
+  return lines.join('\n')
 }
 
 export default function PromptsTab({ view, socket }: { view: PlayerView; socket: Socket }) {
@@ -117,7 +161,7 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
             </button>
             {characterPrompt && (
               <div className="flex gap-2">
-                <textarea value={characterPrompt} readOnly className={textareaCls} />
+                <textarea value={characterPrompt} readOnly className={textareaLargeCls} />
                 <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(characterPrompt)}>Копировать</button>
               </div>
             )}
@@ -150,7 +194,7 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
         </button>
         {survivorsPrompt && (
           <div className="flex gap-2">
-            <textarea value={survivorsPrompt} readOnly className={textareaCls} />
+            <textarea value={survivorsPrompt} readOnly className={textareaLargeCls} />
             <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivorsPrompt)}>Копировать</button>
           </div>
         )}
