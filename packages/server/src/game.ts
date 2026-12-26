@@ -1013,11 +1013,16 @@ export class GameEngine {
         experienceMonths: revealed.profession === true ? e.experienceMonths : null
       };
     });
+    // slotCounts: общее число записей по каждой мульти-характеристике, не зависит от раскрытия.
+    // Используется панелью ведущего для нумерации слотов; номер слота соответствует индексу полного массива на сервере.
     out.hiddenCounts = this.hiddenCounts(char, revealed);
     out.slotCounts = this.slotCounts(char);
     return out;
   }
 
+  // hiddenCounts: число записей мульти-характеристики, у которых НЕ раскрыт ключ способности.
+  // Для profession это именно «не раскрыта способность professionAbility:<entryId>», а не
+  // «скрыты названия профессий». Для остальных мульти-ключей — число нераскрытых записей/диагнозов.
   private hiddenCounts(char: any, revealed: any): Record<string, number> {
     const counts: Record<string, number> = {};
     const professions: any[] = char.professions || [];
@@ -1039,6 +1044,8 @@ export class GameEngine {
     return counts;
   }
 
+  // slotCounts: общее число записей по каждой мульти-характеристике, не зависит от раскрытия.
+  // Используется панелью ведущего для нумерации слотов; номер слота соответствует индексу полного массива на сервере.
   private slotCounts(char: any): Record<string, number> {
     const split = (v: any) => (typeof v === 'string' ? v.split(', ').filter(Boolean) : []);
     return {

@@ -499,6 +499,146 @@ async function main() {
     console.log('  ok: case 5 редактирование через панель ведущего (установка/добавление черты + удаление по слоту)')
   }
 
+  // ---------- Case Y1: селектор «Применить к» считает по slotCounts (все записи), а не по раскрытым ----------
+  {
+    const bp1Socket = guests[0].socket
+    const bp1Id = await getId(guests[0])
+    // У BP1 ровно 2 профессии
+    const profs0 = guestStates.get(bp1Socket).me.character.professions || []
+    if (profs0.length < 2) {
+      await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: bp1Id, key: 'profession', random: true } })
+      await waitFor('case Y1 p1 2 профессии', () => {
+        const v = guestStates.get(bp1Socket)
+        return v && v.me && v.me.character && (v.me.character.professions || []).length === 2
+      }, 5000)
+    }
+    const profs = guestStates.get(bp1Socket).me.character.professions
+    assert(profs.length === 2, 'case Y1: у BP1 2 профессии')
+    // способность раскрыта только у второй профессии
+    const e1 = profs[1]
+    if (shared.getProfessionAbility(e1.professionId, e1.experienceMonths)) {
+      await call(bp1Socket, 'reveal', { keys: ['professionAbility:' + e1.entryId] })
+      await waitFor('case Y1 способность второй профессии раскрыта', () => {
+        const v = guestStates.get(bp1Socket)
+        return v && v.me && v.me.revealed && v.me.revealed['professionAbility:' + e1.entryId] === true
+      }, 5000)
+    }
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await openHostDrawer()
+    await switchHostTab('Редактирование')
+    // выбираем игрока BP1 в блоке «Установить / Заменить»
+    const clickPlayer = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Установить/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      const btn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BP1')
+      if (!btn) return 'noplayer'
+      btn.click()
+      return 'clicked'
+    })()`)
+    assert(clickPlayer === 'clicked', 'case Y1: кнопка игрока BP1 нажата')
+    await sleep(400)
+    // выбираем ключ «Стаж»
+    const pickStazh = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Установить/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      const btn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BP1')
+      if (!btn) return 'noplayer'
+      btn.click()
+      const sel = [...p.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === 'Стаж'))
+      if (!sel) return 'nokeyselect'
+      sel.value = 'стаж'
+      sel.dispatchEvent(new Event('input', { bubbles: true }))
+      sel.dispatchEvent(new Event('change', { bubbles: true }))
+      return 'picked'
+    })()`)
+    assert(pickStazh === 'picked', `case Y1: ключ Стаж выбран, получил ${pickStazh}`)
+    await sleep(400)
+    const optionCount = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Установить/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      const sel = [...p.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === 'всем записям'))
+      if (!sel) return 'nosel'
+      return sel.options.length
+    })()`)
+    assert(typeof optionCount === 'number' && optionCount === 3, `case Y1: ожидалось 3 опции («всем записям» + 2 записи), получено ${optionCount}`)
+    await closeHostDrawer()
+    console.log('  ok: case Y1 селектор «Применить к» считает по slotCounts: 2 записи + «всем записям»')
+  }
+
+  // ---------- Case Y2: виджет удаления показывает все 3 профессии, а не только с раскрытой способностью ----------
+  {
+    const bp1Socket = guests[0].socket
+    const bp1Id = await getId(guests[0])
+    // У BP1 ровно 3 профессии
+    let profs = guestStates.get(bp1Socket).me.character.professions || []
+    while (profs.length < 3) {
+      await call(host, 'host_action', { type: 'add_characteristic', payload: { playerId: bp1Id, key: 'profession', random: true } })
+      await waitFor('case Y2 p1 3 профессии', () => {
+        const v = guestStates.get(bp1Socket)
+        return v && v.me && v.me.character && (v.me.character.professions || []).length >= 3
+      }, 5000)
+      profs = guestStates.get(bp1Socket).me.character.professions || []
+    }
+    assert(profs.length === 3, 'case Y2: у BP1 3 профессии')
+    // ключ profession раскрыт -> полный список виден (уже может быть раскрыт ранее)
+    if (!(guestStates.get(bp1Socket).me.revealed?.profession === true)) {
+      await call(bp1Socket, 'reveal', { keys: ['profession'] })
+      await waitFor('case Y2 profession ключ раскрыт', () => {
+        const v = guestStates.get(bp1Socket)
+        return v && v.me && v.me.revealed && v.me.revealed.profession === true
+      }, 5000)
+    } else {
+      await waitFor('case Y2 profession уже раскрыт', () => {
+        const v = guestStates.get(bp1Socket)
+        return v && v.me && v.me.revealed && v.me.revealed.profession === true
+      }, 1000)
+    }
+    // способность раскрыта только у первой профессии
+    const e0 = profs[0]
+    if (shared.getProfessionAbility(e0.professionId, e0.experienceMonths)) {
+      await call(bp1Socket, 'reveal', { keys: ['professionAbility:' + e0.entryId] })
+      await waitFor('case Y2 способность первой профессии раскрыта', () => {
+        const v = guestStates.get(bp1Socket)
+        return v && v.me && v.me.revealed && v.me.revealed['professionAbility:' + e0.entryId] === true
+      }, 5000)
+    }
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await openHostDrawer()
+    await switchHostTab('Редактирование')
+    const chipCount = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      const playerBtn = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'BP1')
+      if (!playerBtn) return 'noplayer'
+      playerBtn.click()
+      const keySel = [...p.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.text.trim() === 'Профессия'))
+      if (!keySel) return 'nokey'
+      keySel.value = 'profession'
+      keySel.dispatchEvent(new Event('input', { bubbles: true }))
+      keySel.dispatchEvent(new Event('change', { bubbles: true }))
+      return 'picked'
+    })()`)
+    assert(chipCount === 'picked', `case Y2: профессия выбрана, получил ${chipCount}`)
+    await sleep(400)
+    const chips = await evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => /Удаление/i.test(x.querySelector('h3')?.textContent || ''))
+      if (!p) return 'nopanel'
+      // чипы — внешние span, внутри которых есть кнопка «×»
+      const chipSpans = [...p.querySelectorAll('span')].filter((s) => [...s.querySelectorAll('button')].length > 0)
+      return chipSpans.length
+    })()`)
+    assert(typeof chips === 'number' && chips === 3, `case Y2: ожидалось 3 чипа профессий, получено ${chips}`)
+    await closeHostDrawer()
+    console.log('  ok: case Y2 виджет удаления показывает 3 чипа профессий (полный список), а не 1')
+  }
+
   // ---------- Case X: хост-панель — мини-блок «Возможности» в карточках игроков ----------
   {
     const bp1Socket = guests[0].socket
@@ -513,8 +653,12 @@ async function main() {
       const v = guestStates.get(bp1Socket)
       return v && v.me && v.me.revealed && v.me.revealed.specialCard === true
     }, 5000)
-    // гость раскрывает способность первой профессии (если она не пустая)
-    const prof0 = (bp1Full.professions || []).find((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+    // гость раскрывает способность первой профессии (если она не пустая и ещё не раскрыта)
+    const revealedAbilities = guestStates.get(bp1Socket).me.revealed || {}
+    const prof0 = (bp1Full.professions || []).find((e) => {
+      const ab = shared.getProfessionAbility(e.professionId, e.experienceMonths)
+      return ab !== null && !revealedAbilities['professionAbility:' + e.entryId]
+    })
     if (prof0) {
       await call(bp1Socket, 'reveal', { keys: ['professionAbility:' + prof0.entryId] })
       await waitFor('caseX bp1 prof ability revealed', () => {

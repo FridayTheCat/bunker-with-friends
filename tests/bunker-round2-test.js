@@ -251,10 +251,13 @@ async function main() {
     // host's masked view of P1: slotCounts.profession === 2 total, independent of reveal
     const masked = view(room, host).players.find((p) => p.id === ids.p1)
     assert(masked && masked.character && masked.character.slotCounts && masked.character.slotCounts.profession === 2, 'slotCounts.profession === 2 total')
-    // reveal ability only for e1 (server index 1)
-    await call(p1, 'reveal', { keys: ['professionAbility:' + e1.entryId] })
-    await waitForView(room, p1, (v) => v.me.revealed['professionAbility:' + e1.entryId] === true, 'p1 e1 ability revealed')
-    // host sets стаж by slot 1 (entryIndex 0) -> server index 0 = e0
+    // reveal ability for a profession that HAS one (Новичок/Стажёр не имеют способности)
+    const revealTarget = profs.find((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+    if (revealTarget) {
+      await call(p1, 'reveal', { keys: ['professionAbility:' + revealTarget.entryId] })
+      await waitForView(room, p1, (v) => v.me.revealed['professionAbility:' + revealTarget.entryId] === true, 'p1 ability revealed')
+    }
+    // host sets стаж по слоту 1 (entryIndex 0) -> серверный индекс 0 = e0
     const before0 = e0.experienceMonths
     const before1 = e1.experienceMonths
     await call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '200', entryIndex: 0 } })
