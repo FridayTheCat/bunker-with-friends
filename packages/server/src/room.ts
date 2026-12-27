@@ -1,51 +1,58 @@
-import type { Room, Player, LogEntry } from '@bunker/shared';
-import { DEFAULT_SETTINGS, generateCatastrophe, generateBunker, generateCode, newRevealedFlags, seatsFor } from '@bunker/shared';
-import fs from 'fs';
-import path from 'path';
+import type { Room, Player, LogEntry } from '@bunker/shared'
+import {
+  DEFAULT_SETTINGS,
+  generateCatastrophe,
+  generateBunker,
+  generateCode,
+  newRevealedFlags,
+  seatsFor
+} from '@bunker/shared'
+import fs from 'fs'
+import path from 'path'
 
-const SNAPSHOT_DIR = path.resolve(process.cwd(), 'snapshots');
-const SNAPSHOT_INTERVAL_MS = 60_000;
-const EMPTY_ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+const SNAPSHOT_DIR = path.resolve(process.cwd(), 'snapshots')
+const SNAPSHOT_INTERVAL_MS = 60_000
+const EMPTY_ROOM_TTL_MS = 2 * 60 * 60 * 1000
 
 export function makeId(): string {
-  return crypto.randomUUID();
+  return crypto.randomUUID()
 }
 
 export function makeToken(): string {
-  return Array.from({ length: 32 }, () => 'abcdef0123456789'[Math.floor(Math.random() * 16)]).join('');
+  return Array.from({ length: 32 }, () => 'abcdef0123456789'[Math.floor(Math.random() * 16)]).join('')
 }
 
 export class RoomManager {
-  rooms = new Map<string, Room>();
-  private snapshotTimer?: NodeJS.Timeout;
-  private cleanupTimer?: NodeJS.Timeout;
+  rooms = new Map<string, Room>()
+  private snapshotTimer?: NodeJS.Timeout
+  private cleanupTimer?: NodeJS.Timeout
 
   constructor() {
-    fs.mkdirSync(SNAPSHOT_DIR, { recursive: true });
-    this.startSnapshots();
-    this.startCleanup();
+    fs.mkdirSync(SNAPSHOT_DIR, { recursive: true })
+    this.startSnapshots()
+    this.startCleanup()
   }
 
   startSnapshots(): void {
-    this.snapshotTimer = setInterval(() => this.snapshotAll(), SNAPSHOT_INTERVAL_MS);
-    this.snapshotTimer.unref();
+    this.snapshotTimer = setInterval(() => this.snapshotAll(), SNAPSHOT_INTERVAL_MS)
+    this.snapshotTimer.unref()
   }
 
   startCleanup(): void {
-    this.cleanupTimer = setInterval(() => this.cleanupEmptyRooms(), EMPTY_ROOM_TTL_MS);
-    this.cleanupTimer.unref();
+    this.cleanupTimer = setInterval(() => this.cleanupEmptyRooms(), EMPTY_ROOM_TTL_MS)
+    this.cleanupTimer.unref()
   }
 
   stop(): void {
-    if (this.snapshotTimer) clearInterval(this.snapshotTimer);
-    if (this.cleanupTimer) clearInterval(this.cleanupTimer);
+    if (this.snapshotTimer) clearInterval(this.snapshotTimer)
+    if (this.cleanupTimer) clearInterval(this.cleanupTimer)
   }
 
   createRoom(hostName: string): Room {
-    const code = generateCode();
-    const hostToken = makeToken();
-    const hostId = makeId();
-    const playerToken = makeToken();
+    const code = generateCode()
+    const hostToken = makeToken()
+    const hostId = makeId()
+    const playerToken = makeToken()
     const host: Player = {
       id: hostId,
       name: hostName,
@@ -61,8 +68,8 @@ export class RoomManager {
       lastSeen: Date.now(),
       _voteWeight: 1,
       _voteBanned: false
-    };
-    const catastrophe = generateCatastrophe();
+    }
+    const catastrophe = generateCatastrophe()
     const room: Room = {
       code,
       hostToken,
@@ -82,14 +89,14 @@ export class RoomManager {
       finished: false,
       voting: false,
       finalTally: null
-    };
-    this.rooms.set(code, room);
-    this.log(room, null, 'Создана комната', `Ведущий: ${hostName}`);
-    return room;
+    }
+    this.rooms.set(code, room)
+    this.log(room, null, 'Создана комната', `Ведущий: ${hostName}`)
+    return room
   }
 
   getRoom(code: string): Room | undefined {
-    return this.rooms.get(code);
+    return this.rooms.get(code)
   }
 
   joinRoom(code?: string, name?: string): { room: Room; player: Player; created: boolean } {
@@ -137,55 +144,55 @@ export class RoomManager {
 
   reconnectPlayer(token: string): { room: Room; player: Player; isHost: boolean } | null {
     for (const room of this.rooms.values()) {
-      const host = Array.from(room.players.values()).find(p => p.isHost);
+      const host = Array.from(room.players.values()).find((p) => p.isHost)
       if (host && room.hostToken === token) {
-        host.offline = false;
-        host.lastSeen = Date.now();
-        room.lastActivity = Date.now();
-        this.log(room, host.id, 'Ведущий переподключился', host.name);
-        return { room, player: host, isHost: true };
+        host.offline = false
+        host.lastSeen = Date.now()
+        room.lastActivity = Date.now()
+        this.log(room, host.id, 'Ведущий переподключился', host.name)
+        return { room, player: host, isHost: true }
       }
-      const player = Array.from(room.players.values()).find(p => p.token === token);
+      const player = Array.from(room.players.values()).find((p) => p.token === token)
       if (player) {
-        player.offline = false;
-        player.lastSeen = Date.now();
-        room.lastActivity = Date.now();
-        this.log(room, player.id, 'Игрок переподключился', player.name);
-        return { room, player, isHost: player.isHost };
+        player.offline = false
+        player.lastSeen = Date.now()
+        room.lastActivity = Date.now()
+        this.log(room, player.id, 'Игрок переподключился', player.name)
+        return { room, player, isHost: player.isHost }
       }
     }
-    return null;
+    return null
   }
 
   setOffline(playerId: string, offline: boolean): void {
     for (const room of this.rooms.values()) {
-      const player = room.players.get(playerId);
+      const player = room.players.get(playerId)
       if (player) {
-        player.offline = offline;
-        player.lastSeen = Date.now();
-        return;
+        player.offline = offline
+        player.lastSeen = Date.now()
+        return
       }
     }
   }
 
   log(room: Room, actorId: string | null, action: string, details: string): void {
-    const actor = actorId ? room.players.get(actorId) : null;
+    const actor = actorId ? room.players.get(actorId) : null
     room.log.push({
       t: Date.now(),
       actor: actorId,
       actorName: actor ? actor.name : null,
       action,
       details
-    });
-    if (room.log.length > 500) room.log.shift();
+    })
+    if (room.log.length > 500) room.log.shift()
   }
 
   getLog(room: Room): LogEntry[] {
-    return room.log.slice();
+    return room.log.slice()
   }
 
   snapshotAll(): void {
-    const data: Record<string, unknown> = {};
+    const data: Record<string, unknown> = {}
     for (const [code, room] of this.rooms) {
       data[code] = {
         hostToken: room.hostToken,
@@ -193,10 +200,17 @@ export class RoomManager {
         finished: room.finished,
         voting: room.voting,
         seats: room.seats,
-        players: Array.from(room.players.values()).map(p => ({
-          id: p.id, name: p.name, isHost: p.isHost, status: p.status,
-          offline: p.offline, character: p.character, revealed: p.revealed,
-          cardsUsed: p.cardsUsed, notes: p.notes, lastSeen: p.lastSeen
+        players: Array.from(room.players.values()).map((p) => ({
+          id: p.id,
+          name: p.name,
+          isHost: p.isHost,
+          status: p.status,
+          offline: p.offline,
+          character: p.character,
+          revealed: p.revealed,
+          cardsUsed: p.cardsUsed,
+          notes: p.notes,
+          lastSeen: p.lastSeen
         })),
         catastrophe: room.catastrophe,
         bunker: room.bunker,
@@ -204,18 +218,18 @@ export class RoomManager {
         votes: Array.from(room.votes.entries()),
         log: room.log,
         lastActivity: room.lastActivity
-      };
+      }
     }
-    fs.writeFileSync(path.join(SNAPSHOT_DIR, 'rooms.json'), JSON.stringify(data, null, 2));
+    fs.writeFileSync(path.join(SNAPSHOT_DIR, 'rooms.json'), JSON.stringify(data, null, 2))
   }
 
   private cleanupEmptyRooms(): void {
-    const now = Date.now();
+    const now = Date.now()
     for (const [code, room] of this.rooms) {
-      const hasConnected = Array.from(room.players.values()).some(p => !p.offline);
+      const hasConnected = Array.from(room.players.values()).some((p) => !p.offline)
       if (!hasConnected && now - room.lastActivity > EMPTY_ROOM_TTL_MS) {
-        this.rooms.delete(code);
-        console.log(`Room ${code} removed (empty TTL)`);
+        this.rooms.delete(code)
+        console.log(`Room ${code} removed (empty TTL)`)
       }
     }
   }

@@ -24,12 +24,14 @@ export function describeCharacter(character: Character): string {
   if (character.height) parts.push(`рост (см): ${character.height}`)
   if (character.orientation) parts.push(`ориентация: ${character.orientation}`)
   if (character.professions?.length) {
-    const profs = character.professions.map((e) => {
-      const p = getProfessionById(e.professionId)
-      const name = p?.name ?? e.professionId
-      const tier = experienceLabel(e.experienceMonths)
-      return `${name} (${tier})`
-    }).join(', ')
+    const profs = character.professions
+      .map((e) => {
+        const p = getProfessionById(e.professionId)
+        const name = p?.name ?? e.professionId
+        const tier = experienceLabel(e.experienceMonths)
+        return `${name} (${tier})`
+      })
+      .join(', ')
     parts.push(`профессии (стаж): ${profs}`)
   }
   const health = parseHealthString(character.health ?? '')
@@ -44,7 +46,11 @@ export function describeCharacter(character: Character): string {
   return parts.join('\n')
 }
 
-export function generateSurvivalPrompt(catastrophe: Catastrophe, bunker: Bunker, participants: SurvivalParticipant[]): string {
+export function generateSurvivalPrompt(
+  catastrophe: Catastrophe,
+  bunker: Bunker,
+  participants: SurvivalParticipant[]
+): string {
   const lines: string[] = []
   lines.push('Смоделируй выживет ли отряд в бункере при следующих событиях (без детальных статистик, в виде истории):')
   lines.push('')
@@ -68,7 +74,7 @@ export function generateSurvivalPrompt(catastrophe: Catastrophe, bunker: Bunker,
     lines.push(`возможности: ${bunker.features.join(', ')}`)
   }
   lines.push('')
- 
+
   const aliveParticipants = participants.filter((p) => p.status === 'alive' && p.character)
   if (aliveParticipants.length) {
     lines.push('Состав отряда:')
@@ -92,7 +98,7 @@ export function generateSurvivalPrompt(catastrophe: Catastrophe, bunker: Bunker,
   }
 
   if (lines[lines.length - 1] === '') {
-    lines.pop();
+    lines.pop()
   }
   return lines.join('\n')
 }

@@ -21,7 +21,11 @@ export default function CompositeSelect({ parts, onChange, placeholder = 'тек
   useEffect(() => {
     const filled = parts.filter((p) => p.value.trim())
     const combined = filled.length
-      ? filled[0].value + filled.slice(1).map((p) => ` (${p.value})`).join('')
+      ? filled[0].value +
+        filled
+          .slice(1)
+          .map((p) => ` (${p.value})`)
+          .join('')
       : ''
     onChange(combined)
   }, [parts, onChange])

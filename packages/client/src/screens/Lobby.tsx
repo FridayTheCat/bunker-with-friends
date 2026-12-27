@@ -43,7 +43,10 @@ function LobbyView({ view }: { view: PlayerView }) {
         <div className="flex flex-col md:flex-row justify-between items-end gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-acid-500 mono">Лобби — {view.code}</h1>
-            <p className="text-xs text-slate-400">Игроков: <span className="text-amber-400 font-bold mono">{ready.length}</span> · Минимум: <span className="text-acid-400 font-bold mono">{minPlayers}</span> · Мест в бункере: {seatsPreview ?? '—'}</p>
+            <p className="text-xs text-slate-400">
+              Игроков: <span className="text-amber-400 font-bold mono">{ready.length}</span> · Минимум:{' '}
+              <span className="text-acid-400 font-bold mono">{minPlayers}</span> · Мест в бункере: {seatsPreview ?? '—'}
+            </p>
           </div>
           {isHost && (
             <div className="flex items-center gap-3 text-xs text-slate-500">
@@ -68,10 +71,16 @@ function LobbyView({ view }: { view: PlayerView }) {
             <h2 className="text-sm font-bold text-slate-300 mb-4 uppercase tracking-wider">Игроки</h2>
             <div className="space-y-2">
               {players.map((p) => (
-                <div key={p.id} className="flex items-center justify-between px-3 py-2 bg-[#0b0f14]/50 rounded border border-slate-800/50">
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between px-3 py-2 bg-[#0b0f14]/50 rounded border border-slate-800/50"
+                >
                   <span className={`text-sm ${p.isHost ? 'text-acid-400' : 'text-slate-200'} mono`}>{p.name}</span>
-                  <span className={`text-xs px-2 py-0.5 rounded ${p.status === 'alive' ? 'bg-green-900/30 text-acid-400 border border-acid-500/30' : 'bg-alarm-900/30 text-alarm-400 border border-alarm-500/30'}`}>
-                    {p.status === 'alive' ? 'в игре' : 'исключён'}{p.offline ? ' · оффлайн' : ''}
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded ${p.status === 'alive' ? 'bg-green-900/30 text-acid-400 border border-acid-500/30' : 'bg-alarm-900/30 text-alarm-400 border border-alarm-500/30'}`}
+                  >
+                    {p.status === 'alive' ? 'в игре' : 'исключён'}
+                    {p.offline ? ' · оффлайн' : ''}
                   </span>
                 </div>
               ))}
@@ -95,7 +104,10 @@ function LobbyView({ view }: { view: PlayerView }) {
         <div className="mt-8 flex justify-end gap-2">
           {error && <div className="mr-auto text-sm text-alarm-400">{error}</div>}
           {isHost && (
-            <a href={`/host/${view.code}`} className="px-6 py-3 border border-slate-600 rounded text-slate-200 hover:border-acid-500 self-center">
+            <a
+              href={`/host/${view.code}`}
+              className="px-6 py-3 border border-slate-600 rounded text-slate-200 hover:border-acid-500 self-center"
+            >
               Панель ведущего
             </a>
           )}
@@ -104,7 +116,11 @@ function LobbyView({ view }: { view: PlayerView }) {
             disabled={!isHost || ready.length < minPlayers}
             onClick={handleStart}
           >
-            {!isHost ? 'Начать игру (только ведущий)' : ready.length >= minPlayers ? `Начать игру (${ready.length} игроков)` : `Ожидание минимум ${minPlayers} игроков`}
+            {!isHost
+              ? 'Начать игру (только ведущий)'
+              : ready.length >= minPlayers
+                ? `Начать игру (${ready.length} игроков)`
+                : `Ожидание минимум ${minPlayers} игроков`}
           </button>
           {!isHost && ready.length < minPlayers && (
             <span className="ml-4 text-xs text-slate-500">Ожидание минимум {minPlayers} игроков</span>
@@ -118,7 +134,12 @@ function LobbyView({ view }: { view: PlayerView }) {
 export default function Lobby() {
   const code = window.location.pathname.match(/^\/lobby\/([^\/]+)/)?.[1] ?? null
   return (
-    <SessionGate code={code} title="Лобби комнаты" subtitle={`Код комнаты: ${code ?? '—'}`} submitLabel="Войти в комнату">
+    <SessionGate
+      code={code}
+      title="Лобби комнаты"
+      subtitle={`Код комнаты: ${code ?? '—'}`}
+      submitLabel="Войти в комнату"
+    >
       {(view) => <LobbyView view={view} />}
     </SessionGate>
   )

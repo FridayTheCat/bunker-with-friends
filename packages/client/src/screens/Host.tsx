@@ -16,7 +16,7 @@ import {
   HOBBIES,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
-  HOBBY_LEVELS,
+  HOBBY_LEVELS
 } from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
 import SelectWithSearch from '../components/SelectWithSearch'
@@ -27,21 +27,46 @@ import { useSocket } from '../hooks/useSocket'
 type HostTab = 'players' | 'vote' | 'edit' | 'log' | 'prompts'
 
 const mainKeys: (keyof RevealedFlags)[] = [
-  'gender', 'age', 'orientation', 'trait', 'profession', 'health', 'hobby', 'phobia', 'bigInventory', 'backpack', 'fact'
+  'gender',
+  'age',
+  'orientation',
+  'trait',
+  'profession',
+  'health',
+  'hobby',
+  'phobia',
+  'bigInventory',
+  'backpack',
+  'fact'
 ]
 
 const labels: Record<string, string> = {
-  gender: 'Пол', age: 'Возраст / Рост', orientation: 'Ориентация', trait: 'Черта', profession: 'Профессия',
-  health: 'Здоровье', hobby: 'Хобби', phobia: 'Фобия', bigInventory: 'Крупный инвентарь',
-  backpack: 'Рюкзак', fact: 'Доп. сведение', specialCard: 'Спец. возможность', specialCard2: 'Спец. возможность 2', professionAbility: 'Возможность профессии',
-  'стаж': 'Стаж', 'степень болезни': 'Степень болезни', 'степень фобии': 'Степень фобии', 'телосложение': 'Телосложение', 'рост': 'Рост'
+  gender: 'Пол',
+  age: 'Возраст / Рост',
+  orientation: 'Ориентация',
+  trait: 'Черта',
+  profession: 'Профессия',
+  health: 'Здоровье',
+  hobby: 'Хобби',
+  phobia: 'Фобия',
+  bigInventory: 'Крупный инвентарь',
+  backpack: 'Рюкзак',
+  fact: 'Доп. сведение',
+  specialCard: 'Спец. возможность',
+  specialCard2: 'Спец. возможность 2',
+  professionAbility: 'Возможность профессии',
+  стаж: 'Стаж',
+  'степень болезни': 'Степень болезни',
+  'степень фобии': 'Степень фобии',
+  телосложение: 'Телосложение',
+  рост: 'Рост'
 }
 
 // Метки для редакторских списков (рандомизация / установка / обмен).
 const editLabels: Record<string, string> = {
   ...labels,
   age: 'Возраст',
-  specialCard: 'Спец. возможность 1',
+  specialCard: 'Спец. возможность 1'
 }
 // Метка health только в списках добавления и удаления.
 const addRemoveLabel = (k: string) => (k === 'health' ? 'Здоровье (диагноз)' : (editLabels[k] ?? k))
@@ -53,13 +78,11 @@ const editGroups: { label: string; keys: string[] }[] = [
   { label: 'Здоровье', keys: ['health', 'телосложение', 'степень болезни'] },
   { label: 'Фобия', keys: ['phobia', 'степень фобии'] },
   { label: 'Прочее', keys: ['trait', 'hobby', 'bigInventory', 'backpack', 'fact'] },
-  { label: 'Спецкарты', keys: ['specialCard', 'specialCard2'] },
+  { label: 'Спецкарты', keys: ['specialCard', 'specialCard2'] }
 ]
 const editKeys: string[] = editGroups.flatMap((g) => g.keys)
 // Только мульти-ключи, в том же относительном порядке, без групп.
-const addRemoveKeys: string[] = [
-  'profession', 'health', 'phobia', 'trait', 'hobby', 'bigInventory', 'backpack', 'fact'
-]
+const addRemoveKeys: string[] = ['profession', 'health', 'phobia', 'trait', 'hobby', 'bigInventory', 'backpack', 'fact']
 const attributeKeys: string[] = ['стаж', 'степень болезни', 'степень фобии']
 
 const charValue = (ch: any, key: string) => (ch ? characterTextValue(ch, key) : '—')
@@ -69,7 +92,13 @@ const entryCountFor = (key: string, p: PlayerViewOther) => {
   if (!ch) return 0
   const slotCounts = (ch as any).slotCounts
   if (key === 'стаж') return slotCounts?.profession ?? (ch.professions || []).length
-  if (key === 'степень болезни') return slotCounts?.health ?? parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length
+  if (key === 'степень болезни')
+    return (
+      slotCounts?.health ??
+      parseHealthString(ch.health ?? '')
+        .diagnoses.split(', ')
+        .filter(Boolean).length
+    )
   if (key === 'степень фобии') return slotCounts?.phobia ?? (ch.phobia || '').split(', ').filter(Boolean).length
   return 0
 }
@@ -80,7 +109,14 @@ const attrDisabled = (key: string, p: PlayerViewOther | null): boolean => {
   const sc = (ch as any).slotCounts || {}
   if (key === 'стаж') return Number(sc.profession ?? (ch.professions || []).length) === 0
   if (key === 'степень болезни') {
-    return Number(sc.health ?? parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length) === 0
+    return (
+      Number(
+        sc.health ??
+          parseHealthString(ch.health ?? '')
+            .diagnoses.split(', ')
+            .filter(Boolean).length
+      ) === 0
+    )
   }
   if (key === 'степень фобии') {
     return Number(sc.phobia ?? (ch.phobia || '').split(', ').filter(Boolean).length) === 0
@@ -108,7 +144,7 @@ const characteristicPools: Record<string, string[]> = {
   'степень фобии': [...PHOBIA_DEGREES],
   trait: [...TRAITS],
   телосложение: [...BUILDS],
-  orientation: [...ORIENTATIONS],
+  orientation: [...ORIENTATIONS]
 }
 
 const compositeKeys: Set<string> = new Set(['profession', 'health', 'phobia', 'hobby'])
@@ -116,20 +152,20 @@ const compositeKeys: Set<string> = new Set(['profession', 'health', 'phobia', 'h
 const compositeParts: Record<string, { label: string; options: string[] }[]> = {
   profession: [
     { label: 'Профессия', options: [...PROFESSIONS.map((p) => p.name)] },
-    { label: 'Стаж', options: TIERS },
+    { label: 'Стаж', options: TIERS }
   ],
   health: [
     { label: 'Диагноз', options: [...DIAGNOSES] },
-    { label: 'Степень болезни', options: [...HEALTH_SEVERITIES] },
+    { label: 'Степень болезни', options: [...HEALTH_SEVERITIES] }
   ],
   phobia: [
     { label: 'Фобия', options: [...PHOBIAS] },
-    { label: 'Степень фобии', options: [...PHOBIA_DEGREES] },
+    { label: 'Степень фобии', options: [...PHOBIA_DEGREES] }
   ],
   hobby: [
     { label: 'Хобби', options: [...HOBBIES] },
-    { label: 'Уровень', options: [...HOBBY_LEVELS] },
-  ],
+    { label: 'Уровень', options: [...HOBBY_LEVELS] }
+  ]
 }
 
 const plainInput = (value: string, onChange: (v: string) => void, placeholder: string) => (
@@ -154,7 +190,7 @@ const renderValueField = (
       label: p.label,
       options: p.options,
       value: partValues[`${key}::${p.label}`] ?? '',
-      onChange: (v: string) => setPart(key, p.label, v),
+      onChange: (v: string) => setPart(key, p.label, v)
     }))
     return <CompositeSelect parts={parts} onChange={onChange} placeholder={placeholder} />
   }
@@ -173,7 +209,7 @@ const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
   const excluded = p.status === 'eliminated'
   const cards = [
     { field: 'specialCard' as const, idField: 'specialCardId' as const, label: 'Спец. возможность 1' },
-    { field: 'specialCard2' as const, idField: 'specialCardId2' as const, label: 'Спец. возможность 2' },
+    { field: 'specialCard2' as const, idField: 'specialCardId2' as const, label: 'Спец. возможность 2' }
   ]
   const mutedDim = excluded ? 'text-slate-600' : 'text-slate-500'
   const muted = excluded ? 'text-slate-600' : 'text-orange-400'
@@ -212,7 +248,9 @@ const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
       <div key={e.entryId} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2">
         {signature && <div className={`text-[10px] ${mutedDim}`}>{signature}</div>}
         {isEmpty ? (
-          <div className={`text-xs ${mutedDim}`}>Нет способности при стаже {experienceLabel(e.experienceMonths ?? 0)}</div>
+          <div className={`text-xs ${mutedDim}`}>
+            Нет способности при стаже {experienceLabel(e.experienceMonths ?? 0)}
+          </div>
         ) : (
           <div className="space-y-0.5">
             <div className={`text-xs font-bold ${muted}`}>{ability.name}</div>
@@ -236,13 +274,18 @@ const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
 const formatRemovalValue = (ch: any, key: string): string => {
   if (!ch) return ''
   switch (key) {
-    case 'hobby': return typeof ch.hobby === 'string' ? ch.hobby : (ch.hobby ? `${ch.hobby.name} (${ch.hobby.level})` : '')
-    case 'phobia': return typeof ch.phobia === 'string' ? ch.phobia : (ch.phobia ? `${ch.phobia.name} (${ch.phobia.degree})` : '')
-    case 'health': return parseHealthString(ch.health ?? '').diagnoses
-    case 'телосложение': return parseHealthString(ch.health ?? '').bodyBuild ?? ''
-    case 'рост': return ch.height > 0 ? `${ch.height} см` : '—'
+    case 'hobby':
+      return typeof ch.hobby === 'string' ? ch.hobby : ch.hobby ? `${ch.hobby.name} (${ch.hobby.level})` : ''
+    case 'phobia':
+      return typeof ch.phobia === 'string' ? ch.phobia : ch.phobia ? `${ch.phobia.name} (${ch.phobia.degree})` : ''
+    case 'health':
+      return parseHealthString(ch.health ?? '').diagnoses
+    case 'телосложение':
+      return parseHealthString(ch.health ?? '').bodyBuild ?? ''
+    case 'рост':
+      return ch.height > 0 ? `${ch.height} см` : '—'
     case 'степень фобии': {
-      const p = typeof ch.phobia === 'string' ? ch.phobia : (ch.phobia ? `${ch.phobia.name} (${ch.phobia.degree})` : '')
+      const p = typeof ch.phobia === 'string' ? ch.phobia : ch.phobia ? `${ch.phobia.name} (${ch.phobia.degree})` : ''
       const m = p.match(/\((лёгкая|выраженная|паническая)\)/)
       return m ? m[1] : ''
     }
@@ -256,7 +299,12 @@ export default function Host() {
   const code = window.location.pathname.match(/^\/host\/([^\/]+)/)?.[1] ?? null
   return (
     <div className="min-h-screen p-2 md:p-4 bg-[#0b0f14]">
-      <SessionGate code={code} title="Панель ведущего" subtitle={`Код комнаты: ${code ?? '—'}`} submitLabel="Войти как ведущий">
+      <SessionGate
+        code={code}
+        title="Панель ведущего"
+        subtitle={`Код комнаты: ${code ?? '—'}`}
+        submitLabel="Войти как ведущий"
+      >
         {(view) => <HostPanel view={view} code={code ?? '—'} />}
       </SessionGate>
     </div>
@@ -309,7 +357,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   useEffect(() => {
     const onError = (e: { message?: string }) => setError(e.message ?? 'Ошибка')
     socket.on('error', onError)
-    return () => { socket.off('error', onError) }
+    return () => {
+      socket.off('error', onError)
+    }
   }, [socket])
 
   useEffect(() => {
@@ -329,7 +379,11 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   }, [setTarget, setKey])
 
   useEffect(() => {
-    if (isAttributeKey(swapKey) && (attrDisabled(swapKey, targetPlayerOf(swapA)) || attrDisabled(swapKey, targetPlayerOf(swapB)))) setSwapKey('profession')
+    if (
+      isAttributeKey(swapKey) &&
+      (attrDisabled(swapKey, targetPlayerOf(swapA)) || attrDisabled(swapKey, targetPlayerOf(swapB)))
+    )
+      setSwapKey('profession')
   }, [swapA, swapB, swapKey])
 
   useEffect(() => {
@@ -344,18 +398,24 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
 
   const me = view.me
   const showVoteDetails = !view.voting
-  const playersByOrder = new Map<string, typeof me | (typeof view.players)[number]>();
-  playersByOrder.set(me.id, me);
-  for (const p of view.players) playersByOrder.set(p.id, p);
-  const players = (view.playerOrder.length > 0 ? view.playerOrder : []).map((id) => playersByOrder.get(id)).filter(Boolean) as typeof view.players;
+  const playersByOrder = new Map<string, typeof me | (typeof view.players)[number]>()
+  playersByOrder.set(me.id, me)
+  for (const p of view.players) playersByOrder.set(p.id, p)
+  const players = (view.playerOrder.length > 0 ? view.playerOrder : [])
+    .map((id) => playersByOrder.get(id))
+    .filter(Boolean) as typeof view.players
   if (players.length === 0 && me) players.push(me)
-  const targetPlayerOf = (id: string | null): PlayerViewOther | null => id ? players.find((x) => x.id === id) ?? null : null
+  const targetPlayerOf = (id: string | null): PlayerViewOther | null =>
+    id ? (players.find((x) => x.id === id) ?? null) : null
   const alive = players.filter((p) => p.status === 'alive')
   const eligible = players.filter((p) => p.status === 'alive' && !p._voteBanned)
   const pending = new Set(view.pendingElimination)
 
   const hostOnly = (cb: () => void) => {
-    if (!me.isHost) { setError('Только ведущий'); return }
+    if (!me.isHost) {
+      setError('Только ведущий')
+      return
+    }
     cb()
   }
 
@@ -376,7 +436,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
       <header className="panel px-4 py-3 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
         <div className="flex items-center gap-2">
           <span className="text-acid-500 mono font-bold">BUNKER</span>
-          <span className="text-xs text-slate-500">панель ведущего · комната {code} · {me.name}</span>
+          <span className="text-xs text-slate-500">
+            панель ведущего · комната {code} · {me.name}
+          </span>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-400 mono">
           <span>Живых: {alive.length}</span>
@@ -384,15 +446,44 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
           {view.finished && <span className="text-acid-400">· Игра завершена</span>}
         </div>
         <div className="flex flex-wrap gap-1">
-          <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('players')}>Игроки</button>
-          <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('vote')}>Голосование</button>
-          <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('edit')}>Редактирование</button>
-          <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('log')}>Журнал</button>
-          <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('prompts')}>Промпты</button>
+          <button
+            className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+            onClick={() => setTab('players')}
+          >
+            Игроки
+          </button>
+          <button
+            className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+            onClick={() => setTab('vote')}
+          >
+            Голосование
+          </button>
+          <button
+            className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+            onClick={() => setTab('edit')}
+          >
+            Редактирование
+          </button>
+          <button
+            className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+            onClick={() => setTab('log')}
+          >
+            Журнал
+          </button>
+          <button
+            className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+            onClick={() => setTab('prompts')}
+          >
+            Промпты
+          </button>
         </div>
       </header>
 
-      {error && <div className="mx-2 mb-3 p-3 rounded bg-alarm-500/10 border border-alarm-500/30 text-alarm-400 text-sm">{error}</div>}
+      {error && (
+        <div className="mx-2 mb-3 p-3 rounded bg-alarm-500/10 border border-alarm-500/30 text-alarm-400 text-sm">
+          {error}
+        </div>
+      )}
 
       {tab === 'players' && (
         <div className="mx-2 md:mx-0 grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -405,12 +496,24 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                   <div key={p.id} className="panel p-4">
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
-                        <span className={`font-bold ${p.isHost ? 'text-acid-400' : 'text-slate-200'} mono`}>{p.name}</span>
-                        {p.isHost && <span className="text-[10px] text-acid-400 border border-acid-500/30 px-1.5 py-0 rounded">ведущий</span>}
+                        <span className={`font-bold ${p.isHost ? 'text-acid-400' : 'text-slate-200'} mono`}>
+                          {p.name}
+                        </span>
+                        {p.isHost && (
+                          <span className="text-[10px] text-acid-400 border border-acid-500/30 px-1.5 py-0 rounded">
+                            ведущий
+                          </span>
+                        )}
                         {p.offline && <span className="text-[10px] text-slate-500">оффлайн</span>}
-                        {pending.has(p.id) && <span className="text-[10px] text-alarm-400 border border-alarm-500/30 px-1.5 py-0 rounded">кандидат</span>}
+                        {pending.has(p.id) && (
+                          <span className="text-[10px] text-alarm-400 border border-alarm-500/30 px-1.5 py-0 rounded">
+                            кандидат
+                          </span>
+                        )}
                       </div>
-                      <span className={`text-xs px-2 py-0.5 rounded ${p.status === 'alive' ? 'bg-green-900/30 text-acid-400 border border-acid-500/30' : 'bg-alarm-900/30 text-alarm-400 border border-alarm-500/30'}`}>
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded ${p.status === 'alive' ? 'bg-green-900/30 text-acid-400 border border-acid-500/30' : 'bg-alarm-900/30 text-alarm-400 border border-alarm-500/30'}`}
+                      >
                         {p.status === 'alive' ? 'жив' : 'исключён'}
                       </span>
                     </div>
@@ -423,14 +526,32 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                           </div>
                         ))}
                       </div>
-                    ) : <p className="text-slate-500 text-xs">персонаж не выдан</p>}
-                    <p className="mt-1 text-[10px] text-slate-500">Раскрыто: {revealedMainCount(p.revealed)}/{mainKeys.length}</p>
+                    ) : (
+                      <p className="text-slate-500 text-xs">персонаж не выдан</p>
+                    )}
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      Раскрыто: {revealedMainCount(p.revealed)}/{mainKeys.length}
+                    </p>
                     {renderPlayerAbilities(p, p.id === me.id)}
                     <div className="mt-3 pt-2 border-t border-slate-800/50 flex flex-wrap gap-2">
                       {p.status === 'alive' ? (
-                        <button className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" disabled={view.finished} title={view.finished ? 'Сначала отмените финал' : undefined} onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: p.id }))}>Исключить</button>
+                        <button
+                          className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400"
+                          disabled={view.finished}
+                          title={view.finished ? 'Сначала отмените финал' : undefined}
+                          onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: p.id }))}
+                        >
+                          Исключить
+                        </button>
                       ) : (
-                        <button className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" disabled={view.finished} title={view.finished ? 'Сначала отмените финал' : undefined} onClick={() => hostOnly(() => emit('manual_return', { playerId: p.id }))}>Вернуть</button>
+                        <button
+                          className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400"
+                          disabled={view.finished}
+                          title={view.finished ? 'Сначала отмените финал' : undefined}
+                          onClick={() => hostOnly(() => emit('manual_return', { playerId: p.id }))}
+                        >
+                          Вернуть
+                        </button>
                       )}
                     </div>
                     <div className="mt-3">
@@ -453,31 +574,63 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
           <div className="lg:col-span-1 space-y-4">
             <h2 className="text-xs font-bold text-slate-400 uppercase mb-3">Управление игроками</h2>
             <div className="panel p-4 space-y-3">
-              <p className="text-[11px] text-slate-400 mb-2">Живых: {alive.length} · Мест: {view.seats}</p>
+              <p className="text-[11px] text-slate-400 mb-2">
+                Живых: {alive.length} · Мест: {view.seats}
+              </p>
               <div className="space-y-2">
                 {alive.map((p) => (
-                  <button key={p.id} className={`w-full text-left px-3 py-2 rounded border ${manualTarget === p.id ? 'bg-acid-500/20 border-acid-500' : 'border-slate-800 bg-[#0b0f14]/40'}`} onClick={() => setManualTarget(p.id)}>
+                  <button
+                    key={p.id}
+                    className={`w-full text-left px-3 py-2 rounded border ${manualTarget === p.id ? 'bg-acid-500/20 border-acid-500' : 'border-slate-800 bg-[#0b0f14]/40'}`}
+                    onClick={() => setManualTarget(p.id)}
+                  >
                     {p.name}
                   </button>
                 ))}
               </div>
               {manualTarget && (
                 <div className="space-y-2 pt-2 border-t border-slate-800">
-                  <p className="text-[11px] text-slate-400 mb-2">Цель: {players.find((p) => p.id === manualTarget)?.name}</p>
-                  <button className="w-full py-2 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" disabled={view.finished} title={view.finished ? 'Сначала отмените финал' : undefined} onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: manualTarget }))}>Исключить вручную</button>
-                  <button className="w-full py-2 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" onClick={() => setManualTarget(null)}>Отмена</button>
+                  <p className="text-[11px] text-slate-400 mb-2">
+                    Цель: {players.find((p) => p.id === manualTarget)?.name}
+                  </p>
+                  <button
+                    className="w-full py-2 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400"
+                    disabled={view.finished}
+                    title={view.finished ? 'Сначала отмените финал' : undefined}
+                    onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: manualTarget }))}
+                  >
+                    Исключить вручную
+                  </button>
+                  <button
+                    className="w-full py-2 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400"
+                    onClick={() => setManualTarget(null)}
+                  >
+                    Отмена
+                  </button>
                 </div>
               )}
               <div className="panel p-4 space-y-3">
                 <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Завершение партии</h3>
                 {view.finished ? (
                   <>
-                    <button className="w-full py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" onClick={() => hostOnly(() => emit('undo_finish', {}))}>Отменить финал</button>
+                    <button
+                      className="w-full py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                      onClick={() => hostOnly(() => emit('undo_finish', {}))}
+                    >
+                      Отменить финал
+                    </button>
                     <p className="text-[10px] text-slate-500">Доступно только после завершения игры</p>
                   </>
                 ) : (
                   <>
-                    <button className={`w-full py-2 text-xs border rounded ${alive.length > view.seats ? 'border-slate-700 text-slate-500 disabled:opacity-50' : 'border-acid-500/50 text-acid-400 hover:bg-acid-500/20'}`} disabled={alive.length > view.seats || view.finished} title={alive.length > view.seats ? 'Финал доступен, когда живых не больше мест' : undefined} onClick={() => hostOnly(() => emit('finish_game', {}))}>Завершить игру</button>
+                    <button
+                      className={`w-full py-2 text-xs border rounded ${alive.length > view.seats ? 'border-slate-700 text-slate-500 disabled:opacity-50' : 'border-acid-500/50 text-acid-400 hover:bg-acid-500/20'}`}
+                      disabled={alive.length > view.seats || view.finished}
+                      title={alive.length > view.seats ? 'Финал доступен, когда живых не больше мест' : undefined}
+                      onClick={() => hostOnly(() => emit('finish_game', {}))}
+                    >
+                      Завершить игру
+                    </button>
                     <p className="text-[10px] text-slate-500">Доступно, когда живых не больше мест</p>
                   </>
                 )}
@@ -490,8 +643,12 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <p className="text-[11px] text-slate-500">{view.catastrophe.description}</p>
               <p className="text-[11px] text-slate-500">Поверхность опасна ещё: {view.catastrophe.stayDuration}</p>
               <h3 className="text-[11px] font-bold text-slate-400 uppercase mt-3 mb-2">Бункер</h3>
-              <p className="text-xs text-slate-300">{view.bunker.location}, {view.bunker.year} г., {view.bunker.areaM2} м²</p>
-              <p className="text-xs text-slate-300">Мест: {view.bunker.bedrooms} · Еда: {view.bunker.foodNote}</p>
+              <p className="text-xs text-slate-300">
+                {view.bunker.location}, {view.bunker.year} г., {view.bunker.areaM2} м²
+              </p>
+              <p className="text-xs text-slate-300">
+                Мест: {view.bunker.bedrooms} · Еда: {view.bunker.foodNote}
+              </p>
             </div>
           </div>
         </div>
@@ -503,9 +660,15 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
           <div className="panel p-4 space-y-3 max-w-4xl">
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-slate-500">
-                {view.voting ? 'Голосование активно' : view.votedCount > 0 ? 'Голосование завершено' : 'Голосование не запущено'}
+                {view.voting
+                  ? 'Голосование активно'
+                  : view.votedCount > 0
+                    ? 'Голосование завершено'
+                    : 'Голосование не запущено'}
               </p>
-              <span className="text-[10px] text-slate-500">Голосов: {view.votedCount} из {view.eligibleVoters}</span>
+              <span className="text-[10px] text-slate-500">
+                Голосов: {view.votedCount} из {view.eligibleVoters}
+              </span>
             </div>
             {showVoteDetails && view.pendingElimination.length > 0 ? (
               <div className="space-y-1 rounded border border-acid-500/30 bg-acid-500/10 p-2">
@@ -531,10 +694,19 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                 const target = p.voteTarget ? players.find((x) => x.id === p.voteTarget)?.name : null
                 const voteEffect = p._voteBanned ? 'запрет' : p._voteWeight === 2 ? 'x2' : null
                 return (
-                  <div key={p.id} className={`flex items-center justify-between px-3 py-2 rounded border ${voted ? 'border-acid-500/50 bg-acid-500/10' : 'border-slate-800/50'}`}>
+                  <div
+                    key={p.id}
+                    className={`flex items-center justify-between px-3 py-2 rounded border ${voted ? 'border-acid-500/50 bg-acid-500/10' : 'border-slate-800/50'}`}
+                  >
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-slate-200">{p.name}</span>
-                      {voteEffect && <span className={`px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}>{voteEffect}</span>}
+                      {voteEffect && (
+                        <span
+                          className={`px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}
+                        >
+                          {voteEffect}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       {voted && <span className="text-[10px] text-acid-400 mono">голосовал</span>}
@@ -546,26 +718,40 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {!view.voting ? (
-                <button className="flex-1 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => hostOnly(() => emit('host_action', { type: 'start_voting', payload: {} }))}>
+                <button
+                  className="flex-1 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+                  onClick={() => hostOnly(() => emit('host_action', { type: 'start_voting', payload: {} }))}
+                >
                   {view.votedCount > 0 ? 'Начать новый круг' : 'Начать голосование'}
                 </button>
               ) : (
-                <button className="flex-1 py-2 text-xs border border-alarm-500/50 rounded text-alarm-400 hover:bg-alarm-500/20" onClick={() => hostOnly(() => emit('host_action', { type: 'end_voting', payload: {} }))}>
+                <button
+                  className="flex-1 py-2 text-xs border border-alarm-500/50 rounded text-alarm-400 hover:bg-alarm-500/20"
+                  onClick={() => hostOnly(() => emit('host_action', { type: 'end_voting', payload: {} }))}
+                >
                   Закончить голосование
                 </button>
               )}
               {view.voting && (
-                <button className="flex-1 py-2 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => hostOnly(() => emit('clear_votes', {}))}>
+                <button
+                  className="flex-1 py-2 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+                  onClick={() => hostOnly(() => emit('clear_votes', {}))}
+                >
                   Сбросить голоса
                 </button>
               )}
               {!view.voting && view.votedCount > 0 && (
-                <button className="flex-1 py-2 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => hostOnly(() => emit('clear_votes', {}))}>
+                <button
+                  className="flex-1 py-2 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+                  onClick={() => hostOnly(() => emit('clear_votes', {}))}
+                >
                   Очистить голосование
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-slate-500">Ведущий запускает и завершает голосование. Игроки голосуют только во время активного голосования.</p>
+            <p className="text-[11px] text-slate-500">
+              Ведущий запускает и завершает голосование. Игроки голосуют только во время активного голосования.
+            </p>
           </div>
         </div>
       )}
@@ -574,7 +760,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
         <div className="mx-2 md:mx-0 space-y-4">
           <h2 className="text-xs font-bold text-slate-400 uppercase mb-3">Редактирование (ведущий)</h2>
           <p className="text-[11px] text-slate-500">Изменяйте характеристики игроков вручную.</p>
-          <p className="text-[10px] text-slate-600 mt-1">Возможность профессии вычисляется из профессии и стажа — редактируется опосредованно.</p>
+          <p className="text-[10px] text-slate-600 mt-1">
+            Возможность профессии вычисляется из профессии и стажа — редактируется опосредованно.
+          </p>
 
           {/* Block 1: Случайная характеристика */}
           <div className="panel p-4 space-y-3">
@@ -582,22 +770,39 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок:</span>
-                <button key="all" className={`px-2 py-1 rounded text-xs border ${randTarget === 'all' ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setRandTarget('all')}>
+                <button
+                  key="all"
+                  className={`px-2 py-1 rounded text-xs border ${randTarget === 'all' ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                  onClick={() => setRandTarget('all')}
+                >
                   все
                 </button>
                 {alive.map((p) => (
-                  <button key={p.id} className={`px-2 py-1 rounded text-xs border ${randTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setRandTarget(p.id)}>
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${randTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setRandTarget(p.id)}
+                  >
                     {p.name}
                   </button>
                 ))}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
-                <select value={randKey} onChange={(e) => setRandKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                <select
+                  value={randKey}
+                  onChange={(e) => setRandKey(e.target.value)}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
                   {editGroups.map((g) => (
                     <optgroup key={g.label} label={g.label}>
                       {g.keys.map((k) => (
-                        <option key={k} value={k} disabled={isAttributeKey(k) && attrDisabled(k, targetPlayerOf(randTarget))} title={attrTooltip(k)}>
+                        <option
+                          key={k}
+                          value={k}
+                          disabled={isAttributeKey(k) && attrDisabled(k, targetPlayerOf(randTarget))}
+                          title={attrTooltip(k)}
+                        >
                           {editLabels[k]}
                         </option>
                       ))}
@@ -607,20 +812,39 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                 {isAttributeKey(randKey) && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-400">Применить к:</span>
-                    <select value={String(randApplyTo)} onChange={(e) => {
-                      const v = e.target.value
-                      setRandApplyTo(v === 'all' ? 'all' : Number(v) as number)
-                    }} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                    <select
+                      value={String(randApplyTo)}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setRandApplyTo(v === 'all' ? 'all' : (Number(v) as number))
+                      }}
+                      className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                    >
                       <option value="all">всем записям</option>
                       {(() => {
                         const p = targetPlayerOf(randTarget)
                         const n = p ? entryCountFor(randKey, p) : 0
-                        return [...Array(n)].map((_, i) => <option key={i} value={String(i)}>записи {i + 1}</option>)
+                        return [...Array(n)].map((_, i) => (
+                          <option key={i} value={String(i)}>
+                            записи {i + 1}
+                          </option>
+                        ))
                       })()}
                     </select>
                   </div>
                 )}
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!randTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'randomize_characteristic', payload: { playerId: randTarget!, key: randKey, entryIndex: randApplyTo } }))}>
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                  disabled={!randTarget}
+                  onClick={() =>
+                    hostOnly(() =>
+                      emit('host_action', {
+                        type: 'randomize_characteristic',
+                        payload: { playerId: randTarget!, key: randKey, entryIndex: randApplyTo }
+                      })
+                    )
+                  }
+                >
                   Рандомизировать
                 </button>
               </div>
@@ -634,17 +858,40 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок:</span>
                 {alive.map((p) => (
-                  <button key={p.id} className={`px-2 py-1 rounded text-xs border ${addRandTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setAddRandTarget(p.id)}>
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${addRandTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setAddRandTarget(p.id)}
+                  >
                     {p.name}
                   </button>
                 ))}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
-                <select value={addRandKey} onChange={(e) => setAddRandKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {addRemoveKeys.map((k) => <option key={k} value={k}>{addRemoveLabel(k)}</option>)}
+                <select
+                  value={addRandKey}
+                  onChange={(e) => setAddRandKey(e.target.value)}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
+                  {addRemoveKeys.map((k) => (
+                    <option key={k} value={k}>
+                      {addRemoveLabel(k)}
+                    </option>
+                  ))}
                 </select>
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!addRandTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'add_characteristic', payload: { playerId: addRandTarget!, key: addRandKey, random: true } }))}>
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                  disabled={!addRandTarget}
+                  onClick={() =>
+                    hostOnly(() =>
+                      emit('host_action', {
+                        type: 'add_characteristic',
+                        payload: { playerId: addRandTarget!, key: addRandKey, random: true }
+                      })
+                    )
+                  }
+                >
                   Добавить
                 </button>
               </div>
@@ -658,26 +905,50 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок:</span>
                 {alive.map((p) => (
-                  <button key={p.id} className={`px-2 py-1 rounded text-xs border ${addTextTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setAddTextTarget(p.id)}>
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${addTextTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setAddTextTarget(p.id)}
+                  >
                     {p.name}
                   </button>
                 ))}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
-                <select value={addTextKey} onChange={(e) => setAddTextKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {addRemoveKeys.map((k) => <option key={k} value={k}>{addRemoveLabel(k)}</option>)}
+                <select
+                  value={addTextKey}
+                  onChange={(e) => setAddTextKey(e.target.value)}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
+                  {addRemoveKeys.map((k) => (
+                    <option key={k} value={k}>
+                      {addRemoveLabel(k)}
+                    </option>
+                  ))}
                 </select>
                 {renderValueField(addTextKey, addTextValue, setAddTextValue, 'текст', addPartValues, setAddPart)}
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!addTextTarget} onClick={() => hostOnly(() => {
-                  emit('host_action', { type: 'add_characteristic', payload: { playerId: addTextTarget!, key: addTextKey, value: addTextValue } })
-                  setAddTextValue('')
-                  setAddPartValues({})
-                })}>
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                  disabled={!addTextTarget}
+                  onClick={() =>
+                    hostOnly(() => {
+                      emit('host_action', {
+                        type: 'add_characteristic',
+                        payload: { playerId: addTextTarget!, key: addTextKey, value: addTextValue }
+                      })
+                      setAddTextValue('')
+                      setAddPartValues({})
+                    })
+                  }
+                >
                   Добавить
                 </button>
               </div>
-              <p className="text-[10px] text-slate-600">Форматы: профессия — «Название», «Название (метка)», «Название (месяцы)»; здоровье — «Диагноз» или «Диагноз (степень)»</p>
+              <p className="text-[10px] text-slate-600">
+                Форматы: профессия — «Название», «Название (метка)», «Название (месяцы)»; здоровье — «Диагноз» или
+                «Диагноз (степень)»
+              </p>
             </div>
           </div>
 
@@ -688,18 +959,31 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок:</span>
                 {alive.map((p) => (
-                  <button key={p.id} className={`px-2 py-1 rounded text-xs border ${setTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setSetTarget(p.id)}>
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${setTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setSetTarget(p.id)}
+                  >
                     {p.name}
                   </button>
                 ))}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
-                <select value={setKey} onChange={(e) => setSetKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                <select
+                  value={setKey}
+                  onChange={(e) => setSetKey(e.target.value)}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
                   {editGroups.map((g) => (
                     <optgroup key={g.label} label={g.label}>
                       {g.keys.map((k) => (
-                        <option key={k} value={k} disabled={isAttributeKey(k) && attrDisabled(k, targetPlayerOf(setTarget))} title={attrTooltip(k)}>
+                        <option
+                          key={k}
+                          value={k}
+                          disabled={isAttributeKey(k) && attrDisabled(k, targetPlayerOf(setTarget))}
+                          title={attrTooltip(k)}
+                        >
                           {editLabels[k]}
                         </option>
                       ))}
@@ -710,24 +994,41 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                 {attributeKeys.includes(setKey) && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-400">Применить к:</span>
-                    <select value={String(setApplyTo)} onChange={(e) => {
-                      const v = e.target.value
-                      setSetApplyTo(v === 'all' ? 'all' : Number(v) as number)
-                    }} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                    <select
+                      value={String(setApplyTo)}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setSetApplyTo(v === 'all' ? 'all' : (Number(v) as number))
+                      }}
+                      className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                    >
                       <option value="all">всем записям</option>
                       {(() => {
                         const p = players.find((x) => x.id === setTarget)
                         const n = p ? entryCountFor(setKey, p) : 0
-                        return [...Array(n)].map((_, i) => <option key={i} value={String(i)}>записи {i + 1}</option>)
+                        return [...Array(n)].map((_, i) => (
+                          <option key={i} value={String(i)}>
+                            записи {i + 1}
+                          </option>
+                        ))
                       })()}
                     </select>
                   </div>
                 )}
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!setTarget} onClick={() => hostOnly(() => {
-                  emit('host_action', { type: 'set_characteristic', payload: { playerId: setTarget!, key: setKey, value: setValue, entryIndex: setApplyTo } })
-                  setSetValue('')
-                  setSetPartValues({})
-                })}>
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                  disabled={!setTarget}
+                  onClick={() =>
+                    hostOnly(() => {
+                      emit('host_action', {
+                        type: 'set_characteristic',
+                        payload: { playerId: setTarget!, key: setKey, value: setValue, entryIndex: setApplyTo }
+                      })
+                      setSetValue('')
+                      setSetPartValues({})
+                    })
+                  }
+                >
                   Установить
                 </button>
               </div>
@@ -735,12 +1036,18 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
           </div>
 
           <div className="panel p-4 space-y-3">
-            <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Обмен характеристикой между игроками</h3>
+            <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">
+              Обмен характеристикой между игроками
+            </h3>
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок А:</span>
                 {alive.map((p) => (
-                  <button key={p.id} className={`px-2 py-1 rounded text-xs border ${swapA === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setSwapA(p.id)}>
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${swapA === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setSwapA(p.id)}
+                  >
                     {p.name}
                   </button>
                 ))}
@@ -748,25 +1055,52 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок Б:</span>
                 {alive.map((p) => (
-                  <button key={p.id} className={`px-2 py-1 rounded text-xs border ${swapB === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setSwapB(p.id)}>
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${swapB === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setSwapB(p.id)}
+                  >
                     {p.name}
                   </button>
                 ))}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
-                <select value={swapKey} onChange={(e) => setSwapKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                <select
+                  value={swapKey}
+                  onChange={(e) => setSwapKey(e.target.value)}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
                   {editGroups.map((g) => (
                     <optgroup key={g.label} label={g.label}>
                       {g.keys.map((k) => (
-                        <option key={k} value={k} disabled={isAttributeKey(k) && (attrDisabled(k, targetPlayerOf(swapA)) || attrDisabled(k, targetPlayerOf(swapB)))} title={attrTooltip(k)}>
+                        <option
+                          key={k}
+                          value={k}
+                          disabled={
+                            isAttributeKey(k) &&
+                            (attrDisabled(k, targetPlayerOf(swapA)) || attrDisabled(k, targetPlayerOf(swapB)))
+                          }
+                          title={attrTooltip(k)}
+                        >
                           {editLabels[k]}
                         </option>
                       ))}
                     </optgroup>
                   ))}
                 </select>
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!swapA || !swapB || swapA === swapB} onClick={() => hostOnly(() => emit('host_action', { type: 'swap_characteristic', payload: { playerIdA: swapA!, playerIdB: swapB!, key: swapKey } }))}>
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                  disabled={!swapA || !swapB || swapA === swapB}
+                  onClick={() =>
+                    hostOnly(() =>
+                      emit('host_action', {
+                        type: 'swap_characteristic',
+                        payload: { playerIdA: swapA!, playerIdB: swapB!, key: swapKey }
+                      })
+                    )
+                  }
+                >
                   Обменять
                 </button>
               </div>
@@ -779,15 +1113,27 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок:</span>
                 {alive.map((p) => (
-                  <button key={p.id} className={`px-2 py-1 rounded text-xs border ${removeTarget === p.id ? 'bg-acid-50/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setRemoveTarget(p.id)}>
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${removeTarget === p.id ? 'bg-acid-50/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setRemoveTarget(p.id)}
+                  >
                     {p.name}
                   </button>
                 ))}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
-                <select value={removeKey} onChange={(e) => setRemoveKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {addRemoveKeys.map((k) => <option key={k} value={k}>{addRemoveLabel(k)}</option>)}
+                <select
+                  value={removeKey}
+                  onChange={(e) => setRemoveKey(e.target.value)}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
+                  {addRemoveKeys.map((k) => (
+                    <option key={k} value={k}>
+                      {addRemoveLabel(k)}
+                    </option>
+                  ))}
                 </select>
               </div>
               {removeTarget && (
@@ -806,9 +1152,26 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       return (
                         <div className="flex flex-wrap gap-1">
                           {[...Array(count)].map((_, i) => (
-                            <span key={i} className="flex items-center gap-1 px-2 py-0.5 rounded border border-slate-600/50 bg-slate-800/30 text-slate-200 text-[10px]">
-                              <span>{label} {i + 1}</span>
-                              <button onClick={() => hostOnly(() => emit('host_action', { type: 'remove_characteristic_value', payload: { playerId: removeTarget!, key: removeKey, value: i } }))} className="text-slate-400 hover:text-acid-400 p-0.5">×</button>
+                            <span
+                              key={i}
+                              className="flex items-center gap-1 px-2 py-0.5 rounded border border-slate-600/50 bg-slate-800/30 text-slate-200 text-[10px]"
+                            >
+                              <span>
+                                {label} {i + 1}
+                              </span>
+                              <button
+                                onClick={() =>
+                                  hostOnly(() =>
+                                    emit('host_action', {
+                                      type: 'remove_characteristic_value',
+                                      payload: { playerId: removeTarget!, key: removeKey, value: i }
+                                    })
+                                  )
+                                }
+                                className="text-slate-400 hover:text-acid-400 p-0.5"
+                              >
+                                ×
+                              </button>
                             </span>
                           ))}
                         </div>
@@ -820,9 +1183,24 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       return (
                         <div className="flex flex-wrap gap-1">
                           {parts.map((part: string) => (
-                            <span key={part} className="flex items-center gap-1 px-2 py-0.5 rounded border border-slate-600/50 bg-slate-800/30 text-slate-200 text-[10px]">
+                            <span
+                              key={part}
+                              className="flex items-center gap-1 px-2 py-0.5 rounded border border-slate-600/50 bg-slate-800/30 text-slate-200 text-[10px]"
+                            >
                               <span>{part}</span>
-                              <button onClick={() => hostOnly(() => emit('host_action', { type: 'remove_characteristic_value', payload: { playerId: removeTarget!, key: removeKey, value: part } }))} className="text-slate-400 hover:text-acid-400 p-0.5">×</button>
+                              <button
+                                onClick={() =>
+                                  hostOnly(() =>
+                                    emit('host_action', {
+                                      type: 'remove_characteristic_value',
+                                      payload: { playerId: removeTarget!, key: removeKey, value: part }
+                                    })
+                                  )
+                                }
+                                className="text-slate-400 hover:text-acid-400 p-0.5"
+                              >
+                                ×
+                              </button>
                             </span>
                           ))}
                         </div>
@@ -830,11 +1208,13 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     }
                     if (removeKey === 'profession') {
                       if (revealed) {
-                         const entries = (isSelf ? p.character.professions : (p.character as any).profession) || []
-                        const val = entries.map((e: any) => {
-                          const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
-                          return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
-                        }).join(', ')
+                        const entries = (isSelf ? p.character.professions : (p.character as any).profession) || []
+                        const val = entries
+                          .map((e: any) => {
+                            const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
+                            return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
+                          })
+                          .join(', ')
                         return renderParts(val)
                       }
                       return hiddenSlots('Профессия', sc.profession)
@@ -853,32 +1233,55 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок:</span>
-              {alive.map((p) => {
-                const voteEffect = p._voteBanned ? 'запрет' : p._voteWeight === 2 ? 'x2' : null
-                return (
-                  <button key={p.id} className={`px-2 py-1 rounded text-xs border ${voteVoter === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setVoteVoter(p.id)}>
-                    {p.name}
-                    {voteEffect && <span className={`px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}>{voteEffect}</span>}
-                  </button>
-                )
-              })}
+                {alive.map((p) => {
+                  const voteEffect = p._voteBanned ? 'запрет' : p._voteWeight === 2 ? 'x2' : null
+                  return (
+                    <button
+                      key={p.id}
+                      className={`px-2 py-1 rounded text-xs border ${voteVoter === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                      onClick={() => setVoteVoter(p.id)}
+                    >
+                      {p.name}
+                      {voteEffect && (
+                        <span
+                          className={`px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}
+                        >
+                          {voteEffect}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Действие:</span>
-                <select value={voteAction} onChange={(e) => setVoteAction(e.target.value as 'x2' | 'ban' | 'reset')} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                <select
+                  value={voteAction}
+                  onChange={(e) => setVoteAction(e.target.value as 'x2' | 'ban' | 'reset')}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
                   <option value="x2">Голос x2</option>
                   <option value="ban">Запрет голосования</option>
                   <option value="reset">Сбросить эффект</option>
                 </select>
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!voteVoter} onClick={() => {
-                  if (voteAction === 'x2') hostOnly(() => emit('host_action', { type: 'vote_x2', payload: { voterId: voteVoter! } }))
-                  else if (voteAction === 'ban') hostOnly(() => emit('host_action', { type: 'vote_ban', payload: { voterId: voteVoter! } }))
-                  else hostOnly(() => emit('host_action', { type: 'vote_reset', payload: { voterId: voteVoter! } }))
-                }}>
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                  disabled={!voteVoter}
+                  onClick={() => {
+                    if (voteAction === 'x2')
+                      hostOnly(() => emit('host_action', { type: 'vote_x2', payload: { voterId: voteVoter! } }))
+                    else if (voteAction === 'ban')
+                      hostOnly(() => emit('host_action', { type: 'vote_ban', payload: { voterId: voteVoter! } }))
+                    else hostOnly(() => emit('host_action', { type: 'vote_reset', payload: { voterId: voteVoter! } }))
+                  }}
+                >
                   Применить
                 </button>
                 {!view.voting && view.votedCount > 0 && (
-                  <button className="ml-2 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => hostOnly(() => emit('host_action', { type: 'clear_votes', payload: {} }))}>
+                  <button
+                    className="ml-2 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+                    onClick={() => hostOnly(() => emit('host_action', { type: 'clear_votes', payload: {} }))}
+                  >
                     Очистить голосование
                   </button>
                 )}
@@ -892,10 +1295,14 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Поле:</span>
-                <select value={bunkerField} onChange={(e) => {
-                  setBunkerField(e.target.value)
-                  setBunkerValue(String((view.bunker as any)[e.target.value] ?? ''))
-                }} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                <select
+                  value={bunkerField}
+                  onChange={(e) => {
+                    setBunkerField(e.target.value)
+                    setBunkerValue(String((view.bunker as any)[e.target.value] ?? ''))
+                  }}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
                   <option value="location">Местоположение</option>
                   <option value="year">Год</option>
                   <option value="areaM2">Площадь (м²)</option>
@@ -903,9 +1310,21 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                   <option value="stayDuration">Автономность бункера</option>
                   <option value="foodNote">Запись о еде</option>
                 </select>
-                <input value={bunkerValue} onChange={(e) => setBunkerValue(e.target.value)} className="flex-1 bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500" placeholder="значение" />
+                <input
+                  value={bunkerValue}
+                  onChange={(e) => setBunkerValue(e.target.value)}
+                  className="flex-1 bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                  placeholder="значение"
+                />
               </div>
-              <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => hostOnly(() => emit('host_action', { type: 'edit_bunker', payload: { field: bunkerField, value: bunkerValue } }))}>
+              <button
+                className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+                onClick={() =>
+                  hostOnly(() =>
+                    emit('host_action', { type: 'edit_bunker', payload: { field: bunkerField, value: bunkerValue } })
+                  )
+                }
+              >
                 Сохранить поле бункера
               </button>
             </div>
@@ -917,33 +1336,44 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
         <div className="mx-2 md:mx-0 space-y-4">
           <h2 className="text-xs font-bold text-slate-400 uppercase mb-3">Журнал событий</h2>
           <div className="panel p-4 h-[400px] overflow-y-auto space-y-1">
-            {view.log.slice().reverse().map((e) => (
-              <div key={`${e.t}-${e.action}`} className="text-[11px] flex gap-2">
-                <span className="text-slate-600 mono w-20">{new Date(e.t).toLocaleTimeString('ru-RU')}</span>
-                <span className="text-slate-400">{e.actorName ?? 'система'}</span>
-                <span className="text-slate-300">{e.action}</span>
-                <span className="text-slate-500">{e.details}</span>
-              </div>
-            ))}
+            {view.log
+              .slice()
+              .reverse()
+              .map((e) => (
+                <div key={`${e.t}-${e.action}`} className="text-[11px] flex gap-2">
+                  <span className="text-slate-600 mono w-20">{new Date(e.t).toLocaleTimeString('ru-RU')}</span>
+                  <span className="text-slate-400">{e.actorName ?? 'система'}</span>
+                  <span className="text-slate-300">{e.action}</span>
+                  <span className="text-slate-500">{e.details}</span>
+                </div>
+              ))}
           </div>
           <div className="flex gap-2">
-            <button className="px-4 py-2 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => {
-              const text = view.log.map((e) => `[${new Date(e.t).toLocaleString('ru-RU')}] ${e.actorName ?? 'система'}: ${e.action} — ${e.details}`).join('\n')
-              const blob = new Blob([text], { type: 'text/plain' })
-              const url = URL.createObjectURL(blob)
-              const a = document.createElement('a')
-              a.href = url
-              a.download = `bunker_log_${code}.txt`
-              a.click()
-              URL.revokeObjectURL(url)
-            }}>Экспорт в текст</button>
+            <button
+              className="px-4 py-2 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+              onClick={() => {
+                const text = view.log
+                  .map(
+                    (e) =>
+                      `[${new Date(e.t).toLocaleString('ru-RU')}] ${e.actorName ?? 'система'}: ${e.action} — ${e.details}`
+                  )
+                  .join('\n')
+                const blob = new Blob([text], { type: 'text/plain' })
+                const url = URL.createObjectURL(blob)
+                const a = document.createElement('a')
+                a.href = url
+                a.download = `bunker_log_${code}.txt`
+                a.click()
+                URL.revokeObjectURL(url)
+              }}
+            >
+              Экспорт в текст
+            </button>
           </div>
         </div>
       )}
 
-      {tab === 'prompts' && (
-        <PromptsTab view={view} socket={socket} />
-      )}
+      {tab === 'prompts' && <PromptsTab view={view} socket={socket} />}
     </div>
   )
 }

@@ -22,9 +22,5 @@ export default function App() {
     return <Landing />
   }
 
-  return (
-    <div className="min-h-screen bunker-bg text-slate-200 selection:bg-acid-500/30">
-      {screen()}
-    </div>
-  )
+  return <div className="min-h-screen bunker-bg text-slate-200 selection:bg-acid-500/30">{screen()}</div>
 }
