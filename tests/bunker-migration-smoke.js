@@ -890,15 +890,13 @@ async function case34(room) {
   const oldLabels = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
   for (const oldLabel of oldLabels) {
     const oldMonths = EXPERIENCE_MONTH_RANGES[oldLabel][0]
-    let differentSeen = false
     for (let i = 0; i < 200; i++) {
       const m = randomExperienceMonthsDifferent(oldMonths)
       const label = experienceLabel(m)
-      if (label !== oldLabel) differentSeen = true
+      assert(label !== oldLabel, `randomExperienceMonthsDifferent вернул старую градацию ${oldLabel}`)
       const [lo, hi] = EXPERIENCE_MONTH_RANGES[label]
       assert(m >= lo && m <= hi, `месяцы ${m} вне диапазона ${label}`)
     }
-    assert(differentSeen, `randomExperienceMonthsDifferent не выдал другую градацию для ${oldLabel}`)
   }
 }
 
@@ -933,6 +931,57 @@ async function case36(room) {
   ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 6 }]
   ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
   assert(ab === null, 'Стажёр не должен иметь способности')
+}
+
+async function case37(room) {
+  const shared = require('@bunker/shared')
+  const { HOBBY_LEVELS, parseHobbyText } = shared
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  assert(HOBBY_LEVELS.length === 5, 'HOBBY_LEVELS должен содержать 5 уровней')
+  assert(HOBBY_LEVELS.includes('Мастер (гуру)'), 'уровень Мастер (гуру) отсутствует')
+
+  const parsed = parseHobbyText('Плавание (Мастер (гуру))')
+  assert(parsed.name === 'Плавание', `имя хобби: ${parsed.name}`)
+  assert(parsed.level === 'Мастер (гуру)', `уровень хобби: ${parsed.level}`)
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Плавание (Мастер (гуру))', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.hobby.includes('Плавание (Мастер (гуру))'), 'хобби Мастер (гуру) сохранено')
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Рыбалка (Любитель)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.hobby.includes('Рыбалка (Любитель)'), 'хобби Любитель сохранено')
+}
+
+async function case38(room) {
+  const shared = require('@bunker/shared')
+  const { updateHealthSeverities, parseHealthString } = shared
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const p2 = Array.from(room.sockets.keys())[2]
+  const ids = { p1: id(room, p1), p2: id(room, p2) }
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Астма (критическая)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.includes('критическая'), 'здоровье с критической степенью')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'степень болезни', value: 'критическая', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.includes('критическая'), 'степень болезни критическая')
+
+  const h = updateHealthSeverities('Астма (лёгкая)', 'критическая')
+  assert(h.includes('критическая'), 'updateHealthSeverities заменяет на критическую')
+  assert(!h.includes('лёгкая'), 'стaraя степень убрана')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
+  await call(p1, 'reveal', { keys: ['health'] })
+  await call(p2, 'reveal', { keys: ['health'] })
+  await waitForView(room, p2, (v) => v.me.character.health.includes('лёгкая'), 'p2 здоровье лёгкая')
+
+  const swapRes = await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'степень болезни', random: false } })
+  assert(swapRes?.ok === true, `swap не удался: ${JSON.stringify(swapRes)}`)
+  await sleep(800)
+  await waitForView(room, p1, (v) => !v.me.character.health.includes('критическая') && v.me.character.health.includes('лёгкая'), 'swap убрал критическую у p1')
+  await waitForView(room, p2, (v) => v.me.character.health.includes('критическая'), 'swap перенёс критическую на p2')
 }
 
 async function main() {
@@ -972,6 +1021,8 @@ async function main() {
     { name: '34. randomExperienceMonthsDifferent не возвращает старую градацию', fn: case34 },
     { name: '35. первичная генерация выдаёт все 6 градации стажа', fn: case35 },
     { name: '36. Новичок/Стажёр без способности professionAbility', fn: case36 },
+    { name: '37. уровни хобби UI/parse и ручное добавление', fn: case37 },
+    { name: '38. критическая степень болезни set/randomize/swap', fn: case38 },
   ]
 
   for (const c of cases) {
