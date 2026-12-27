@@ -6,6 +6,8 @@ import { safeStorage } from '../util/safeStorage'
 
 export type SessionStatus = 'connecting' | 'needName' | 'ready' | 'error'
 
+const DEAD_TOKEN_CODES = new Set(['RECONNECT_ERROR', 'NO_PLAYER', 'NO_ROOM'])
+
 const tokenKey = (code: string, role: 'host' | 'player') => `bunker_${role}_${code}`
 
 export function useRoomSession(code: string | null) {
@@ -68,8 +70,42 @@ export function useRoomSession(code: string | null) {
       clearAttempt()
     }
     const SESSION_LOST_CODES = new Set(['NO_SESSION', 'NO_ROOM', 'NO_PLAYER', 'RECONNECT_ERROR'])
+    const DEAD_TOKEN_CODES = new Set(['RECONNECT_ERROR', 'NO_PLAYER', 'NO_ROOM'])
+    const clearDeadSession = () => {
+      if (code) {
+        safeStorage.removeItem(tokenKey(code, 'host'))
+        safeStorage.removeItem(tokenKey(code, 'player'))
+      }
+    }
+    const tryJoinWithStoredName = () => {
+      const storedName = safeStorage.getItem('bunker_lobby_name') ?? ''
+      if (!storedName.trim()) return
+      socket.emit('join', { code, name: storedName.trim() }, (res: any) => {
+        if (cancelled) return
+        if (res?.ok) {
+          safeStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
+          safeStorage.setItem('bunker_lobby_name', storedName.trim())
+          armFallback()
+        } else {
+          clearAttempt()
+          setError(res?.error ?? 'Не удалось подключиться')
+          setStatus('needName')
+        }
+      })
+    }
     const onError = (e: { message?: string; code?: string }) => {
       if (cancelled) return
+      if (e.code && DEAD_TOKEN_CODES.has(e.code)) {
+        clearDeadSession()
+        const storedName = safeStorage.getItem('bunker_lobby_name') ?? ''
+        if (storedName.trim()) {
+          tryJoinWithStoredName()
+          return
+        }
+        setError(e.message ?? 'Ошибка соединения')
+        setStatus('needName')
+        return
+      }
       if (e.code && !SESSION_LOST_CODES.has(e.code)) return
       setError(e.message ?? 'Ошибка соединения')
       setStatus('needName')
@@ -107,6 +143,15 @@ export function useRoomSession(code: string | null) {
         armFallback()
       } else {
         clearAttempt()
+        const deadToken = !res?.ok && res.error === 'Токен не найден'
+        if (deadToken) {
+          clearDeadSession()
+          const storedName = safeStorage.getItem('bunker_lobby_name') ?? ''
+          if (storedName.trim()) {
+            tryJoinWithStoredName()
+            return
+          }
+        }
         setError(res?.error ?? 'Не удалось подключиться')
         setStatus('needName')
       }

@@ -94,7 +94,7 @@ export class GameEngine {
   startGame(room: Room, hostId: string): void {
     if (room.started) throw new Error('Игра уже запущена')
     const players = Array.from(room.players.values())
-    const alive = players.filter((p) => p.status === 'alive' && !p.offline)
+    const alive = players.filter((p) => p.status === 'alive')
     const min = room.settings.minPlayers
     if (alive.length < min) throw new Error(`Нужно минимум ${min} игроков для старта (сейчас ${alive.length})`)
     if (alive.length > 15) throw new Error('Максимум 15 игроков')
@@ -1176,9 +1176,13 @@ export class GameEngine {
   ): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
     if (settings.minPlayers != null) room.settings.minPlayers = settings.minPlayers
-    if (settings.catastropheId != null) {
+    if (settings.catastropheId !== undefined) {
       room.settings.catastropheId = settings.catastropheId
-      room.catastrophe = generateCatastrophe(settings.catastropheId || undefined)
+      if (settings.catastropheId === null) {
+        room.catastrophe = generateCatastrophe()
+      } else {
+        room.catastrophe = generateCatastrophe(settings.catastropheId)
+      }
       room.bunker = generateBunker(undefined, room.catastrophe.id)
     }
     this.rm.log(room, hostId, 'Настройки изменены', JSON.stringify(settings))

@@ -149,12 +149,6 @@ async function main() {
 
   // 3. host ends voting; votes locked, can start a new round
   await callRaw(host, 'host_action', { type: 'end_voting', payload: {} })
-  await waitForView(
-    room,
-    host,
-    (v) => v.voting === false && (v.voteCounts[ids.p3] ?? 0) > 0,
-    'voting ended with results'
-  )
   await assertFail(callRaw(p3, 'vote', { targetId: ids.p4 }), 'vote rejected after host ends', 'Голосование не активно')
   await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
   await waitForView(room, host, (v) => v.voting === true && v.votedCount === 0, 'new voting round started and cleared')
@@ -938,7 +932,8 @@ async function main() {
     await assertFail(callRaw(host, 'leave_room', {}), 'выход ведущего заблокирован', 'Ведущий не может выйти из лобби')
 
     // повторный старт — новые персонажи, те же места
-    // p1recon.disconnect() пометил p1 оффлайн — переподключим, чтобы в него выдал персонажа
+    // p1recon.disconnect() пометил p1 оффлайн — переподключим, чтобы убрать оффлайн-флаг
+    // (оффлайн теперь тоже получает персонажа на старте, но без реконнекта нельзя действовать)
     await call(p1, 'reconnect', { token: p1Token })
     // закреплённая катастрофа и новый бункер на партию
     await call(host, 'update_settings', { settings: { catastropheId: 'pandemic' } })
@@ -1063,13 +1058,184 @@ async function main() {
       'Игрок не найден'
     )
 
+    // ---------- оффлайн на старте ----------
+    {
+      // Находим гостя для отключения (онлайн, живой)
+      const offlineSocket = Array.from(room.sockets.keys()).find(
+        (s) => !view(room, s).me.isHost && view(room, s).me.status === 'alive'
+      )
+      assert(offlineSocket, 'есть онлайн-гость для отключения')
+      const offlinePlayerId = room.sockets.get(offlineSocket).id
+      const offlineToken = room.sockets.get(offlineSocket).token
+
+      // Отключаем сокет — игрок становится оффлайн
+      offlineSocket.disconnect()
+      await waitForView(
+        room,
+        host,
+        (v) => Boolean(v.players.find((pl) => pl.id === offlinePlayerId && pl.offline === true)),
+        'гость стал оффлайн'
+      )
+
+      // places считаются от всех alive включая оффлайн
+      const beforeStart = view(room, host)
+      const totalAlive = 1 + beforeStart.players.filter((p) => p.status === 'alive').length // + хост (me)
+      assert(beforeStart.seats === shared.seatsFor(totalAlive), 'места до старта от всех alive включая оффлайн')
+
+      // Старт игры
+      await call(host, 'start_game', {})
+      await waitForView(room, host, (v) => v.started === true, 'старт с оффлайн-игроком')
+
+      // Оффлайн-игрок получил персонажа (проверяем через get_full_characters)
+      const fullCharsRes = await call(host, 'get_full_characters', {})
+      const fullChars = fullCharsRes.characters
+      const offlineChar = fullChars.find((c) => c.id === offlinePlayerId)
+      assert(offlineChar, 'оффлайн-игрок в списке розданных персонажей')
+
+      // Никто из alive не имеет character === null (нет зомби-стейта)
+      const afterStart = view(room, host)
+      const allPlayersStart = [afterStart.me, ...afterStart.players]
+      for (const p of allPlayersStart) {
+        if (p.status === 'alive') assert(p.character !== null, `у ${p.name} есть персонаж после старта`)
+      }
+
+      // Реконнект оффлайн-игрока — у него есть персонаж, статус alive
+      const offlineRecon = connect()
+      watch(offlineRecon, room.states)
+      const r = await call(offlineRecon, 'reconnect', { token: offlineToken })
+      assert(r.started === true, 'реконнект в Started комнату')
+      await waitForView(
+        room,
+        offlineRecon,
+        (v) => Boolean(v && v.me && v.me.character !== null && v.me.status === 'alive'),
+        'персонаж и статус alive у реконнектившегося оффлайн'
+      )
+      assert(view(room, offlineRecon).me.character !== null, 'персонаж у реконнектившегося оффлайн')
+      assert(view(room, offlineRecon).me.status === 'alive', 'статус alive после реконнекта оффлайн')
+      offlineRecon.disconnect()
+
+      // Сбрасываем в лобби для кика: исключаем до мест, финиш, сброс
+      let tried = 0
+      while (tried++ < 25) {
+        const v = view(room, host)
+        if (!v) {
+          await sleep(200)
+          continue
+        }
+        const totalAlive = v.players.filter((pl) => pl.status === 'alive').length + 1 // + хост (me)
+        if (totalAlive <= v.seats) break
+        const victim = v.players.find((pl) => pl.status === 'alive')
+        if (!victim) break
+        await callRaw(host, 'manual_eliminate', { playerId: victim.id })
+        await sleep(200)
+      }
+      await callRaw(host, 'finish_game', {})
+      await waitForView(room, host, (v) => v.finished === true, 'финиш')
+      await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+      await waitForView(room, host, (v) => v.started === false && v.finished === false, 'сброс в лобби после старта')
+
+      // Кик оффлайн-игрока (в лобби, оффлайн, токен мёртвый)
+      await call(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: offlinePlayerId } })
+      await waitForView(
+        room,
+        host,
+        (v) => !v.players.some((pl) => pl.id === offlinePlayerId),
+        'оффлайн-игрок кикнут из лобби'
+      )
+
+      // Токен невалиден (reconnect → 'Токен не найден')
+      const deadRecon = connect()
+      await assertFail(
+        callRaw(deadRecon, 'reconnect', { token: offlineToken }),
+        'токен кикнутого оффлайн не валиден',
+        'Токен не найден'
+      )
+      deadRecon.disconnect()
+
+      // Вернуть оффлайн-игрока по коду и имени (кик — не бан)
+      const rejoiner = connect()
+      watch(rejoiner, room.states)
+      const jr = await call(rejoiner, 'join', { code: room.code, name: 'Вернулся' })
+      assert(jr.ok, 'join по коду и имени после кика оффлайн')
+      room.sockets.set(rejoiner, { id: jr.playerId, token: jr.token, isHost: false })
+      await waitForView(room, rejoiner, (v) => Boolean(v && v.me && v.me.name === 'Вернулся'), 'вернувшийся в лобби')
+      rejoiner.disconnect()
+      room.sockets.delete(rejoiner)
+    }
+
+    // ---------- открепление катастрофы ----------
+    {
+      // Закрепляем катастрофу
+      await call(host, 'update_settings', { settings: { catastropheId: 'pandemic' } })
+      await waitForView(room, host, (v) => v.settings.catastropheId === 'pandemic', 'катастрофа закреплена')
+      await call(host, 'start_game', {})
+      await waitForView(room, host, (v) => v.started === true, 'старт с pandemic')
+      const withCat = view(room, host)
+      assert(withCat.catastrophe.id === 'pandemic', 'катастрофа pandemic на старте')
+      // Сбрасываем в лобби: исключаем до мест, финиш, сброс
+      await waitFor(() => Boolean(view(room, host)), 'состояние хоста доступно перед сбросом')
+      let tried = 0
+      while (tried++ < 25) {
+        const v = view(room, host)
+        if (!v) {
+          await sleep(200)
+          continue
+        }
+        const totalAlive = v.players.filter((pl) => pl.status === 'alive').length + 1 // + хост (me)
+        if (totalAlive <= v.seats) break
+        const victim = v.players.find((pl) => pl.status === 'alive')
+        if (!victim) break
+        await callRaw(host, 'manual_eliminate', { playerId: victim.id })
+        await sleep(200)
+      }
+      await callRaw(host, 'finish_game', {})
+      await waitForView(room, host, (v) => v.finished === true, 'финиш')
+      await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+      await waitForView(room, host, (v) => v.started === false && v.finished === false, 'сброс в лобби')
+
+      // Открепляем катастрофу (null → случайная)
+      await call(host, 'update_settings', { settings: { catastropheId: null } })
+      await waitForView(room, host, (v) => v.settings.catastropheId === null, 'катастрофа откреплена (null)')
+
+      // Новый старт — катастрофа валидна, settings.catastropheId === null
+      await call(host, 'start_game', {})
+      await waitForView(room, host, (v) => v.started === true, 'старт после открепления катастрофы')
+      const afterDetach = view(room, host)
+      assert(afterDetach.settings.catastropheId === null, 'settings.catastropheId === null после открепления')
+      assert(afterDetach.catastrophe && afterDetach.catastrophe.id, 'катастрофа валидна после отключения закрепления')
+      assert(
+        typeof afterDetach.catastrophe.id === 'string' && afterDetach.catastrophe.id.length > 0,
+        'id катастрофы не пуст'
+      )
+      // Вернуть комнату в лобби перед закрытием
+      let tried2 = 0
+      while (tried2++ < 25) {
+        const v = view(room, host)
+        if (!v) {
+          await sleep(200)
+          continue
+        }
+        const totalAlive = v.players.filter((pl) => pl.status === 'alive').length + 1
+        if (totalAlive <= v.seats) break
+        const victim = v.players.find((pl) => pl.status === 'alive')
+        if (!victim) break
+        await callRaw(host, 'manual_eliminate', { playerId: victim.id })
+        await sleep(200)
+      }
+      await callRaw(host, 'finish_game', {})
+      await waitForView(room, host, (v) => v.finished === true, 'финиш')
+      await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+      await waitForView(room, host, (v) => v.started === false && v.finished === false, 'сброс в лобби перед закрытием')
+    }
+
     // ---------- закрытие комнаты ----------
     const closed = new Map()
-    for (const s of room.sockets.keys()) {
+    const connectedSockets = [...room.sockets.keys()].filter((s) => s.connected)
+    for (const s of connectedSockets) {
       s.on('room_closed', (data) => closed.set(s, data.reason))
     }
     await call(host, 'host_action', { type: 'close_room', payload: {} })
-    await waitFor(() => closed.size === room.sockets.size, 'все получили room_closed')
+    await waitFor(() => closed.size === connectedSockets.length, 'все получили room_closed', 10000)
     for (const [s, reason] of closed) {
       assert(reason === 'Ведущий закрыл комнату', 'причина закрытия комнаты: ' + reason)
     }

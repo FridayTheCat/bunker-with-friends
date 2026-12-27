@@ -1459,6 +1459,38 @@ async function main() {
     await waitFor('BP2 получил kicked', async () => bp2Kicked, 5000)
     console.log('  ok: кик — гость получил kicked')
 
+    // Возврат с мёртвым токеном: BP2 пробует зайти со старым токеном
+    await setSession('BP2', guests[1].token, false)
+    await sleep(1500)
+    await waitFor(
+      'BP2 после мёртвого токена',
+      async () => {
+        const p = String(await evalJs('location.pathname'))
+        return p === '/' || p === `/lobby/${code}`
+      },
+      8000
+    )
+    let bp2Path = String(await evalJs('location.pathname'))
+    if (bp2Path === '/') {
+      // Страница очистилась, форма имени — входим по коду и имени
+      await evalJs(`(() => {
+        const inp = document.querySelector('input')
+        if (inp) inp.value = 'BP2-возврат'
+        const btn = document.querySelector('button[type=submit], button')
+        if (btn) btn.click()
+      })()`)
+      await waitFor(
+        'BP2 в лобби после возврата',
+        async () => String(await evalJs('location.pathname')) === `/lobby/${code}`,
+        8000
+      )
+    }
+    assert(
+      String(await evalJs('location.pathname')) === `/lobby/${code}`,
+      'BP2 в лобби после возврата с мёртвым токеном'
+    )
+    console.log('  ok: возврат с мёртвым токеном — BP2 в лобби')
+
     // Ведущий закрывает комнату → все на /
     // Переключаем браузер на гостя BP3, чтобы проверить редирект гостя по room_closed
     await setSession('BP3', guests[2].token, false)

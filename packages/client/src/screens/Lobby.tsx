@@ -10,8 +10,9 @@ function LobbyView({ view }: { view: PlayerView }) {
   const [error, setError] = useState('')
   const isHost = view.me.isHost
   const players = [...view.players, view.me]
-  const ready = players.filter((p) => p.status === 'alive' && !p.offline)
-  const seatsPreview = ready.length >= 4 ? seatsFor(ready.length) : null
+  const allAlive = players.filter((p) => p.status === 'alive')
+  const online = allAlive.filter((p) => !p.offline)
+  const seatsPreview = allAlive.length >= 4 ? seatsFor(allAlive.length) : null
   const [minPlayers, setMinPlayers] = useState(view.settings.minPlayers)
 
   useEffect(() => {
@@ -78,8 +79,10 @@ function LobbyView({ view }: { view: PlayerView }) {
           <div>
             <h1 className="text-2xl font-bold text-acid-500 mono">Лобби — {view.code}</h1>
             <p className="text-xs text-slate-400">
-              Игроков: <span className="text-amber-400 font-bold mono">{ready.length}</span> · Минимум:{' '}
-              <span className="text-acid-400 font-bold mono">{minPlayers}</span> · Мест в бункере: {seatsPreview ?? '—'}
+              Участников: <span className="text-amber-400 font-bold mono">{allAlive.length}</span>· Онлайн:{' '}
+              <span className="text-acid-400 font-bold mono">{online.length}</span>· Минимум:{' '}
+              <span className="text-acid-400 font-bold mono">{minPlayers}</span>· Мест в бункере:{' '}
+              <span className="text-acid-400 font-bold mono">{seatsPreview ?? '—'}</span>
             </p>
           </div>
           {isHost && (
@@ -95,7 +98,7 @@ function LobbyView({ view }: { view: PlayerView }) {
                   className="w-16 px-2 py-1 bg-[#0b0f14] border border-slate-700 rounded text-acid-400 mono"
                 />
               </label>
-              {ready.length < minPlayers ? 'Ожидание минимума' : 'Можно начать игру'}
+              {allAlive.length < minPlayers ? 'Ожидание минимума' : 'Можно начать игру'}
             </div>
           )}
         </div>
@@ -154,6 +157,11 @@ function LobbyView({ view }: { view: PlayerView }) {
               <div className="rounded border border-slate-800 p-3 text-xs text-slate-400">
                 Таймеры отключены. Раскрытие доступно в любой момент; голосование запускает и завершает ведущий.
               </div>
+              {allAlive.length > online.length && (
+                <div className="rounded border border-alarm-900/50 bg-alarm-900/10 p-3 text-xs text-alarm-400">
+                  {allAlive.length - online.length} игрока(ов) оффлайн — получат карты и смогут войти позже
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -178,16 +186,16 @@ function LobbyView({ view }: { view: PlayerView }) {
           )}
           <button
             className="px-6 py-3 bg-acid-500 hover:bg-acid-600 text-black font-bold rounded disabled:opacity-50 disabled:cursor-not-allowed"
-            disabled={!isHost || ready.length < minPlayers}
+            disabled={!isHost || allAlive.length < minPlayers}
             onClick={handleStart}
           >
             {!isHost
               ? 'Начать игру (только ведущий)'
-              : ready.length >= minPlayers
-                ? `Начать игру (${ready.length} игроков)`
+              : allAlive.length >= minPlayers
+                ? `Начать игру (${allAlive.length} игроков)`
                 : `Ожидание минимум ${minPlayers} игроков`}
           </button>
-          {!isHost && ready.length < minPlayers && (
+          {!isHost && allAlive.length < minPlayers && (
             <span className="ml-4 text-xs text-slate-500">Ожидание минимум {minPlayers} игроков</span>
           )}
         </div>
