@@ -30,7 +30,7 @@ export const DIAGNOSES = [
 
 export const ALL_HEALTH_OPTIONS = [HEALTHY_TEXT, ...DIAGNOSES];
 
-export const HEALTH_SEVERITIES = ['лёгкая','средняя','тяжелая'] as const;
+export const HEALTH_SEVERITIES = ['лёгкая', 'средняя', 'тяжелая', 'критическая'] as const;
 
 export const PHOBIAS = [
   'Клаустрофобия','Никтофобия','Агорафобия','Социофобия','Мизофобия','Аквафобия','Пирофобия','Гемофобия','Инсектофобия','Арахнофобия','Музофобия','Танатофобия','Айхмофобия','Трипофобия','Кинофобия','Офидиофобия','Антропофобия','Глоссофобия','Неофобия','Талассофобия','Атихифобия','Фармакофобия','Токофобия','Радиофобия','Хемофобия','Блаттофобия','Орнитофобия','Ихтиофобия','Микофобия','Бактериофобия','Вирусофобия','Канцерофобия','Кардиофобия','Дентофобия','Трипанофобия','Аутофобия','Эремофобия','Хронофобия','Сомнифобия','Климакофобия','Акрофобия','Аэрофобия','Амаксофобия','Гелиофобия','Селенофобия','Астрафобия','Геронтофобия','Андрофобия','Гинекофобия','Токсикофобия','Осмофобия','Фонофобия','Мелофобия','Арифмофобия'
@@ -520,10 +520,17 @@ export function parseHealthString(health: string): { diagnoses: string; bodyBuil
 }
 
 export function parseHobbyText(text: string): { name: string; level: string; months: number } {
-  const m = text.match(/^(.+?)\s*\(([^)]+)\)$/)
+  const m = text.match(/^(.+?)\s*\((.*)\)$/)
   const name = m ? m[1].trim() : text.trim()
   const level = m ? m[2].trim() : 'Новичок'
-  const months = level === 'Новичок' ? 1 : level === 'Любитель' ? 18 : level === 'Опытный' ? 36 : level === 'Продвинутый' ? 60 : 150
+  const monthByLevel: Record<string, number> = {
+    Новичок: 1,
+    Любитель: 6,
+    Опытный: 18,
+    Продвинутый: 36,
+    'Мастер (гуру)': 150,
+  }
+  const months = monthByLevel[level] ?? 150
   return { name, level, months }
 }
 
@@ -600,7 +607,7 @@ export function randomDiagnosisValue(): string {
 
 export function updateHealthSeverities(health: string, severity: HealthSeverity): string {
   const { diagnoses, bodyBuild } = parseHealthString(health)
-  const updated = splitEntries(diagnoses).map((e) => e.replace(/\((лёгкая|средняя|тяжелая)\)/, `(${severity})`))
+  const updated = splitEntries(diagnoses).map((e) => e.replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${severity})`))
   const diag = updated.join(', ')
   return bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag
 }
@@ -646,7 +653,7 @@ export function randomizeCharacteristic(char: Character, key: string): void {
       const diags = Array.from({ length: count }, () => `${randomPick(DIAGNOSES)} (${randomPick(HEALTH_SEVERITIES)})`)
       char.health = `${diags.join(', ')} · телосложение: ${build}`
       const first = splitEntries(diags.join(', ')).find((d) => d.includes('(')) 
-      char.healthSeverity = first ? (first.match(/\((лёгкая|средняя|тяжелая)\)/)?.[1] as HealthSeverity) ?? null : null
+      char.healthSeverity = first ? (first.match(/\((лёгкая|средняя|тяжелая|критическая)\)/)?.[1] as HealthSeverity) ?? null : null
       break
     }
     case 'степень болезни': {

@@ -16,6 +16,7 @@ import {
   HOBBIES,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
+  HOBBY_LEVELS,
 } from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
 import SelectWithSearch from '../components/SelectWithSearch'
@@ -96,7 +97,6 @@ const isAttributeKey = (key: string): boolean => attributeKeys.includes(key)
 
 // Пулы значений для выпадающих списков характеристик.
 const TIERS = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
-const HOBBY_LEVELS = ['Продвинутый', 'Опытный', 'Новичок']
 
 const characteristicPools: Record<string, string[]> = {
   profession: PROFESSIONS.map((p) => p.name),
@@ -128,7 +128,7 @@ const compositeParts: Record<string, { label: string; options: string[] }[]> = {
   ],
   hobby: [
     { label: 'Хобби', options: [...HOBBIES] },
-    { label: 'Уровень', options: HOBBY_LEVELS },
+    { label: 'Уровень', options: [...HOBBY_LEVELS] },
   ],
 }
 

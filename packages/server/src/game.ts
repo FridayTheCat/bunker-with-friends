@@ -369,7 +369,7 @@ export class GameEngine {
       const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex);
       if (applyIdx >= 0 && (applyIdx < 0 || applyIdx >= parts.length)) throw new Error('Индекс диагноза вне диапазона');
       const updated = parts.map((e, i) => {
-        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sev})`);
+        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${sev})`);
         return e;
       });
       const diag = updated.join(', ');
@@ -696,7 +696,7 @@ export class GameEngine {
       if (parts.length === 0) throw new Error('Нет диагнозов для рандомизации степени')
       if (applyIdx >= 0 && (applyIdx < 0 || applyIdx >= parts.length)) throw new Error('Индекс диагноза вне диапазона')
       const updated = parts.map((e, i) => {
-        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sev})`)
+        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${sev})`)
         return e
       })
       const diag = updated.join(', ')
@@ -735,7 +735,7 @@ export class GameEngine {
         ch.healthSeverity = null;
       } else {
         const firstDiag = newDiags[0];
-        const sevMatch = firstDiag.match(/\((лёгкая|средняя|тяжелая)\)/);
+        const sevMatch = firstDiag.match(/\((лёгкая|средняя|тяжелая|критическая)\)/);
         ch.healthSeverity = sevMatch ? (sevMatch[1] as HealthSeverity) : null;
       }
       return;
@@ -865,12 +865,12 @@ export class GameEngine {
     } else if (key === 'степень болезни') {
       const ea = splitList(parseHealthString(typeof ta.health === 'string' ? ta.health : '').diagnoses);
       const eb = splitList(parseHealthString(typeof tb.health === 'string' ? tb.health : '').diagnoses);
-      const sev = (e: string) => { const m = e.match(/\((лёгкая|средняя|тяжелая)\)/); return m ? m[1] : null; };
+      const sev = (e: string) => { const m = e.match(/\((лёгкая|средняя|тяжелая|критическая)\)/); return m ? m[1] : null; };
       const n = Math.min(ea.length, eb.length);
       for (let i = 0; i < n; i++) {
         const sa = sev(ea[i]), sb = sev(eb[i]);
-        if (sa) ea[i] = ea[i].replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sb})`);
-        if (sb) eb[i] = eb[i].replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sa})`);
+        if (sa) ea[i] = ea[i].replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${sb})`);
+        if (sb) eb[i] = eb[i].replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${sa})`);
       }
       const ha = parseHealthString(typeof ta.health === 'string' ? ta.health : '');
       const hb = parseHealthString(typeof tb.health === 'string' ? tb.health : '');

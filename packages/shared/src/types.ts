@@ -3,7 +3,7 @@ export type Gender = 'm' | 'f';
 export type PlayerStatus = 'alive' | 'eliminated' | 'offline' | 'spectator';
 
 export type HealthType = 'healthy' | 'diagnosis';
-export type HealthSeverity = 'лёгкая' | 'средняя' | 'тяжелая';
+export type HealthSeverity = 'лёгкая' | 'средняя' | 'тяжелая' | 'критическая';
 
 export type PhobiaDegree = 'лёгкая' | 'выраженная' | 'паническая';
 
@@ -17,7 +17,7 @@ export interface Experience {
 export interface Health {
   type: HealthType;
   text: string;
-  severity?: 'лёгкая' | 'средняя' | 'тяжелая';
+  severity?: HealthSeverity;
 }
 
 export interface Hobby {
