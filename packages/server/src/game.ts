@@ -511,15 +511,6 @@ export class GameEngine {
       const diag = cleanParts.join(', ');
       ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
     } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
-      if (key === 'bigInventory') {
-        const allUsed = new Set<string>();
-        for (const pp of room.players.values()) {
-          if (pp.id === p.id) continue;
-          for (const part of splitList(typeof pp.character?.[key] === 'string' ? pp.character[key] : '')) allUsed.add(part);
-        }
-        if (allUsed.has(entry)) throw new Error(`„${entry}“ уже взято другим игроком`);
-      }
-
       const cur = typeof ch[key] === 'string' ? ch[key] : '';
       const parts = splitList(cur);
       parts.push(entry);

@@ -824,10 +824,11 @@ async function case30(room) {
   await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'fact', value: 'Знает редкие рецепты', random: false } })
   await waitForView(room, p2, (v) => v.me.character.fact.includes('Знает редкие рецепты'), 'p2 fact added (dup allowed)')
 
-  // одинаковый bigInventory нельзя добавить другому игроку (уникальность между игроками)
+  // одинаковый bigInventory можно добавить другому игроку (нет уникальности)
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', value: 'Дизель-генератор', random: false } })
   await waitForView(room, p1, (v) => v.me.character.bigInventory.includes('Дизель-генератор'), 'p1 bigInventory set')
-  await assertFail(callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'bigInventory', value: 'Дизель-генератор', random: false } }), 'дубликат bigInventory другому игроку', 'уже взято другим игроком')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'bigInventory', value: 'Дизель-генератор', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.bigInventory.includes('Дизель-генератор'), 'p2 bigInventory added (dup allowed)')
 }
 
 async function main() {
@@ -860,7 +861,7 @@ async function main() {
     { name: '27. инвариант при установке здоровья', fn: case27 },
     { name: '28. вход после старта — наблюдатель, не голосует и не раскрывает', fn: case28 },
     { name: '29. add_characteristic bigInventory произвольным текстом', fn: case29 },
-    { name: '30. уникальность только у bigInventory при добавлении', fn: case30 },
+    { name: '30. ручное добавление допускает дубли trait/backpack/fact/bigInventory', fn: case30 },
   ]
 
   for (const c of cases) {
