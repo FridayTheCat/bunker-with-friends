@@ -68,18 +68,31 @@ export function generateSurvivalPrompt(catastrophe: Catastrophe, bunker: Bunker,
     lines.push(`возможности: ${bunker.features.join(', ')}`)
   }
   lines.push('')
-  lines.push('Состав отряда:')
+ 
   const aliveParticipants = participants.filter((p) => p.status === 'alive' && p.character)
-  for (const participant of aliveParticipants) {
-    lines.push(`${participant.name}:`)
-    lines.push(describeCharacter(participant.character!))
+  if (aliveParticipants.length) {
+    lines.push('Состав отряда:')
+
+    for (const participant of aliveParticipants) {
+      lines.push(`${participant.name}:`)
+      lines.push(describeCharacter(participant.character!))
+      lines.push('')
+    }
   }
-  lines.push('')
-  lines.push('Так же дай оценку тому, что не были приняты в бункер следующие персонажи:')
+
   const eliminatedParticipants = participants.filter((p) => p.status === 'eliminated' && p.character)
-  for (const participant of eliminatedParticipants) {
-    lines.push(`${participant.name}:`)
-    lines.push(describeCharacter(participant.character!))
+  if (eliminatedParticipants.length) {
+    lines.push('Так же дай оценку тому, что не были приняты в бункер следующие персонажи:')
+
+    for (const participant of eliminatedParticipants) {
+      lines.push(`${participant.name}:`)
+      lines.push(describeCharacter(participant.character!))
+      lines.push('')
+    }
+  }
+
+  if (lines[lines.length - 1] === '') {
+    lines.pop();
   }
   return lines.join('\n')
 }
