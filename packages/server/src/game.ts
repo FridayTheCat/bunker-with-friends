@@ -363,7 +363,7 @@ export class GameEngine {
     this.rm.log(room, hostId, 'Кикнут из лобби', `${p.name} (${playerId})`)
   }
 
-  closeRoom(room: Room, hostId: string): void {
+  assertCanCloseRoom(room: Room, hostId: string): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
     if (room.started) throw new Error('Закрыть комнату можно только в лобби')
   }
@@ -1177,6 +1177,7 @@ export class GameEngine {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
     if (settings.minPlayers != null) room.settings.minPlayers = settings.minPlayers
     if (settings.catastropheId != null) {
+      room.settings.catastropheId = settings.catastropheId
       room.catastrophe = generateCatastrophe(settings.catastropheId || undefined)
       room.bunker = generateBunker(undefined, room.catastrophe.id)
     }

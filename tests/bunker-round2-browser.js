@@ -1434,7 +1434,7 @@ async function main() {
     // Гость выходит → лендинг
     await setSession('BP1', guests[0].token, false)
     await sleep(1000)
-    await waitFor('BP1 на странице игры', async () => /Лобби/.test(await bodyText()), 5000)
+    await waitFor('BP1 в лобби', async () => /Лобби/.test(await bodyText()), 5000)
     await clickButton('Выйти')
     await waitFor('BP1 на лендинге', async () => String(await evalJs('location.pathname')) === '/', 5000)
     console.log('  ok: гость вышел → лендинг')
@@ -1460,9 +1460,13 @@ async function main() {
     console.log('  ok: кик — гость получил kicked')
 
     // Ведущий закрывает комнату → все на /
+    // Переключаем браузер на гостя BP3, чтобы проверить редирект гостя по room_closed
+    await setSession('BP3', guests[2].token, false)
+    await sleep(1000)
+    await waitFor('BP3 в лобби', async () => /Лобби/.test(await bodyText()), 5000)
     await call(host, 'host_action', { type: 'close_room', payload: {} })
     await waitFor(
-      'хост на лендинге после закрытия',
+      'гость на лендинге после закрытия',
       async () => String(await evalJs('location.pathname')) === '/',
       5000
     )
@@ -1474,7 +1478,7 @@ async function main() {
       hostRejected = true
     }
     assert(hostRejected, 'токен хоста после закрытия не валиден')
-    console.log('  ok: закрытие комнаты — хост на /, комната удалена')
+    console.log('  ok: закрытие комнаты — гость и хост на /, комната удалена')
   }
 
   ws.close()

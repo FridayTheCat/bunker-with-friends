@@ -16,6 +16,8 @@ import {
   UpdateSettingsSchema,
   LeaveRoomSchema,
   KickFromLobbySchema,
+  ResetToLobbySchema,
+  CloseRoomSchema,
   seatsFor,
   DEFAULT_SETTINGS
 } from '@bunker/shared'
@@ -471,18 +473,13 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
         } else if (input.type === 'edit_bunker') {
           ge.editBunker(cur.room, cur.player.id, String(input.payload.field), String(input.payload.value))
         } else if (input.type === 'reset_to_lobby') {
+          ResetToLobbySchema.parse(input.payload)
           ge.resetToLobby(cur.room, cur.player.id)
-          broadcastState(cur.room.code)
-          if (cb) cb({ ok: true })
         } else if (input.type === 'kick_from_lobby') {
           KickFromLobbySchema.parse(input.payload)
           ge.kickFromLobby(cur.room, cur.player.id, String(input.payload.playerId))
-          broadcastState(cur.room.code)
-          const target = Array.from(sockets.entries()).find(
-            ([sid, info]) => info.roomCode === cur.room.code && info.playerId === String(input.payload.playerId)
-          )
-          if (target) {
-            const [sid] = target
+          for (const [sid, info] of sockets) {
+            if (info.roomCode !== cur.room.code || info.playerId !== String(input.payload.playerId)) continue
             const sock = io.sockets.sockets.get(sid)
             if (sock) {
               sock.emit('kicked', { reason: 'Ведущий выгнал вас из лобби' })
@@ -490,9 +487,9 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
             }
             sockets.delete(sid)
           }
-          if (cb) cb({ ok: true })
         } else if (input.type === 'close_room') {
-          ge.closeRoom(cur.room, cur.player.id)
+          CloseRoomSchema.parse(input.payload)
+          ge.assertCanCloseRoom(cur.room, cur.player.id)
           const code = cur.room.code
           for (const [sid, info] of sockets) {
             if (info.roomCode !== code) continue
@@ -503,7 +500,6 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
           for (const [sid, info] of sockets) {
             if (info.roomCode === code) sockets.delete(sid)
           }
-          if (cb) cb({ ok: true })
         } else {
           throw new Error('Неизвестное действие ведущего')
         }
