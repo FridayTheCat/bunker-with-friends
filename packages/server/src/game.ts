@@ -471,26 +471,12 @@ export class GameEngine {
 
     if (key === 'profession') {
       const parsed = parseProfessionInput(entry);
-      const used = usedProfessionIds(Array.from(room.players.values()));
-      for (const x of parsed) {
-        if (used.has(x.professionId)) throw new Error(`Профессия „${getProfessionById(x.professionId)?.name ?? x.professionId}“ уже занята другим игроком`);
-      }
       ch.professions = [...(ch.professions || []), ...parsed.map((x: any) => makeEntry(x.professionId, x.months))];
       p.revealed = syncRevealed(ch, p.revealed) as any;
     } else if (key === 'hobby' || key === 'phobia') {
       const parsed = key === 'hobby' ? parseHobbyText(entry) : parsePhobiaText(entry);
       const list = key === 'hobby' ? HOBBIES : PHOBIAS;
       if (!list.includes(parsed.name)) throw new Error(`„${parsed.name}“ не найден`);
-      const allUsed = new Set<string>();
-      for (const pp of room.players.values()) {
-        if (pp.id === p.id) continue;
-        const cur = typeof pp.character?.[key] === 'string' ? pp.character[key] : '';
-        for (const part of splitList(cur)) {
-          const pr = key === 'hobby' ? parseHobbyText(part) : parsePhobiaText(part);
-          allUsed.add(pr.name);
-        }
-      }
-      if (allUsed.has(parsed.name)) throw new Error(`„${parsed.name}“ уже взято другим игроком`);
       const cur = typeof ch[key] === 'string' ? ch[key] : '';
       const parts = splitList(cur);
       const stored = key === 'hobby' ? `${parsed.name} (${(parsed as { level: string }).level})` : `${parsed.name} (${(parsed as { degree: PhobiaDegree }).degree})`;

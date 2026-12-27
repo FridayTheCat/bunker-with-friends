@@ -86,8 +86,10 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const hideAllRevealed = () => {
     setError('')
-    if (!canAct || revealedKeys.length === 0) return
-    socket.emit('hide_reveal', { keys: revealedKeys }, (res: any) => {
+    if (!canAct) return
+    const toHide = tableKeys.filter((k) => me.revealed[k])
+    if (toHide.length === 0) return
+    socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
       if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия характеристик')
     })
   }
@@ -372,7 +374,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   Раскрыть всё
                 </button>
               )}
-              {canAct && revealedKeys.length > 0 && tableKeys.some((k) => me.revealed[k]) && (
+              {canAct && tableKeys.some((k) => me.revealed[k]) && (
                 <button onClick={hideAllRevealed} className="px-2 py-0.5 text-[11px] border border-slate-600 rounded text-slate-300 hover:border-acid-500">
                   Скрыть всё
                 </button>

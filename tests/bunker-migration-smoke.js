@@ -831,6 +831,32 @@ async function case30(room) {
   await waitForView(room, p2, (v) => v.me.character.bigInventory.includes('Дизель-генератор'), 'p2 bigInventory added (dup allowed)')
 }
 
+async function case31(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const p2 = Array.from(room.sockets.keys())[2]
+  const ids = { p1: id(room, p1), p2: id(room, p2) }
+  const shared = require('@bunker/shared')
+
+  // одинаковую profession можно добавить другому игроку текстом
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург (Опытный)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length >= 1, 'p1 profession set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'profession', value: 'Хирург (Опытный)', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.professions.length >= 1, 'p2 profession added (dup allowed)')
+
+  // одинаковый hobby можно добавить другому игроку текстом
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Рыбалка (Любитель)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.hobby.includes('Рыбалка'), 'p1 hobby set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'hobby', value: 'Рыбалка (Любитель)', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.hobby.includes('Рыбалка'), 'p2 hobby added (dup allowed)')
+
+  // одинаковую фобию можно добавить другому игроку текстом
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'phobia', value: 'Арахнофобия (лёгкая)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.phobia.includes('Арахнофобия'), 'p1 phobia set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'phobia', value: 'Арахнофобия (лёгкая)', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.phobia.includes('Арахнофобия'), 'p2 phobia added (dup allowed)')
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -862,6 +888,7 @@ async function main() {
     { name: '28. вход после старта — наблюдатель, не голосует и не раскрывает', fn: case28 },
     { name: '29. add_characteristic bigInventory произвольным текстом', fn: case29 },
     { name: '30. ручное добавление допускает дубли trait/backpack/fact/bigInventory', fn: case30 },
+    { name: '31. ручное добавление допускает дубли profession/hobby/phobia', fn: case31 },
   ]
 
   for (const c of cases) {
