@@ -3,12 +3,12 @@ import {
   DEFAULT_SETTINGS, REVEAL_KEYS, seatsFor, newRevealedFlags,
   generateCharacter, randomPick, PROFESSIONS, experienceLabel, generateCatastrophe,
   randomizeCharacteristic, TRAITS, BUILDS, HEALTHY_TEXT, DIAGNOSES, HEALTH_SEVERITIES,
-  HOBBIES, hobbyLabel, PHOBIAS, PHOBIA_DEGREES, BIG_INVENTORY, BACKPACK, FACTS, SPECIAL_CARDS,
+  HOBBIES, PHOBIAS, PHOBIA_DEGREES, BIG_INVENTORY, BACKPACK, FACTS, SPECIAL_CARDS,
   randomCharacteristicValue, randomDiagnosisValue, shuffle, parseHealthString, isPerfectlyHealthy,
   stripHealthyIfDiagnosed, updatePhobiaDegrees, updateHealthSeverities, toPhobiaString,
   getProfessionById, getProfessionByName, getProfessionAbility, formatProfessionAbility, getExperienceTier,
   splitList, joinList, isMultiKey, MULTI_KEYS, parseHobbyText, parsePhobiaText, HEALTHY_CHANCE,
-  regenerateHealth
+  regenerateHealth, randomExperienceMonths, randomHobbyLevel, randomExperienceMonthsDifferent
 } from '@bunker/shared';
 import { RoomManager } from './room';
 import { usedProfessionIds, pickFreeProfession, pickFreeHobby, pickFreeBigInventory, makeEntry, syncRevealed, parseProfessionInput, monthsForTier, findProfession } from './professionOps';
@@ -425,7 +425,7 @@ export class GameEngine {
         const used = usedProfessionIds(Array.from(room.players.values()));
         const pick = pickFreeProfession(used);
         if (!pick) throw new Error('Профессии в комнате закончились');
-        ch.professions = [...(ch.professions || []), makeEntry(pick.id, Math.floor(Math.random() * 180) + 1)];
+        ch.professions = [...(ch.professions || []), makeEntry(pick.id, randomExperienceMonths())];
         p.revealed = syncRevealed(ch, p.revealed) as any;
         this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`);
         return;
@@ -443,7 +443,7 @@ export class GameEngine {
         if (!pick) throw new Error('Хобби закончились');
         const cur = typeof ch.hobby === 'string' ? ch.hobby : '';
         const parts = splitList(cur);
-        parts.push(`${pick} (${hobbyLabel(Math.floor(Math.random() * 60) + 1)})`);
+        parts.push(`${pick} (${randomHobbyLevel()})`);
         ch.hobby = joinList(parts);
         this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick}'`);
         return;
@@ -664,13 +664,6 @@ export class GameEngine {
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
     const ch = p.character;
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
-    const rollDifferentMonths = (oldMonths: number): number => {
-      for (let i = 0; i < 100; i++) {
-        const m = Math.floor(Math.random() * 180) + 1;
-        if (m !== oldMonths) return m;
-      }
-      return oldMonths % 180 + 1;
-    };
     const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex);
     if (key === 'profession') {
       const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id));
@@ -680,20 +673,20 @@ export class GameEngine {
         const pick = pickFreeProfession(used);
         if (!pick) throw new Error('Профессии в комнате закончились');
         used.add(pick.id);
-        ch.professions = [makeEntry(pick.id, rollDifferentMonths(0))];
+        ch.professions = [makeEntry(pick.id, randomExperienceMonthsDifferent(0))];
       } else {
         ch.professions = entries.map((e) => {
           const pick = pickFreeProfession(used);
           if (!pick) throw new Error('Профессии в комнате закончились');
           used.add(pick.id);
-          return { entryId: e.entryId, professionId: pick.id, experienceMonths: rollDifferentMonths(e.experienceMonths) };
+          return { entryId: e.entryId, professionId: pick.id, experienceMonths: randomExperienceMonthsDifferent(e.experienceMonths) };
         });
       }
     } else if (key === 'стаж') {
       const entries = ch.professions || [];
       if (applyIdx >= 0 && (!entries || applyIdx >= entries.length)) throw new Error(`Индекс записи professions вне диапазона`);
       ch.professions = entries.map((e, i) => {
-        if (applyIdx === -1 || i === applyIdx) return { ...e, experienceMonths: rollDifferentMonths(e.experienceMonths) };
+        if (applyIdx === -1 || i === applyIdx) return { ...e, experienceMonths: randomExperienceMonthsDifferent(e.experienceMonths) };
         return e;
       });
     } else if (key === 'степень болезни') {
@@ -765,8 +758,7 @@ export class GameEngine {
       let attempts = 0;
       do {
         if (key === 'hobby') {
-          const m = Math.floor(r() * 60) + 1;
-          val = `${randomPick(HOBBIES)} (${hobbyLabel(m)})`;
+          val = `${randomPick(HOBBIES)} (${randomHobbyLevel()})`;
         } else if (key === 'phobia') {
           val = `${randomPick(PHOBIAS)} (${randomPick(PHOBIA_DEGREES)})`;
         } else if (key === 'health') {

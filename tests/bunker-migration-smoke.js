@@ -857,6 +857,84 @@ async function case31(room) {
   await waitForView(room, p2, (v) => v.me.character.phobia.includes('Арахнофобия'), 'p2 phobia added (dup allowed)')
 }
 
+async function case32(room) {
+  const shared = require('@bunker/shared')
+  const { randomExperienceMonths, EXPERIENCE_LEVELS, EXPERIENCE_MONTH_RANGES } = shared
+  const seen = new Set()
+  const inRange = []
+  for (let i = 0; i < 400; i++) {
+    const m = randomExperienceMonths()
+    let label = null
+    for (const l of EXPERIENCE_LEVELS) {
+      const [lo, hi] = EXPERIENCE_MONTH_RANGES[l]
+      if (m >= lo && m <= hi) { label = l; break }
+    }
+    assert(label !== null, `months ${m} не попадает ни в один диапазон`)
+    seen.add(label)
+    inRange.push(true)
+  }
+  for (const l of EXPERIENCE_LEVELS) assert(seen.has(l), `градация ${l} не выпала при randomExperienceMonths`)
+}
+
+async function case33(room) {
+  const shared = require('@bunker/shared')
+  const { randomHobbyLevel, HOBBY_LEVELS } = shared
+  const seen = new Set()
+  for (let i = 0; i < 300; i++) seen.add(randomHobbyLevel())
+  for (const l of HOBBY_LEVELS) assert(seen.has(l), `уровень хобби ${l} не выпал при randomHobbyLevel`)
+}
+
+async function case34(room) {
+  const shared = require('@bunker/shared')
+  const { randomExperienceMonthsDifferent, experienceLabel, EXPERIENCE_MONTH_RANGES } = shared
+  const oldLabels = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
+  for (const oldLabel of oldLabels) {
+    const oldMonths = EXPERIENCE_MONTH_RANGES[oldLabel][0]
+    let differentSeen = false
+    for (let i = 0; i < 200; i++) {
+      const m = randomExperienceMonthsDifferent(oldMonths)
+      const label = experienceLabel(m)
+      if (label !== oldLabel) differentSeen = true
+      const [lo, hi] = EXPERIENCE_MONTH_RANGES[label]
+      assert(m >= lo && m <= hi, `месяцы ${m} вне диапазона ${label}`)
+    }
+    assert(differentSeen, `randomExperienceMonthsDifferent не выдал другую градацию для ${oldLabel}`)
+  }
+}
+
+async function case35(room) {
+  const shared = require('@bunker/shared')
+  const { generateCharacter, experienceLabel } = shared
+  const seen = new Set()
+  for (let i = 0; i < 200; i++) {
+    const ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() })
+    const label = experienceLabel(ch.professions[0].experienceMonths)
+    seen.add(label)
+  }
+  // все 6 градации должны выпадать, в т.ч. Новичок/Стажёр (без способности)
+  for (const l of ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']) {
+    assert(seen.has(l), `первичная генерация не выдала ${l}`)
+  }
+}
+
+async function case36(room) {
+  const shared = require('@bunker/shared')
+  const { generateCharacter, experienceLabel, getProfessionAbility } = shared
+  // первичный персонаж с Опытный/Профессионал -> способность есть
+  let ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() })
+  ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 100 }]
+  let ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  assert(ab !== null, 'Опытный стаж должен давать способность')
+
+  // перегенерация стажа до Новичок/Стажёр -> способность исчезает
+  ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 2 }]
+  ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  assert(ab === null, 'Новичок не должен иметь способности')
+  ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 6 }]
+  ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  assert(ab === null, 'Стажёр не должен иметь способности')
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -889,6 +967,11 @@ async function main() {
     { name: '29. add_characteristic bigInventory произвольным текстом', fn: case29 },
     { name: '30. ручное добавление допускает дубли trait/backpack/fact/bigInventory', fn: case30 },
     { name: '31. ручное добавление допускает дубли profession/hobby/phobia', fn: case31 },
+    { name: '32. randomExperienceMonths покрывает все 6 градации', fn: case32 },
+    { name: '33. randomHobbyLevel покрывает все 5 уровней', fn: case33 },
+    { name: '34. randomExperienceMonthsDifferent не возвращает старую градацию', fn: case34 },
+    { name: '35. первичная генерация выдаёт все 6 градации стажа', fn: case35 },
+    { name: '36. Новичок/Стажёр без способности professionAbility', fn: case36 },
   ]
 
   for (const c of cases) {

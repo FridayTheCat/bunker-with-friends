@@ -1,4 +1,4 @@
-import { PROFESSIONS, HOBBIES, BIG_INVENTORY, getProfessionById, getProfessionByName, getProfessionAbility, getExperienceTier, experienceLabel } from '@bunker/shared';
+import { PROFESSIONS, HOBBIES, BIG_INVENTORY, getProfessionById, getProfessionByName, getProfessionAbility, getExperienceTier, experienceLabel, randomExperienceMonths } from '@bunker/shared';
 import type { Character, ProfessionEntry, RevealedFlags } from '@bunker/shared';
 
 function norm(s: string): string {
@@ -57,7 +57,7 @@ export function parseProfessionInput(text: string): { professionId: string; mont
     }
     const prof = findProfession(name);
     if (!prof) throw new Error(`Профессия „${name}“ не найдена`);
-    if (months === null) months = Math.floor(Math.random() * 180) + 1;
+    if (months === null) months = randomExperienceMonths();
     out.push({ professionId: prof.id, months });
   }
   return out;
