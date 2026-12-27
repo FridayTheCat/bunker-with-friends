@@ -62,7 +62,7 @@ export class GameEngine {
       alive[i]._voteBanned = false;
     }
 
-    room.speakingOrder = [host, ...players.filter(p => p.id !== hostId)].map(p => p.id);
+    room.speakingOrder = [host, ...alive.filter(p => p.id !== hostId)].map(p => p.id);
     room.playerOrder = shuffle(alive.map(p => p.id));
     room.currentSpeakerIndex = 0;
     room.seats = seatsFor(alive.length);
@@ -79,7 +79,9 @@ export class GameEngine {
 
   reveal(room: Room, playerId: string, keys: string[]): void {
     const player = room.players.get(playerId);
-    if (!player || player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
+    if (!player) throw new Error('Игрок не найден');
+    if (player.status === 'spectator') throw new Error('Наблюдатель не участвует в игре');
+    if (player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
     if (!room.started) throw new Error('Игра ещё не начата');
     if (room.finished) throw new Error('Игра завершена');
     if (!player.character) throw new Error('Персонаж ещё не выдан');
@@ -109,7 +111,9 @@ export class GameEngine {
 
   hideReveal(room: Room, playerId: string, keys: string[]): void {
     const player = room.players.get(playerId);
-    if (!player || player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
+    if (!player) throw new Error('Игрок не найден');
+    if (player.status === 'spectator') throw new Error('Наблюдатель не участвует в игре');
+    if (player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
     if (!room.started) throw new Error('Игра ещё не начата');
     if (room.finished) throw new Error('Игра завершена');
     if (!player.character) throw new Error('Персонаж ещё не выдан');
@@ -141,6 +145,7 @@ export class GameEngine {
     if (!room.started) throw new Error('Игра ещё не начата');
     if (room.finished) throw new Error('Игра завершена');
     if (!room.voting) throw new Error('Голосование не активно');
+    if (voter.status === 'spectator') throw new Error('Наблюдатель не голосует');
     if (voter.status !== 'alive') throw new Error('Мёртвый не голосует');
     if (voter._voteBanned) throw new Error('Голосование для этого игрока запрещено');
     if (target.status !== 'alive') throw new Error('Нельзя голосовать за мёртвого');
@@ -160,6 +165,7 @@ export class GameEngine {
     if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(playerId);
     if (!p) throw new Error('Игрок не найден');
+    if (p.status === 'spectator') throw new Error('Наблюдателя нельзя исключить');
     if (p.status !== 'alive') throw new Error('Игрок уже исключён');
     p.status = 'eliminated';
     this.rm.log(room, hostId, 'Исключён', `${p.name} (${playerId})`);
@@ -341,9 +347,6 @@ export class GameEngine {
         ch.health = `${existing.diagnoses} · телосложение: ${build}`;
     } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
       const parts = splitList(value).filter(Boolean);
-      if (key === 'bigInventory') {
-        for (const part of parts) if (!BIG_INVENTORY.includes(part)) throw new Error(`„${part}“ не найден`);
-      }
       ch[key] = joinList(parts);
     } else if (key === 'стаж') {
       const m = Number(value);
@@ -508,15 +511,12 @@ export class GameEngine {
       const diag = cleanParts.join(', ');
       ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
     } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
-      if (key === 'bigInventory') {
-        if (!BIG_INVENTORY.includes(entry)) throw new Error(`„${entry}“ не найден`);
-        const allUsed = new Set<string>();
-        for (const pp of room.players.values()) {
-          if (pp.id === p.id) continue;
-          for (const part of splitList(typeof pp.character?.[key] === 'string' ? pp.character[key] : '')) allUsed.add(part);
-        }
-        if (allUsed.has(entry)) throw new Error(`„${entry}“ уже взято другим игроком`);
+      const allUsed = new Set<string>();
+      for (const pp of room.players.values()) {
+        if (pp.id === p.id) continue;
+        for (const part of splitList(typeof pp.character?.[key] === 'string' ? pp.character[key] : '')) allUsed.add(part);
       }
+      if (allUsed.has(entry)) throw new Error(`„${entry}“ уже взято другим игроком`);
       const cur = typeof ch[key] === 'string' ? ch[key] : '';
       const parts = splitList(cur);
       parts.push(entry);
@@ -1101,6 +1101,7 @@ export class GameEngine {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     const out: FullCharacterData[] = [];
     for (const p of room.players.values()) {
+      if (!p.character) continue;
       out.push({ id: p.id, name: p.name, character: p.character! });
     }
     return out;

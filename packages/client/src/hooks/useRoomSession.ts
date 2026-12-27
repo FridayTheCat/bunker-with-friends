@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PlayerView } from '@bunker/shared'
 import { useGameStore } from '../store'
 import { useSocket } from './useSocket'
+import { safeStorage } from '../util/safeStorage'
 
 export type SessionStatus = 'connecting' | 'needName' | 'ready' | 'error'
 
@@ -14,7 +15,7 @@ export function useRoomSession(code: string | null) {
   const setMyToken = useGameStore((s) => s.setMyToken)
   const setRoomCode = useGameStore((s) => s.setRoomCode)
 
-  const [name, setName] = useState(() => localStorage.getItem('bunker_lobby_name') ?? '')
+  const [name, setName] = useState(() => safeStorage.getItem('bunker_lobby_name') ?? '')
   const [status, setStatus] = useState<SessionStatus>('connecting')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -77,8 +78,8 @@ export function useRoomSession(code: string | null) {
     socket.on('state', onState)
     socket.on('error', onError)
 
-    const token = localStorage.getItem(tokenKey(code, 'host')) ?? localStorage.getItem(tokenKey(code, 'player'))
-    const storedName = localStorage.getItem('bunker_lobby_name') ?? ''
+    const token = safeStorage.getItem(tokenKey(code, 'host')) ?? safeStorage.getItem(tokenKey(code, 'player'))
+    const storedName = safeStorage.getItem('bunker_lobby_name') ?? ''
 
     const finish = (ok: boolean, res: any) => {
       if (cancelled) return
@@ -96,8 +97,8 @@ export function useRoomSession(code: string | null) {
     } else if (storedName.trim()) {
       socket.emit('join', { code, name: storedName.trim() }, (res: any) => {
         if (res?.ok) {
-          localStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
-          localStorage.setItem('bunker_lobby_name', storedName.trim())
+          safeStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
+          safeStorage.setItem('bunker_lobby_name', storedName.trim())
         }
         finish(!!res?.ok, res)
       })
@@ -123,12 +124,12 @@ export function useRoomSession(code: string | null) {
     setBusy(true)
     setError('')
 
-    const token = localStorage.getItem(tokenKey(code, 'host')) ?? localStorage.getItem(tokenKey(code, 'player'))
+    const token = safeStorage.getItem(tokenKey(code, 'host')) ?? safeStorage.getItem(tokenKey(code, 'player'))
     const done = (res: any) => {
       setBusy(false)
       if (res?.ok) {
-        localStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
-        localStorage.setItem('bunker_lobby_name', clean)
+        safeStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
+        safeStorage.setItem('bunker_lobby_name', clean)
         armFallback()
       } else {
         clearAttempt()

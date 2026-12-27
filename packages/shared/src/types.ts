@@ -1,6 +1,6 @@
 export type Gender = 'm' | 'f';
 
-export type PlayerStatus = 'alive' | 'eliminated' | 'offline';
+export type PlayerStatus = 'alive' | 'eliminated' | 'offline' | 'spectator';
 
 export type HealthType = 'healthy' | 'diagnosis';
 export type HealthSeverity = 'лёгкая' | 'средняя' | 'тяжелая';

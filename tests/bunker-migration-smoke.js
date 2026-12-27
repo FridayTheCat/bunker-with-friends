@@ -754,6 +754,59 @@ async function case27(room) {
   assert(afterAdd.includes('Близорукость'), 'diagnosis should be present: ' + afterAdd);
 }
 
+async function case28(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+  const shared = require('@bunker/shared')
+
+  const before = view(room, host)
+  const seatsBefore = before.seats
+  const orderBefore = before.playerOrder
+  const eligibleBefore = before.eligibleVoters
+
+  // новый игрок заходит после старта -> наблюдатель
+  const spec = connect()
+  const r = await call(spec, 'join', { code: room.code, name: 'Spec' })
+  assert(r.started === true, 'join после старта вернул started=true')
+  watch(spec, room.states)
+  room.sockets.set(spec, { id: r.playerId, token: r.token, isHost: false })
+  await waitFor(() => {
+    const v = room.states.get(spec)
+    return v && v.me && v.me.status === 'spectator'
+  }, 'spec status spectator')
+  const sv = view(room, spec)
+  assert(sv.me.status === 'spectator', 'spec status is spectator')
+  assert(sv.me.character === null, 'spec has no character')
+
+  // наблюдатель не в playerOrder/speakingOrder, места не изменились, eligibleVoters без наблюдателя
+  const hv = view(room, host)
+  assert(!hv.playerOrder.includes(sv.me.id), 'наблюдатель не в playerOrder')
+  assert(!hv.speakingOrder.includes(sv.me.id), 'наблюдатель не в speakingOrder')
+  assert(hv.seats === seatsBefore, 'места не изменились')
+  assert(hv.eligibleVoters === eligibleBefore, 'eligibleVoters не изменился после наблюдателя')
+
+  // наблюдатель не может голосовать
+  await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
+  await waitForView(room, host, (v) => v.voting === true, 'voting started')
+  await assertFail(call(spec, 'vote', { targetId: ids.p1 }), 'голос наблюдателя', 'Наблюдатель не голосует')
+  // наблюдатель не может раскрывать
+  await assertFail(call(spec, 'reveal', { keys: ['gender'] }), 'раскрытие наблюдателя', 'Наблюдатель не участвует в игре')
+
+  spec.disconnect()
+}
+
+async function case29(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  // произвольный текст в крупный инвентарь проходит без проверки справочника
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', value: ' произвольный предмет ', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.bigInventory.includes('произвольный предмет'), 'bigInventory arbitrary text')
+  assert(view(room, p1).me.character.bigInventory.includes('произвольный предмет'), 'bigInventory stored')
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -782,6 +835,8 @@ async function main() {
     { name: '25. квота здоровых при старте', fn: case25 },
     { name: '26. инвариант при перегенерации здоровья', fn: case26 },
     { name: '27. инвариант при установке здоровья', fn: case27 },
+    { name: '28. вход после старта — наблюдатель, не голосует и не раскрывает', fn: case28 },
+    { name: '29. add_characteristic bigInventory произвольным текстом', fn: case29 },
   ]
 
   for (const c of cases) {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import type { PlayerView, FullCharacterData, Bunker, Catastrophe, Character, Player } from '@bunker/shared'
+import type { PlayerView, FullCharacterData, Bunker, Catastrophe, Character, PlayerStatus } from '@bunker/shared'
 import { getProfessionById, experienceLabel, parseHealthString, generateSurvivalPrompt } from '@bunker/shared'
 import type { Socket } from 'socket.io-client'
 
@@ -86,14 +86,14 @@ function generateCatastrophePrompt(catastrophe: Catastrophe): string {
   return lines.join('\n')
 }
 
+function statusOf(id: string, me: { id: string; status: PlayerStatus }, players: { id: string; status: PlayerStatus }[]): PlayerStatus {
+  if (id === me.id) return me.status
+  return players.find((p) => p.id === id)?.status ?? 'eliminated'
+}
+
 export default function PromptsTab({ view, socket }: { view: PlayerView; socket: Socket }) {
   const [fullCharacters, setFullCharacters] = useState<FullCharacterData[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
-  const [selectedSurvivors, setSelectedSurvivors] = useState<Set<string>>(() => {
-    const ids = new Set<string>([view.me.id])
-    for (const p of view.players) if (p.status === 'alive') ids.add(p.id)
-    return ids
-  })
   const [bunkerPrompt, setBunkerPrompt] = useState('')
   const [catastrophePrompt, setCatastrophePrompt] = useState('')
   const [characterPrompt, setCharacterPrompt] = useState('')
@@ -104,12 +104,14 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
     socket.emit('get_full_characters', {}, (res: any) => {
       if (res?.ok && Array.isArray(res.characters)) setFullCharacters(res.characters)
     })
-  }, [socket])
+  }, [socket, view])
 
   useEffect(() => {
     setBunkerPrompt(generateBunkerPrompt(view.bunker))
     setCatastrophePrompt(generateCatastrophePrompt(view.catastrophe))
   }, [view.bunker, view.catastrophe])
+
+  const aliveIds = new Set([view.me, ...view.players].filter((p) => p.status === 'alive').map((p) => p.id))
 
   return (
     <div className="mx-2 md:mx-0 space-y-4">
@@ -177,8 +179,8 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
         <p className="text-[10px] text-slate-500">Выбраны живые игроки (попадают в бункер)</p>
         <div className="flex flex-wrap gap-2">
           {fullCharacters.map((c) => {
-            const isAlive = view.players.find((p) => p.id === c.id)?.status === 'alive' || c.id === view.me.id
-            const isSelected = selectedSurvivors.has(c.id)
+            const isAlive = aliveIds.has(c.id)
+            const isSelected = aliveIds.has(c.id)
             return (
               <div
                 key={c.id}
@@ -190,8 +192,8 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
           })}
         </div>
         <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => {
-          const chars = fullCharacters.filter((c) => selectedSurvivors.has(c.id))
-          setSurvivorsPrompt(generateSurvivorsPrompt(chars.map((c) => c.character), view.bunker, view.catastrophe))
+          const chars = fullCharacters.filter((c) => aliveIds.has(c.id) && c.character).map((c) => c.character)
+          setSurvivorsPrompt(generateSurvivorsPrompt(chars, view.bunker, view.catastrophe))
         }}>
           Сгенерировать промпт
         </button>
@@ -206,12 +208,13 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
       <div className="panel p-4 space-y-3">
         <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Моделирование выживания отряда</h3>
         <p className="text-[10px] text-slate-500">Живые попадают в бункер, исключённые — нет</p>
-        <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => {
-          const players: Player[] = [
-            view.me,
-            ...view.players.map((p) => ({ ...p, token: '', lastSeen: 0 })),
-          ]
-          setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, players))
+        <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" disabled={fullCharacters.length === 0} onClick={() => {
+          const participants = fullCharacters.map((c) => ({
+            name: c.name,
+            status: statusOf(c.id, view.me, view.players),
+            character: c.character
+          }))
+          setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, participants))
         }}>
           Сгенерировать промпт
         </button>
