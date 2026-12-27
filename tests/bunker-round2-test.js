@@ -809,6 +809,255 @@ async function main() {
     console.log('  ok: обмен степенью болезни меняет первый диагноз у обоих, второй не тронут')
   }
 
+  // ---------- НОВЫЕ КЕЙСЫ: сброс в лобби, выход, кик, закрытие комнаты ----------
+  {
+    // сброс до финиша заблокирован
+    await assertFail(
+      callRaw(host, 'host_action', { type: 'reset_to_lobby', payload: {} }),
+      'сброс до финиша заблокирован',
+      'Сброс доступен только после завершения игры'
+    )
+
+    // доведём до финиша: исключим гостей до мест (finished уже false)
+    let tried = 0
+    while (view(room, host).players.filter((pl) => pl.status === 'alive' && !pl.isHost).length > 0 && tried++ < 25) {
+      const v = view(room, host)
+      const victim = v.players.find((pl) => pl.status === 'alive' && !pl.isHost)
+      if (!victim) break
+      await call(host, 'manual_eliminate', { playerId: victim.id })
+      await sleep(200)
+    }
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.filter((pl) => pl.status === 'alive').length <= v.seats,
+      'живых не больше мест'
+    )
+    await call(host, 'finish_game', {})
+    await waitForView(room, host, (v) => v.finished === true, 'финиш')
+
+    const code = room.code
+    const hostId = id(room, host)
+    const p1Token = room.sockets.get(p1).token
+    const settingsBefore = JSON.stringify(view(room, host).settings)
+    const bunkerBefore = JSON.stringify(view(room, host).bunker)
+
+    // неведущий не может сбросить
+    await assertFail(
+      callRaw(p1, 'host_action', { type: 'reset_to_lobby', payload: {} }),
+      'сброс неведущим',
+      'Только ведущий'
+    )
+
+    const beforeResetPlayers = view(room, host).players.length
+    await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(
+      room,
+      host,
+      (v) => v.started === false && v.finished === false && v.voting === false,
+      'сброс в лобби'
+    )
+
+    const after = view(room, host)
+    assert(after.code === code, 'код комнаты не изменился после сброса')
+    assert(after.log.length === 1, 'журнал содержит одну запись после сброса')
+    assert(after.log[0].action === 'Новая игра', 'запись журнала — Новая игра')
+    assert(after.log[0].actorName === 'Host', 'актор сброса — ведущий')
+    assert(JSON.stringify(after.settings) === settingsBefore, 'настройки сохранены после сброса')
+    assert(JSON.stringify(after.bunker) === bunkerBefore, 'бункер сохранён после сброса')
+    assert(after.seats === shared.seatsFor(after.players.length), 'места пересчитаны по числу участников')
+
+    const allAfter = [after.me, ...after.players]
+    assert(allAfter.length >= beforeResetPlayers, 'никто не потерялся после сброса')
+    for (const p of allAfter) {
+      assert(p.status === 'alive', `все живы после сброса: ${p.name}`)
+      assert(p.character === null, `персонаж очищен: ${p.name}`)
+      assert(p.voteTarget === null, `голос очищен: ${p.name}`)
+      assert(p.cardsUsed.length === 0, `карты очищены: ${p.name}`)
+      assert(p.notes === '', `заметки очищены: ${p.name}`)
+      assert(p._voteWeight === 1, `вес голоса сброшен: ${p.name}`)
+      assert(p._voteBanned === false, `бан голоса снят: ${p.name}`)
+      for (const k of shared.REVEAL_KEYS) assert(p.revealed[k] !== true, `раскрытие очищено: ${p.name}`)
+      assert(p.revealed.height !== true, `рост очищен: ${p.name}`)
+    }
+
+    // токены валидны после сброса, реконнект по токену работает
+    const p1recon = connect()
+    const r = await call(p1recon, 'reconnect', { token: p1Token })
+    assert(r.playerId === id(room, p1), 'реконнект по старому токену после сброса')
+    assert(r.started === false, 'реконнект в лобби после сброса')
+    p1recon.disconnect()
+
+    // ---------- выход из лобби ----------
+    const p2Token = room.sockets.get(p2).token
+    const p2Id = id(room, p2)
+    const beforeLeave = view(room, host).players.length
+    await call(p2, 'leave_room', {})
+    await waitForView(room, host, (v) => !v.players.some((pl) => pl.id === p2Id), 'вышедший удалён из лобби')
+    assert(view(room, host).players.length === beforeLeave - 1, 'вышедший удалён из списка')
+
+    const p2recon = connect()
+    await assertFail(
+      callRaw(p2recon, 'reconnect', { token: p2Token }),
+      'токен вышедшего недействителен',
+      'Токен не найден'
+    )
+    p2recon.disconnect()
+    room.sockets.delete(p2)
+
+    await assertFail(callRaw(host, 'leave_room', {}), 'выход ведущего заблокирован', 'Ведущий не может выйти из лобби')
+
+    // повторный старт — новые персонажи, те же места
+    // p1recon.disconnect() пометил p1 оффлайн — переподключим, чтобы в него выдали персонажа
+    await call(p1, 'reconnect', { token: p1Token })
+    await call(host, 'start_game', {})
+    await waitForView(room, host, (v) => v.started === true && v.finished === false, 'повторный старт')
+    const started = view(room, host)
+    assert(started.seats >= 2 && started.seats <= 7, 'места пересчитаны после повторного старта')
+    for (const s of room.sockets.keys()) {
+      if (s === p2) continue
+      await waitForView(
+        room,
+        s,
+        (v) => Boolean(v.me && v.me.character !== null),
+        'персонаж выдан после сброса+старта: ' + view(room, s).me.name
+      )
+    }
+
+    // при started=true выход заблокирован
+    const leaveVictim = view(room, host).players.find((pl) => !pl.isHost)
+    assert(leaveVictim, 'есть гость для проверки выхода после старта')
+    const leaveVictimSocket = Array.from(room.sockets.keys()).find((s) => view(room, s).me.id === leaveVictim.id)
+    assert(leaveVictimSocket, 'сокет гостя для проверки выхода найден')
+    await assertFail(
+      callRaw(leaveVictimSocket, 'leave_room', {}),
+      'выход после старта заблокирован',
+      'Выйти можно только из лобби'
+    )
+
+    // вернуть комнату в лобби: исключим гостей до мест и сбросим
+    tried = 0
+    while (view(room, host).players.filter((pl) => pl.status === 'alive' && !pl.isHost).length > 0 && tried++ < 25) {
+      const v = view(room, host)
+      const victim = v.players.find((pl) => pl.status === 'alive' && !pl.isHost)
+      if (!victim) break
+      await call(host, 'manual_eliminate', { playerId: victim.id })
+      await sleep(200)
+    }
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.filter((pl) => pl.status === 'alive').length <= v.seats,
+      'живых не больше мест'
+    )
+    await call(host, 'finish_game', {})
+    await waitForView(room, host, (v) => v.finished === true, 'финиш перед сбросом')
+    await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(
+      room,
+      host,
+      (v) => v.started === false && v.finished === false,
+      'комната снова в лобби после сброса'
+    )
+
+    // ---------- кик из лобби ----------
+    await call(host, 'start_game', {})
+    await waitForView(room, host, (v) => v.started === true, 'старт для проверки запрета кика')
+    const kickTargetId = view(room, host).players.find((pl) => !pl.isHost)?.id
+    await assertFail(
+      callRaw(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: kickTargetId } }),
+      'кик после старта заблокирован',
+      'Кик доступен только в лобби'
+    )
+
+    // снова в лобби для кика
+    tried = 0
+    while (view(room, host).players.filter((pl) => pl.status === 'alive' && !pl.isHost).length > 0 && tried++ < 25) {
+      const v = view(room, host)
+      const victim = v.players.find((pl) => pl.status === 'alive' && !pl.isHost)
+      if (!victim) break
+      await call(host, 'manual_eliminate', { playerId: victim.id })
+      await sleep(200)
+    }
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.filter((pl) => pl.status === 'alive').length <= v.seats,
+      'живых не больше мест перед киком'
+    )
+    await call(host, 'finish_game', {})
+    await waitForView(room, host, (v) => v.finished === true, 'финиш перед киком')
+    await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(room, host, (v) => v.started === false && v.finished === false, 'комната в лобби для кика')
+
+    let kickedReason = null
+    const kickTarget = view(room, host).players.find((pl) => !pl.isHost)
+    assert(kickTarget, 'есть цель для кика')
+    const kickTargetSocket = Array.from(room.sockets.keys()).find((s) => view(room, s).me.id === kickTarget.id)
+    assert(kickTargetSocket, 'сокет цели кика найден')
+    kickTargetSocket.on('kicked', (data) => {
+      kickedReason = data.reason
+    })
+    await call(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: kickTarget.id } })
+    await waitFor(() => kickedReason === 'Ведущий выгнал вас из лобби', 'кикнутый получил kicked')
+    assert(kickedReason === 'Ведущий выгнал вас из лобби', 'причина кика')
+    await waitForView(room, host, (v) => !v.players.some((pl) => pl.id === kickTarget.id), 'кикнутого нет в лобби')
+    room.sockets.delete(kickTargetSocket)
+
+    const nonHostSocket = Array.from(room.sockets.keys()).find((s) => !view(room, s).me.isHost)
+    if (nonHostSocket) {
+      await assertFail(
+        callRaw(nonHostSocket, 'host_action', { type: 'kick_from_lobby', payload: { playerId: hostId } }),
+        'неведущий не может кикать',
+        'Только ведущий'
+      )
+    }
+    await assertFail(
+      callRaw(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: hostId } }),
+      'нельзя кикнуть себя (ведущий)',
+      'Ведущего нельзя кикнуть'
+    )
+    await assertFail(
+      callRaw(host, 'host_action', {
+        type: 'kick_from_lobby',
+        payload: { playerId: '00000000-0000-0000-0000-000000000000' }
+      }),
+      'неизвестная цель кика',
+      'Игрок не найден'
+    )
+
+    // ---------- закрытие комнаты ----------
+    const closed = new Map()
+    for (const s of room.sockets.keys()) {
+      s.on('room_closed', (data) => closed.set(s, data.reason))
+    }
+    await call(host, 'host_action', { type: 'close_room', payload: {} })
+    await waitFor(() => closed.size === room.sockets.size, 'все получили room_closed')
+    for (const [s, reason] of closed) {
+      assert(reason === 'Ведущий закрыл комнату', 'причина закрытия комнаты: ' + reason)
+    }
+
+    // комната удалена — токены недействительны, вход невозможен
+    for (const s of Array.from(room.sockets.keys())) {
+      const t = room.sockets.get(s).token
+      const recon = connect()
+      await assertFail(
+        callRaw(recon, 'reconnect', { token: t }),
+        'токен после закрытия недействителен',
+        'Токен не найден'
+      )
+      recon.disconnect()
+    }
+    room.sockets.clear()
+    const joiner = connect()
+    await assertFail(
+      callRaw(joiner, 'join', { code, name: 'Заходник' }),
+      'вход в удалённую комнату',
+      'Комната не найден'
+    )
+    joiner.disconnect()
+  }
+
   console.log('\nROUND2_E2E_OK')
   process.exit(0)
 }

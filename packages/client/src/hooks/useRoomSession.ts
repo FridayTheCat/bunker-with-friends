@@ -75,8 +75,28 @@ export function useRoomSession(code: string | null) {
       setStatus('needName')
     }
 
+    const endSession = (reason: string) => {
+      if (code) {
+        safeStorage.removeItem(tokenKey(code, 'host'))
+        safeStorage.removeItem(tokenKey(code, 'player'))
+      }
+      sessionStorage.setItem('bunker_redirect_reason', reason ?? 'Сессия завершена')
+      window.location.href = '/'
+    }
+
+    const onKicked = (data: { reason?: string }) => {
+      if (cancelled) return
+      endSession(data.reason ?? 'Сессия завершена')
+    }
+    const onRoomClosed = (data: { reason?: string }) => {
+      if (cancelled) return
+      endSession(data.reason ?? 'Комната закрыта')
+    }
+
     socket.on('state', onState)
     socket.on('error', onError)
+    socket.on('kicked', onKicked)
+    socket.on('room_closed', onRoomClosed)
 
     const token = safeStorage.getItem(tokenKey(code, 'host')) ?? safeStorage.getItem(tokenKey(code, 'player'))
     const storedName = safeStorage.getItem('bunker_lobby_name') ?? ''
@@ -111,6 +131,8 @@ export function useRoomSession(code: string | null) {
       clearAttempt()
       socket.off('state', onState)
       socket.off('error', onError)
+      socket.off('kicked', onKicked)
+      socket.off('room_closed', onRoomClosed)
     }
   }, [code, socket, setView, setMyToken, setRoomCode])
 

@@ -215,6 +215,11 @@ function PlayView({ view }: { view: PlayerView }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [hostOpen])
 
+  useEffect(() => {
+    if (!view || view.started || view.finished) return
+    window.location.href = `/lobby/${view.code}`
+  }, [view])
+
   return (
     <div className="min-h-screen p-2 md:p-4 bg-[#0b0f14]">
       <header className="panel px-4 py-3 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-3">
@@ -424,6 +429,20 @@ function PlayView({ view }: { view: PlayerView }) {
                 .map((p) => p.name)
                 .join(', ') || 'нет'}
             </p>
+            {view.me.isHost ? (
+              <button
+                onClick={() =>
+                  socket.emit('host_action', { type: 'reset_to_lobby', payload: {} }, (res: any) => {
+                    if (!res?.ok) setError(res?.error ?? 'Не удалось запустить новую игру')
+                  })
+                }
+                className="mt-3 px-4 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+              >
+                Новая игра с теми же игроками
+              </button>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">Новую игру запускает ведущий.</p>
+            )}
             <p className="mt-2 text-xs text-slate-500">Итоги видны в таблице «Игроки» выше.</p>
           </section>
         )}

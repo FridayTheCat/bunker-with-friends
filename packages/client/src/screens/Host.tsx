@@ -387,6 +387,11 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   }, [swapA, swapB, swapKey])
 
   useEffect(() => {
+    if (!view || view.started || view.finished) return
+    window.location.href = `/lobby/${view.code}`
+  }, [view])
+
+  useEffect(() => {
     setAddTextValue('')
     setAddPartValues({})
   }, [addTextKey])
@@ -618,6 +623,12 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       onClick={() => hostOnly(() => emit('undo_finish', {}))}
                     >
                       Отменить финал
+                    </button>
+                    <button
+                      className="w-full py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+                      onClick={() => hostOnly(() => emit('host_action', { type: 'reset_to_lobby', payload: {} }))}
+                    >
+                      Новая игра с теми же игроками
                     </button>
                     <p className="text-[10px] text-slate-500">Доступно только после завершения игры</p>
                   </>

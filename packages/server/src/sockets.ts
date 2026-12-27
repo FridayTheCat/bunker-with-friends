@@ -14,6 +14,9 @@ import {
   ManualReturnSchema,
   SaveNoteSchema,
   UpdateSettingsSchema,
+  LeaveRoomSchema,
+  KickFromLobbySchema,
+  seatsFor,
   DEFAULT_SETTINGS
 } from '@bunker/shared'
 import { RoomManager } from './room'
@@ -238,6 +241,38 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       }
     })
 
+    socket.on('leave_room', (_data, cb) => {
+      const cur = requirePlayer(socket)
+      if (!cur) {
+        if (cb) cb({ ok: false })
+        return
+      }
+      try {
+        LeaveRoomSchema.parse(_data)
+        if (cur.room.started) throw new Error('Выйти можно только из лобби')
+        if (cur.player.isHost) throw new Error('Ведущий не может выйти из лобби — закройте комнату')
+
+        const { room, player } = cur
+        room.players.delete(player.id)
+        room.speakingOrder = room.speakingOrder.filter((id) => id !== player.id)
+        room.playerOrder = room.playerOrder.filter((id) => id !== player.id)
+        room.votes.delete(player.id)
+
+        const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive' && !p.offline)
+        room.seats = seatsFor(alive.length)
+
+        rm.log(room, null, 'Игрок вышел из лобби', player.name)
+
+        socket.leave(room.code)
+        sockets.delete(socket.id)
+        if (cb) cb({ ok: true })
+        broadcastState(room.code)
+      } catch (e: any) {
+        if (cb) cb({ ok: false, error: e.message })
+        emitError(socket, e.message, 'LEAVE_ERROR')
+      }
+    })
+
     socket.on('manual_eliminate', (data, cb) => {
       const cur = requirePlayer(socket)
       if (!cur) {
@@ -435,6 +470,40 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
           )
         } else if (input.type === 'edit_bunker') {
           ge.editBunker(cur.room, cur.player.id, String(input.payload.field), String(input.payload.value))
+        } else if (input.type === 'reset_to_lobby') {
+          ge.resetToLobby(cur.room, cur.player.id)
+          broadcastState(cur.room.code)
+          if (cb) cb({ ok: true })
+        } else if (input.type === 'kick_from_lobby') {
+          KickFromLobbySchema.parse(input.payload)
+          ge.kickFromLobby(cur.room, cur.player.id, String(input.payload.playerId))
+          broadcastState(cur.room.code)
+          const target = Array.from(sockets.entries()).find(
+            ([sid, info]) => info.roomCode === cur.room.code && info.playerId === String(input.payload.playerId)
+          )
+          if (target) {
+            const [sid] = target
+            const sock = io.sockets.sockets.get(sid)
+            if (sock) {
+              sock.emit('kicked', { reason: 'Ведущий выгнал вас из лобби' })
+              sock.leave(cur.room.code)
+            }
+            sockets.delete(sid)
+          }
+          if (cb) cb({ ok: true })
+        } else if (input.type === 'close_room') {
+          ge.closeRoom(cur.room, cur.player.id)
+          const code = cur.room.code
+          for (const [sid, info] of sockets) {
+            if (info.roomCode !== code) continue
+            const sock = io.sockets.sockets.get(sid)
+            if (sock) sock.emit('room_closed', { reason: 'Ведущий закрыл комнату' })
+          }
+          rm.removeRoom(code)
+          for (const [sid, info] of sockets) {
+            if (info.roomCode === code) sockets.delete(sid)
+          }
+          if (cb) cb({ ok: true })
         } else {
           throw new Error('Неизвестное действие ведущего')
         }

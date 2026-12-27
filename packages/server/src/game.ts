@@ -21,6 +21,7 @@ import {
   PROFESSIONS,
   experienceLabel,
   generateCatastrophe,
+  generateBunker,
   randomizeCharacteristic,
   TRAITS,
   BUILDS,
@@ -99,6 +100,14 @@ export class GameEngine {
     if (alive.length > 15) throw new Error('Максимум 15 игроков')
     const host = players.find((p) => p.id === hostId)
     if (!host || !host.isHost) throw new Error('Только ведущий стартует игру')
+
+    // Новая партия — новый бункер и катастрофа (сохраняем тематику через settings.catastropheId).
+    if (room.settings.catastropheId) {
+      room.catastrophe = generateCatastrophe(room.settings.catastropheId)
+    } else {
+      room.catastrophe = generateCatastrophe()
+    }
+    room.bunker = generateBunker(undefined, room.catastrophe.id)
 
     const used = { professions: new Set<string>(), hobbies: new Set<string>(), bigInventory: new Set<string>() }
 
@@ -300,6 +309,63 @@ export class GameEngine {
     room.preFinish = undefined
 
     this.rm.log(room, hostId, 'Финал отменён', 'Игра продолжается')
+  }
+
+  resetToLobby(room: Room, hostId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
+    if (!room.started || !room.finished) throw new Error('Сброс доступен только после завершения игры')
+
+    const players = Array.from(room.players.values())
+    for (const p of players) {
+      p.character = null
+      p.revealed = newRevealedFlags()
+      p.voteTarget = null
+      p.cardsUsed = []
+      p.notes = ''
+      p._voteWeight = 1
+      p._voteBanned = false
+      p.status = 'alive'
+    }
+
+    room.started = false
+    room.finished = false
+    room.preFinish = undefined
+    room.voting = false
+    room.votes.clear()
+    room.finalTally = null
+    room.speakingOrder = []
+    room.playerOrder = []
+    room.currentSpeakerIndex = 0
+
+    const alive = players.filter((p) => p.status === 'alive' && !p.offline)
+    room.seats = seatsFor(alive.length)
+
+    room.log = []
+    this.rm.log(room, hostId, 'Новая игра', 'Ведущий запустил новую игру в той же комнате')
+  }
+
+  kickFromLobby(room: Room, hostId: string, playerId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
+    if (room.started) throw new Error('Кик доступен только в лобби')
+    const p = room.players.get(playerId)
+    if (!p) throw new Error('Игрок не найден')
+    if (p.isHost) throw new Error('Ведущего нельзя кикнуть')
+    if (playerId === hostId) throw new Error('Нельзя кикнуть самого себя')
+
+    room.players.delete(playerId)
+    room.speakingOrder = room.speakingOrder.filter((id) => id !== playerId)
+    room.playerOrder = room.playerOrder.filter((id) => id !== playerId)
+    room.votes.delete(playerId)
+
+    const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive' && !p.offline)
+    room.seats = seatsFor(alive.length)
+
+    this.rm.log(room, hostId, 'Кикнут из лобби', `${p.name} (${playerId})`)
+  }
+
+  closeRoom(room: Room, hostId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
+    if (room.started) throw new Error('Закрыть комнату можно только в лобби')
   }
 
   startVoting(room: Room, hostId: string): void {
@@ -1112,6 +1178,7 @@ export class GameEngine {
     if (settings.minPlayers != null) room.settings.minPlayers = settings.minPlayers
     if (settings.catastropheId != null) {
       room.catastrophe = generateCatastrophe(settings.catastropheId || undefined)
+      room.bunker = generateBunker(undefined, room.catastrophe.id)
     }
     this.rm.log(room, hostId, 'Настройки изменены', JSON.stringify(settings))
   }
