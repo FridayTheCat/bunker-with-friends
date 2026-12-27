@@ -807,6 +807,29 @@ async function case29(room) {
   assert(view(room, p1).me.character.bigInventory.includes('произвольный предмет'), 'bigInventory stored')
 }
 
+async function case30(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const p2 = Array.from(room.sockets.keys())[2]
+  const ids = { p1: id(room, p1), p2: id(room, p2) }
+
+  // одинаковый backpack можно добавить другому игроку (нет уникальности)
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'backpack', value: 'Нож охотничий', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.backpack.includes('Нож охотничий'), 'p1 backpack set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'backpack', value: 'Нож охотничий', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.backpack.includes('Нож охотничий'), 'p2 backpack added (dup allowed)')
+
+  // одинаковый fact можно добавить другому игроку (нет уникальности)
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'fact', value: 'Знает редкие рецепты', random: false } })
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'fact', value: 'Знает редкие рецепты', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.fact.includes('Знает редкие рецепты'), 'p2 fact added (dup allowed)')
+
+  // одинаковый bigInventory нельзя добавить другому игроку (уникальность между игроками)
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', value: 'Дизель-генератор', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.bigInventory.includes('Дизель-генератор'), 'p1 bigInventory set')
+  await assertFail(callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'bigInventory', value: 'Дизель-генератор', random: false } }), 'дубликат bigInventory другому игроку', 'уже взято другим игроком')
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -837,6 +860,7 @@ async function main() {
     { name: '27. инвариант при установке здоровья', fn: case27 },
     { name: '28. вход после старта — наблюдатель, не голосует и не раскрывает', fn: case28 },
     { name: '29. add_characteristic bigInventory произвольным текстом', fn: case29 },
+    { name: '30. уникальность только у bigInventory при добавлении', fn: case30 },
   ]
 
   for (const c of cases) {
