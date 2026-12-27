@@ -62,6 +62,30 @@
 - Нет таймеров, авто-продвижения/стадий, автоисключения, 70 %, оправданий, повторного голосования, лишений речи/тишины.
 - Автоматического линта нет; проверка — сборка + socket/browser e2e.
 
+## Линт и форматирование
+
+ESLint (flat config, `eslint.config.mjs`) + Prettier (`.prettierrc.json`) добавлены в корень.
+
+Команды:
+- `npm run lint` — ESLint, 0 ошибок, предупреждения задокументированы
+- `npm run lint:fix` — ESLint автоисправление
+- `npm run format` — Prettier запись
+- `npm run format:check` — Prettier проверка
+- `npm run check` — последовательный раннер (lint → format:check → build), корректно в PS 5.1
+
+Отключено/понижено:
+- `@typescript-eslint/no-explicit-any` → off — маскировка в `game.ts`, JSON-контент
+- `@typescript-eslint/no-non-null-assertion` → off — `players.get(id)!`, `arr[i]!`
+- `@typescript-eslint/no-unused-vars` → warn — `argsIgnorePattern: '^_'`, `varsIgnorePattern: '^_'`, `caughtErrors: 'none'`
+- `no-empty` → error с `allowEmptyCatch: true` — `try { ... } catch {}` в `waitFor`
+- `@typescript-eslint/no-require-imports` → off для `tests/` и `scripts/`
+- `no-undef` → off для TS-файлов
+- `@typescript-eslint/triple-slash-reference` → off для `vite-env.d.ts`
+- `react-hooks/rules-of-hooks` → error, `react-hooks/exhaustive-deps` → warn
+
+Вне скоупа: husky, lint-staged, CI, prettier-plugin-tailwindcss, .gitattributes, core.autocrlf.
+Форматирующий коммит зафиксирован в `.git-blame-ignore-revs`, его SHA не менять.
+
 ## Не ломать
 
 - Нет фаз/раундов и автопереходов (исключение голосования — автозавершение когда все допущенные проголосовали); раскрытие в любое время/сколько угодно (только повтор ключа запрещён) и скрытие раскрытого; голосование запускает/завершает/сбрасывает ведущий, игроки голосуют только во время активного; таблица широкая/с переносом и только раскрытыми значениями, включая себя; `HostPanel`/дропдаун без «Финал»; секретность (ведущий не видит скрытое); action-ошибки без редиректа.

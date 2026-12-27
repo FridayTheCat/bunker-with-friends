@@ -3,18 +3,30 @@
   "version": "1.0.0",
   "private": true,
   "description": "Онлайн-ролевая игра-дискуссия Бункер",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run build --workspace=@bunker/shared && concurrently \"npm run dev --workspace=@bunker/server\" \"npm run dev --workspace=@bunker/client\"",
     "build": "npm run build --workspace=@bunker/shared && npm run build --workspace=@bunker/server && npm run typecheck --workspace=@bunker/client && npm run build --workspace=@bunker/client",
     "start": "npm start --workspace=@bunker/server",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "node scripts/check.mjs",
     "test:smoke": "node tests/bunker-migration-smoke.js",
     "test:socket": "node tests/bunker-round2-test.js",
     "test:browser": "node tests/bunker-round2-browser.js"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
-    "typescript": "^5.5.4"
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^15.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.5.4",
+    "typescript-eslint": "^8.77.0"
   },
   "engines": {
     "node": ">=20"
