@@ -76,8 +76,14 @@ export function parseProfessionInput(text: string): { professionId: string; mont
   return out
 }
 
-export function syncRevealed(character: Character, revealed: RevealedFlags): RevealedFlags {
+export function syncRevealed(character: Character | null, revealed: RevealedFlags): RevealedFlags {
   const next: RevealedFlags = { ...revealed }
+  if (!character) {
+    for (const k of Object.keys(next)) {
+      if (k.startsWith('professionAbility:') || k === 'professionAbility') delete next[k]
+    }
+    return next
+  }
   // remove keys for non-existent entries
   const entryIds = new Set((character.professions || []).map((e) => e.entryId))
   for (const k of Object.keys(next)) {

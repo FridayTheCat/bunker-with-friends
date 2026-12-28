@@ -447,28 +447,32 @@ function PlayView({ view }: { view: PlayerView }) {
           </section>
         )}
 
-        <section className="panel p-4">
-          <h2 className="text-xs font-bold text-slate-400 uppercase mb-2">Катаклизм</h2>
-          <h3 className="text-base font-bold text-slate-200">{view.catastrophe.name}</h3>
-          <p className="text-sm text-slate-300 mt-1">{view.catastrophe.description}</p>
-          <p className="text-xs text-slate-400 mt-2">Опасность: {view.catastrophe.surfaceDanger}</p>
-          <p className="text-xs text-slate-400">
-            Выживаемость: {view.catastrophe.survivalRate}% · Поверхность опасна ещё: {view.catastrophe.stayDuration}
-          </p>
-        </section>
+        {view.started && (
+          <>
+            <section className="panel p-4">
+              <h2 className="text-xs font-bold text-slate-400 uppercase mb-2">Катаклизм</h2>
+              <h3 className="text-base font-bold text-slate-200">{view.catastrophe.name}</h3>
+              <p className="text-sm text-slate-300 mt-1">{view.catastrophe.description}</p>
+              <p className="text-xs text-slate-400 mt-2">Опасность: {view.catastrophe.surfaceDanger}</p>
+              <p className="text-xs text-slate-400">
+                Выживаемость: {view.catastrophe.survivalRate}% · Поверхность опасна ещё: {view.catastrophe.stayDuration}
+              </p>
+            </section>
 
-        <section className="panel p-4">
-          <h2 className="text-xs font-bold text-slate-400 uppercase mb-2">Бункер</h2>
-          <p className="text-sm text-slate-300">
-            {view.bunker.location}, {view.bunker.year} г., {view.bunker.areaM2} м²
-          </p>
-          <p className="text-xs text-slate-400">
-            Комнат: {view.bunker.bedrooms} · Автономность бункера: {view.bunker.stayDuration}
-          </p>
-          <p className="text-xs text-slate-400">Еда: {view.bunker.foodNote}</p>
-          <p className="text-xs text-slate-400">Содержимое: {view.bunker.contents.join(', ')}</p>
-          <p className="text-xs text-slate-400">Возможности: {view.bunker.features.join(', ')}</p>
-        </section>
+            <section className="panel p-4">
+              <h2 className="text-xs font-bold text-slate-400 uppercase mb-2">Бункер</h2>
+              <p className="text-sm text-slate-300">
+                {view.bunker.location}, {view.bunker.year} г., {view.bunker.areaM2} м²
+              </p>
+              <p className="text-xs text-slate-400">
+                Комнат: {view.bunker.bedrooms} · Автономность бункера: {view.bunker.stayDuration}
+              </p>
+              <p className="text-xs text-slate-400">Еда: {view.bunker.foodNote}</p>
+              <p className="text-xs text-slate-400">Содержимое: {view.bunker.contents.join(', ')}</p>
+              <p className="text-xs text-slate-400">Возможности: {view.bunker.features.join(', ')}</p>
+            </section>
+          </>
+        )}
 
         <section className="panel p-4">
           <div className="flex items-center justify-between gap-3 mb-3">

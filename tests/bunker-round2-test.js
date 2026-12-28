@@ -1154,6 +1154,34 @@ async function main() {
     assert(hostView(room).catastrophe && hostView(room).catastrophe.id, 'катастрофа валидна при null')
     await ensureLobby(room)
 
+    // НОВОЕ: наблюдатель заходит после старта; финиш с character=null не падает; сброс повышает до alive
+    {
+      await ensureLobby(room)
+      await ensurePlayers(room, hostView(room).settings.minPlayers)
+      await call(host, 'start_game', {})
+      await waitForView(room, host, (v) => v.started === true, 'старт')
+
+      const spectator = connect()
+      watch(spectator, room.states)
+      const sJoin = await call(spectator, 'join', { code: room.code, name: 'Наблюдатель 2' })
+      room.sockets.set(spectator, { id: sJoin.playerId, token: sJoin.token, isHost: false })
+      await waitForView(
+        room,
+        spectator,
+        (v) => v.me.status === 'spectator' && v.me.character === null && v.started === true,
+        'наблюдатель после старта'
+      )
+
+      await toFinish(room)
+      await waitForView(room, spectator, (v) => v.finished === true, 'наблюдатель видел финиш')
+
+      await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+      await waitForView(room, host, (v) => !v.started && !v.finished, 'сброс в лобби')
+      await waitForView(room, spectator, (v) => v.me.status === 'alive', 'наблюдатель повышен до alive')
+
+      await ensureLobby(room)
+    }
+
     // ---------- закрытие комнаты ----------
     const closed = new Map()
     const connectedSockets = [...room.sockets.keys()].filter((s) => s.connected)
