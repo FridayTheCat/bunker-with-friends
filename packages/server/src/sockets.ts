@@ -260,7 +260,7 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
         room.playerOrder = room.playerOrder.filter((id) => id !== player.id)
         room.votes.delete(player.id)
 
-        const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive' && !p.offline)
+        const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive')
         room.seats = seatsFor(alive.length)
 
         rm.log(room, null, 'Игрок вышел из лобби', player.name)
@@ -494,7 +494,10 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
           for (const [sid, info] of sockets) {
             if (info.roomCode !== code) continue
             const sock = io.sockets.sockets.get(sid)
-            if (sock) sock.emit('room_closed', { reason: 'Ведущий закрыл комнату' })
+            if (sock) {
+              sock.leave(code)
+              sock.emit('room_closed', { reason: 'Ведущий закрыл комнату' })
+            }
           }
           rm.removeRoom(code)
           for (const [sid, info] of sockets) {

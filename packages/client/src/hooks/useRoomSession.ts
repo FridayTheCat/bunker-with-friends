@@ -70,7 +70,6 @@ export function useRoomSession(code: string | null) {
       clearAttempt()
     }
     const SESSION_LOST_CODES = new Set(['NO_SESSION', 'NO_ROOM', 'NO_PLAYER', 'RECONNECT_ERROR'])
-    const DEAD_TOKEN_CODES = new Set(['RECONNECT_ERROR', 'NO_PLAYER', 'NO_ROOM'])
     const clearDeadSession = () => {
       if (code) {
         safeStorage.removeItem(tokenKey(code, 'host'))
@@ -116,7 +115,9 @@ export function useRoomSession(code: string | null) {
         safeStorage.removeItem(tokenKey(code, 'host'))
         safeStorage.removeItem(tokenKey(code, 'player'))
       }
-      sessionStorage.setItem('bunker_redirect_reason', reason ?? 'Сессия завершена')
+      try {
+        sessionStorage.setItem('bunker_redirect_reason', reason ?? 'Сессия завершена')
+      } catch {}
       window.location.href = '/'
     }
 

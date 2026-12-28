@@ -101,14 +101,6 @@ export class GameEngine {
     const host = players.find((p) => p.id === hostId)
     if (!host || !host.isHost) throw new Error('Только ведущий стартует игру')
 
-    // Новая партия — новый бункер и катастрофа (сохраняем тематику через settings.catastropheId).
-    if (room.settings.catastropheId) {
-      room.catastrophe = generateCatastrophe(room.settings.catastropheId)
-    } else {
-      room.catastrophe = generateCatastrophe()
-    }
-    room.bunker = generateBunker(undefined, room.catastrophe.id)
-
     const used = { professions: new Set<string>(), hobbies: new Set<string>(), bigInventory: new Set<string>() }
 
     const N = alive.length
@@ -337,8 +329,15 @@ export class GameEngine {
     room.playerOrder = []
     room.currentSpeakerIndex = 0
 
-    const alive = players.filter((p) => p.status === 'alive' && !p.offline)
+    const alive = players.filter((p) => p.status === 'alive')
     room.seats = seatsFor(alive.length)
+
+    if (room.settings.catastropheId) {
+      room.catastrophe = generateCatastrophe(room.settings.catastropheId)
+    } else {
+      room.catastrophe = generateCatastrophe()
+    }
+    room.bunker = generateBunker(undefined, room.catastrophe.id)
 
     room.log = []
     this.rm.log(room, hostId, 'Новая игра', 'Ведущий запустил новую игру в той же комнате')
@@ -357,7 +356,7 @@ export class GameEngine {
     room.playerOrder = room.playerOrder.filter((id) => id !== playerId)
     room.votes.delete(playerId)
 
-    const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive' && !p.offline)
+    const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive')
     room.seats = seatsFor(alive.length)
 
     this.rm.log(room, hostId, 'Кикнут из лобби', `${p.name} (${playerId})`)

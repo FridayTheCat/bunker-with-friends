@@ -152,8 +152,14 @@ function LobbyView({ view }: { view: PlayerView }) {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-slate-300">Катаклизм</span>
-                <span className="text-xs text-slate-500 mono">случайный</span>
+                <span className="text-xs text-slate-500 mono">{view.catastrophe.name}</span>
               </div>
+              {view.settings.catastropheId == null && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-slate-300">Подсказка</span>
+                  <span className="text-xs text-slate-500 mono">случайный · обновится при реванше</span>
+                </div>
+              )}
               <div className="rounded border border-slate-800 p-3 text-xs text-slate-400">
                 Таймеры отключены. Раскрытие доступно в любой момент; голосование запускает и завершает ведущий.
               </div>
