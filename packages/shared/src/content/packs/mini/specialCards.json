@@ -1,0 +1,68 @@
+[
+  {
+    "id": "return",
+    "name": "Возвращение",
+    "description": "Вернуть одного исключённого игрока в лагерь.",
+    "voteAffecting": false
+  },
+  {
+    "id": "exchange",
+    "name": "Обмен",
+    "description": "Обменяться одной скрытой характеристикой с другим игроком.",
+    "voteAffecting": false
+  },
+  {
+    "id": "reveal",
+    "name": "Дополнительное раскрытие",
+    "description": "Раскрыть ещё одну характеристику сверх лимита в свой ход.",
+    "voteAffecting": false
+  },
+  {
+    "id": "immunity",
+    "name": "Иммунитет",
+    "description": "Голоса против тебя не учитываются в текущем голосовании.",
+    "voteAffecting": true
+  },
+  {
+    "id": "swing",
+    "name": "Перевес",
+    "description": "Твой голос считается за два.",
+    "voteAffecting": true
+  },
+  {
+    "id": "annul",
+    "name": "Аннулирование",
+    "description": "Отменить один голос против себя.",
+    "voteAffecting": true
+  },
+  {
+    "id": "recon",
+    "name": "Разведка",
+    "description": "Приватно посмотреть одну скрытую характеристику любого игрока.",
+    "voteAffecting": false
+  },
+  {
+    "id": "substitute",
+    "name": "Подмена",
+    "description": "Заменить свою профессию на случайную новую.",
+    "voteAffecting": false
+  },
+  {
+    "id": "second_chance",
+    "name": "Второй шанс",
+    "description": "При исключении остаться в лагере, карта сгорает.",
+    "voteAffecting": true
+  },
+  {
+    "id": "theft",
+    "name": "Кража",
+    "description": "Забрать рюкзак другого игрока себе.",
+    "voteAffecting": false
+  },
+  {
+    "id": "mutation",
+    "name": "Мутация",
+    "description": "Перегенерировать своего персонажа с новыми характеристиками.",
+    "voteAffecting": false
+  }
+]

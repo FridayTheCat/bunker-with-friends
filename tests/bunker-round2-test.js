@@ -1,5 +1,35 @@
+/*
+ * Правило секретности в тестах:
+ * - наблюдатель и цель — всегда разные игроки;
+ * - своя карта лежит в me, чужие — в players;
+ * - перед reveal ключ должен быть скрыт, перед hide — раскрыт;
+ * - waitFor обязан ждать изменения состояния, а не констатировать уже истинное условие.
+ */
 const { io } = require('socket.io-client')
 const shared = require('@bunker/shared')
+const path = require('path')
+
+const MINI_DIR = path.resolve(__dirname, '../packages/shared/src/content/packs/mini')
+const mread = (name) => require(path.join(MINI_DIR, name))
+const miniPack = {
+  id: mread('pack.json').id,
+  version: mread('pack.json').version,
+  name: mread('pack.json').name,
+  professions: mread('professions.json'),
+  specialCards: mread('specialCards.json'),
+  catastrophes: mread('catastrophes.json'),
+  hobbies: mread('hobbies.json'),
+  phobias: mread('phobias.json'),
+  diagnoses: mread('diagnoses.json'),
+  traits: mread('traits.json'),
+  orientations: mread('orientations.json'),
+  builds: mread('builds.json'),
+  bigInventory: mread('bigInventory.json'),
+  backpack: mread('backpack.json'),
+  facts: mread('facts.json'),
+  bunker: mread('bunker.json')
+}
+shared.registerPack(miniPack)
 
 const URL = 'http://localhost:4000'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -53,6 +83,76 @@ async function assertFail(promise, msg, needle) {
       console.log('  ok (rejected): ' + msg)
     }
   )
+}
+
+async function testPacksApi() {
+  console.log('\n-- packs API tests --')
+  const { validatePack, BASE_PACK, getPack, hasPack, listPacks, registerPack } = shared
+
+  const baseErrors = validatePack(BASE_PACK)
+  assert(baseErrors.length === 0, 'BASE_PACK валиден: ' + JSON.stringify(baseErrors))
+  console.log('  ok: validatePack(BASE_PACK) пуст')
+
+  const clone = (p) => JSON.parse(JSON.stringify(p))
+
+  {
+    const p = clone(BASE_PACK)
+    p.hobbies = [...p.hobbies, { id: p.hobbies[0].id, name: 'Дубль' }]
+    assert(validatePack(p).length > 0, 'дубль id должен отклоняться')
+    console.log('  ok: дубль id отклонён')
+  }
+  {
+    const p = clone(BASE_PACK)
+    p.hobbies = [...p.hobbies]
+    p.hobbies[0].name = 'А, Б'
+    assert(validatePack(p).length > 0, 'имя с ", " должно отклоняться')
+    console.log('  ok: имя с ", " отклонено')
+  }
+  {
+    const p = clone(BASE_PACK)
+    p.hobbies = [...p.hobbies]
+    p.hobbies[0].name = 'Хобби (скобки)'
+    assert(validatePack(p).length > 0, 'хобби со скобками должно отклоняться')
+    console.log('  ok: хобби со скобками отклонено')
+  }
+  {
+    const p = clone(BASE_PACK)
+    p.bunker = JSON.parse(JSON.stringify(p.bunker))
+    p.bunker.preferredContents = { 'нет-такой-катастрофы': ['Запас батареек'] }
+    assert(validatePack(p).length > 0, 'битая ссылка preferredContents должна отклоняться')
+    console.log('  ok: битая ссылка preferredContents отклонена')
+  }
+  {
+    const p = clone(BASE_PACK)
+    p.hobbies = []
+    assert(validatePack(p).length > 0, 'пустая секция должна отклоняться')
+    console.log('  ok: пустая секция отклонена')
+  }
+  {
+    const p = clone(BASE_PACK)
+    p.professions = [...p.professions]
+    p.professions[0].abilities = { unknownTier: { name: 'x', description: 'y' } }
+    assert(validatePack(p).length > 0, 'неизвестный tier должен отклоняться')
+    console.log('  ok: неизвестный tier отклонён')
+  }
+
+  registerPack(miniPack)
+  const mini = getPack('mini')
+  assert(mini && mini.id === 'mini', 'getPack(mini) возвращает мини')
+  console.log('  ok: registerPack(mini) + getPack(mini)')
+
+  await assertFail(
+    Promise.resolve().then(() => getPack('нет-такого')),
+    'неизвестный пак бросает ошибку',
+    'Пак не найден'
+  )
+  console.log('  ok: getPack(нет-такого) бросает "Пак не найден"')
+
+  const ids = listPacks().map((p) => p.id)
+  assert(ids.includes('base') && ids.includes('mini'), 'listPacks содержит base и mini: ' + JSON.stringify(ids))
+  assert(hasPack('base') && hasPack('mini'), 'hasPack(base/mini)')
+  console.log('  ok: listPacks/hasPack')
+  console.log('-- packs API tests done --')
 }
 
 async function createRoom(total, min) {
@@ -163,6 +263,7 @@ async function toFinish(room) {
   let tried = 0
   while (tried++ < 30) {
     const v = hostView(room)
+    if (v.finished) return
     const alive = [v.me, ...v.players.filter((p) => p.status === 'alive')]
     if (alive.length <= v.seats) break
     const victim =
@@ -171,11 +272,18 @@ async function toFinish(room) {
     await call(room.host, 'manual_eliminate', { playerId: victim.id })
     await sleep(100)
   }
+  if (hostView(room).finished) return
   await call(room.host, 'finish_game', {})
   await waitForView(room, room.host, (v) => v.finished === true, 'finish')
 }
 async function ensureLobby(room) {
-  if (hostView(room).started) {
+  const v = hostView(room)
+  if (v.finished) {
+    await call(room.host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(room, room.host, (v) => !v.started && !v.finished, 'reset to lobby')
+    return
+  }
+  if (v.started) {
     await toFinish(room)
     await call(room.host, 'host_action', { type: 'reset_to_lobby', payload: {} })
     await waitForView(room, room.host, (v) => !v.started && !v.finished, 'reset to lobby')
@@ -585,7 +693,7 @@ async function main() {
     console.log('  ok: revealed profession renders from full list in host and other-player masks')
   }
 
-  // НОВОЕ: обмен профессией — видимость следует за флагом revealed.profession
+  // НОВОЕ: обмен профессией — флаг revealed.profession остаётся у игрока; ключи способностей переезжают с записями
   {
     // P2 тоже получает профессию
     for (let i = 0; i < 4; i++) {
@@ -604,7 +712,7 @@ async function main() {
     const p2ProfsBefore = view(room, p2).me.character.professions.map((e) => e.entryId)
     assert(p1ProfsBefore.length === 2 && p2ProfsBefore.length === 1, 'preconditions: p1 2 professions, p2 1 profession')
 
-    // у P1 раскрыт ключ profession, у P2 нет
+    // у P1 раскрыт ключ profession, у P2 нет — флаги остаются у своих игроков после обмена
     await call(p1, 'reveal', { keys: ['profession'] })
     await waitForView(room, p1, (v) => v.me.revealed.profession === true, 'p1 profession revealed')
     assert(view(room, p2).me.revealed.profession !== true, 'p2 profession not revealed')
@@ -632,14 +740,20 @@ async function main() {
       'p2 got p1 professions'
     )
 
-    // профессии видны у P2 (флаг перешёл к нему) и не видны у P1
+    // флаг раскрытия остаётся у игрока: P1 видит свою (теперь одну) профессию, P2 не видит свои (теперь две)
     const afterMaskP1 = view(room, host).players.find((pl) => pl.id === ids.p1).character
     const afterMaskP2 = view(room, host).players.find((pl) => pl.id === ids.p2).character
-    assert(afterMaskP1.profession === null, 'after: p1 profession not visible in host mask')
-    assert(afterMaskP2.profession && afterMaskP2.profession.length === 2, 'after: p2 profession visible in host mask')
-    assert(view(room, p2).me.revealed.profession === true, 'after: p2 own flag revealed.profession === true')
-    assert(view(room, p1).me.revealed.profession !== true, 'after: p1 own flag revealed.profession not true')
-    console.log('  ok: swap moves profession visibility with the revealed flag')
+    assert(
+      afterMaskP1.profession && afterMaskP1.profession.length === 1,
+      'after: p1 profession visible (флаг остался у P1)'
+    )
+    assert(afterMaskP2.profession === null, 'after: p2 profession hidden (флаг остался у P2)')
+    assert(view(room, p1).me.revealed.profession === true, 'after: p1 own flag revealed.profession === true (остался)')
+    assert(
+      view(room, p2).me.revealed.profession !== true,
+      'after: p2 own flag revealed.profession !== true (остался скрытым)'
+    )
+    console.log('  ok: swap keeps reveal flag with each player; ability keys move with entries')
   }
 
   // НОВОЕ: сброс эффекта голосования vote_reset возвращает забаненному игроку право голосовать
@@ -664,6 +778,29 @@ async function main() {
     await call(p1, 'vote', { targetId: ids.p5 })
     await waitForView(room, host, (v) => (v.voteCounts[ids.p5] ?? 0) > 0, 'p1 vote counted after reset')
     console.log('  ok: vote_reset unbans player and they can vote again')
+  }
+
+  // НОВОЕ: vote_ban не блокирует раскрытие/скрытие, только голосование
+  {
+    await waitForView(room, host, (v) => v.voting === true, 'voting is active')
+    await callRaw(host, 'host_action', { type: 'vote_ban', payload: { voterId: ids.p1 } })
+    await waitForView(room, host, (v) => v.players.find((pl) => pl.id === ids.p1)?._voteBanned === true, 'p1 banned')
+    assert(view(room, p1).me._voteBanned === true, 'p1 sees own ban')
+    // раскрытие и скрытие работают несмотря на бан голосования
+    await callRaw(p1, 'hide_reveal', { keys: ['age'] })
+    await waitForView(room, p1, (v) => v.me.revealed.age !== true, 'p1 age скрыт перед проверкой')
+    await call(p1, 'reveal', { keys: ['age'] })
+    await waitForView(room, p1, (v) => v.me.revealed.age === true, 'p1 age revealed despite ban')
+    await call(p1, 'hide_reveal', { keys: ['age'] })
+    await waitForView(room, p1, (v) => v.me.revealed.age === false, 'p1 age hidden despite ban')
+    // голосование всё ещё запрещено
+    await assertFail(callRaw(p1, 'vote', { targetId: ids.p3 }), 'banned p1 cannot vote', 'запрещено')
+    // чистим бан и завершаем голосование, чтобы не ломать следующие кейсы
+    await callRaw(host, 'host_action', { type: 'vote_reset', payload: { voterId: ids.p1 } })
+    await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p1)?._voteBanned === false, 'p1 unbanned')
+    await callRaw(host, 'host_action', { type: 'end_voting', payload: {} })
+    await waitForView(room, host, (v) => v.voting === false, 'voting ended')
+    console.log('  ok: vote_ban не блокирует раскрытие, только голосование')
   }
 
   // НОВОЕ: edit_bunker — числовые поля только числами, нечисловой ввод отвергается
@@ -758,7 +895,7 @@ async function main() {
     console.log('  ok: обмен ростом меняет значения у обоих')
   }
 
-  // НОВОЕ: обмен спецкартой — значения и флаг revealed перемещаются
+  // НОВОЕ: обмен спецкартой — значения меняются местами, флаги revealed.specialCard остаются у своих игроков
   {
     const cards = shared.SPECIAL_CARDS
     const choose = (blocked) => cards.find((c) => !blocked.has(c.id))
@@ -803,11 +940,81 @@ async function main() {
     await waitForView(room, p2, (v) => v.me.character.specialCardId === cardA.id, 'p2 got p1 card')
     const hP1 = view(room, host).players.find((pl) => pl.id === ids.p1)
     const hP2 = view(room, host).players.find((pl) => pl.id === ids.p2)
-    assert(hP1.revealed.specialCard !== true, 'отдавший: спецкарта скрыта')
-    assert(hP2.revealed.specialCard === true, 'принявший: спецкарта раскрыта')
-    assert(hP1.character.specialCard === null, 'отдавший: спецкарта не видна хосту')
-    assert(hP2.character.specialCard === cardA.id, 'принявший: спецкарта видна хосту')
-    console.log('  ok: обмен спецкартой переносит значения и флаг revealed')
+    // флаги остаются у своих игроков: у P1 флаг раскрыт, у P2 скрыт
+    assert(hP1.revealed.specialCard === true, 'отдавший: флаг specialCard остался раскрытым')
+    assert(hP2.revealed.specialCard !== true, 'принявший: флаг specialCard остался скрытым')
+    // значения поменялись местами: у P1 карта P2 (видна, т.к. флаг у P1 раскрыт), у P2 скрыта
+    assert(hP1.character.specialCard === cardC.id, 'отдавший: спецкарта видна хосту (значение P2)')
+    assert(hP2.character.specialCard === null, 'принявший: спецкарта скрыта хосту (флаг у P2 скрыт)')
+    console.log('  ok: обмен спецкартой — значения местами, флаги revealed у своих игроков')
+  }
+
+  // НОВОЕ: обмен хобби/крупным инвентарём — флаги revealed остаются у игроков, значения меняются местами
+  {
+    await callRaw(p1, 'hide_reveal', { keys: ['hobby', 'bigInventory'] })
+    await callRaw(p2, 'hide_reveal', { keys: ['hobby', 'bigInventory'] })
+    await waitForView(
+      room,
+      p1,
+      (v) => v.me.revealed.hobby !== true && v.me.revealed.bigInventory !== true,
+      'p1 ключи скрыты перед проверкой'
+    )
+    await waitForView(
+      room,
+      p2,
+      (v) => v.me.revealed.hobby !== true && v.me.revealed.bigInventory !== true,
+      'p2 ключи скрыты перед проверкой'
+    )
+    await call(p1, 'reveal', { keys: ['hobby', 'bigInventory'] })
+    await waitForView(
+      room,
+      p1,
+      (v) => v.me.revealed.hobby === true && v.me.revealed.bigInventory === true,
+      'p1 hobby+bigInventory revealed'
+    )
+    assert(
+      view(room, p2).me.revealed.hobby !== true && view(room, p2).me.revealed.bigInventory !== true,
+      'p2 hobby+bigInventory not revealed'
+    )
+
+    const p1HobbyBefore = view(room, p1).me.character.hobby
+    const p1InvBefore = view(room, p1).me.character.bigInventory
+    const p2HobbyBefore = view(room, p2).me.character.hobby
+    const p2InvBefore = view(room, p2).me.character.bigInventory
+
+    await callRaw(host, 'host_action', {
+      type: 'swap_characteristic',
+      payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'hobby' }
+    })
+    await callRaw(host, 'host_action', {
+      type: 'swap_characteristic',
+      payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'bigInventory' }
+    })
+
+    await waitForView(room, p1, (v) => v.me.character.hobby === p2HobbyBefore, 'p1 hobby = p2 hobby')
+    await waitForView(room, p2, (v) => v.me.character.hobby === p1HobbyBefore, 'p2 hobby = p1 hobby')
+    await waitForView(room, p1, (v) => v.me.character.bigInventory === p2InvBefore, 'p1 bigInventory = p2 bigInventory')
+    await waitForView(room, p2, (v) => v.me.character.bigInventory === p1InvBefore, 'p2 bigInventory = p1 bigInventory')
+
+    // флаги остались у своих игроков
+    assert(
+      view(room, p1).me.revealed.hobby === true && view(room, p1).me.revealed.bigInventory === true,
+      'p1 флаги остались раскрыты'
+    )
+    assert(
+      view(room, p2).me.revealed.hobby !== true && view(room, p2).me.revealed.bigInventory !== true,
+      'p2 флаги остались скрыты'
+    )
+
+    // маски хоста: у P1 значения видны (флаг P1 раскрыт), у P2 скрыты (null)
+    const m1 = view(room, host).players.find((pl) => pl.id === ids.p1).character
+    const m2 = view(room, host).players.find((pl) => pl.id === ids.p2).character
+    assert(
+      m1.hobby === p2HobbyBefore && m1.bigInventory === p2InvBefore,
+      'хост видит у P1 значения P2 (флаг P1 раскрыт)'
+    )
+    assert(m2.hobby === null && m2.bigInventory === null, 'хост не видит у P2 значения (флаг P2 скрыт)')
+    console.log('  ok: обмен хобби/инвентарём — флаги у игроков, значения местами')
   }
 
   // НОВОЕ: обмен телосложения — только телосложение меняется, диагнозы остаются
@@ -1154,6 +1361,56 @@ async function main() {
     assert(hostView(room).catastrophe && hostView(room).catastrophe.id, 'катастрофа валидна при null')
     await ensureLobby(room)
 
+    // ---------- смена пака на mini ----------
+    {
+      await call(host, 'update_settings', { settings: { packId: 'mini' } })
+      await waitForView(room, host, (v) => v.settings.packId === 'mini', 'packId=mini')
+      const mini = shared.getPack('mini')
+      const base = shared.BASE_PACK
+      const miniProf = new Set(mini.professions.map((p) => p.id))
+      const miniHobby = new Set(mini.hobbies.map((h) => h.name))
+      const miniInv = new Set(mini.bigInventory.map((b) => b.name))
+      const baseProf = new Set(base.professions.map((p) => p.id))
+      const baseHobby = new Set(base.hobbies.map((h) => h.name))
+      const baseInv = new Set(base.bigInventory.map((b) => b.name))
+      assert(miniProf.size < baseProf.size, 'mini профессий меньше base')
+      assert(miniHobby.size < baseHobby.size, 'mini хобби меньше base')
+      assert(miniInv.size < baseInv.size, 'mini инвентаря меньше base')
+      await startGame(room)
+      await waitForView(room, host, (v) => v.started === true, 'старт с mini')
+      const fullChars = (await call(host, 'get_full_characters', {})).characters
+      const hv = hostView(room)
+      const aliveIds = new Set([hv.me.id, ...hv.players.filter((p) => p.status === 'alive').map((p) => p.id)])
+      const checked = fullChars.filter((c) => aliveIds.has(c.id))
+      assert(checked.length >= 2, 'есть персонажи для проверки mini')
+      for (const c of checked) {
+        const ch = c.character
+        assert(ch.professions.length > 0, 'профессии есть: ' + c.name)
+        for (const e of ch.professions) {
+          assert(miniProf.has(e.professionId), 'профессия из mini: ' + e.professionId)
+          assert(!baseProf.has(e.professionId), 'профессия не из base: ' + e.professionId)
+        }
+        assert(typeof ch.hobby === 'string' && ch.hobby !== '', 'hobby не пуст: ' + c.name)
+        for (const part of ch.hobby.split(', ')) {
+          const hname = part.split(' (')[0]
+          assert(miniHobby.has(hname), 'хобби из mini: ' + hname)
+          assert(!baseHobby.has(hname), 'хобби не из base: ' + hname)
+        }
+        assert(typeof ch.bigInventory === 'string' && ch.bigInventory !== '', 'инвентарь не пуст: ' + c.name)
+        assert(miniInv.has(ch.bigInventory), 'инвентарь из mini: ' + ch.bigInventory)
+        assert(!baseInv.has(ch.bigInventory), 'инвентарь не из base: ' + ch.bigInventory)
+      }
+      // неизвестный packId
+      await assertFail(
+        call(host, 'update_settings', { settings: { packId: 'nope' } }),
+        'неизвестный packId отвергается',
+        'Пак не найден'
+      )
+      await waitForView(room, host, (v) => v.settings.packId === 'mini', 'packId остался mini')
+      await toFinish(room)
+      await ensureLobby(room)
+    }
+
     // НОВОЕ: наблюдатель заходит после старта; финиш с character=null не падает; сброс повышает до alive
     {
       await ensureLobby(room)
@@ -1182,6 +1439,83 @@ async function main() {
       await ensureLobby(room)
     }
 
+    // ---------- регресс: секретность hobby/bigInventory ----------
+    {
+      await ensureLobby(room)
+      await ensurePlayers(room, hostView(room).settings.minPlayers)
+      await call(host, 'start_game', {})
+      await waitForView(room, host, (v) => v.started === true, 'старт для секретности')
+
+      const liveGuests = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+      assert(liveGuests.length >= 2, 'нужно минимум два живых онлайн-гостя')
+      const observerId = liveGuests[0].id
+      const targetId = liveGuests[1].id
+      const guestSocket = await socketForPlayer(room, observerId)
+      const targetSocket = await socketForPlayer(room, targetId)
+
+      const fullChars = (await call(host, 'get_full_characters', {})).characters
+      const full = fullChars.find((c) => c.id === targetId)
+      assert(full, 'цель найдена в get_full_characters')
+      assert(typeof full.character.hobby === 'string' && full.character.hobby !== '', 'hobby есть в полном view')
+      assert(
+        typeof full.character.bigInventory === 'string' && full.character.bigInventory !== '',
+        'bigInventory есть в полном view'
+      )
+
+      // привести ключи к известному состоянию: скрыты у цели (терпимо к «и так скрыто»)
+      await callRaw(targetSocket, 'hide_reveal', { keys: ['hobby', 'bigInventory'] })
+      await waitForView(
+        room,
+        targetSocket,
+        (v) => v.me.revealed.hobby === false && v.me.revealed.bigInventory === false,
+        'цель: hobby и bigInventory скрыты'
+      )
+
+      const maskedByGuest = view(room, guestSocket).players.find((pl) => pl.id === targetId)
+      assert(maskedByGuest, 'цель в гостевом виде')
+      assert(maskedByGuest.character.hobby === null, 'hobby null в гостевом виде')
+      assert(maskedByGuest.character.bigInventory === null, 'bigInventory null в гостевом виде')
+
+      const maskedByHost = view(room, host).players.find((pl) => pl.id === targetId)
+      assert(maskedByHost, 'цель в ведущем виде')
+      assert(maskedByHost.character.hobby === null, 'hobby null в ведущем виде')
+      assert(maskedByHost.character.bigInventory === null, 'bigInventory null в ведущем виде')
+
+      await call(targetSocket, 'reveal', { keys: ['hobby', 'bigInventory'] })
+      await waitForView(
+        room,
+        host,
+        (v) => {
+          const pl = v.players.find((p) => p.id === targetId)
+          return Boolean(pl && pl.revealed && pl.revealed.hobby && pl.revealed.bigInventory)
+        },
+        'раскрытие цели'
+      )
+
+      const maskedByGuest2 = view(room, guestSocket).players.find((pl) => pl.id === targetId)
+      assert(maskedByGuest2.character.hobby === full.character.hobby, 'hobby приходит после раскрытия (гость)')
+      assert(
+        maskedByGuest2.character.bigInventory === full.character.bigInventory,
+        'bigInventory приходит после раскрытия (гость)'
+      )
+
+      const maskedByHost2 = view(room, host).players.find((pl) => pl.id === targetId)
+      assert(maskedByHost2.character.hobby === full.character.hobby, 'hobby приходит после раскрытия (ведущий)')
+      assert(
+        maskedByHost2.character.bigInventory === full.character.bigInventory,
+        'bigInventory приходит после раскрытия (ведущий)'
+      )
+      console.log('  ok: регресс секретности hobby/bigInventory')
+    }
+
+    // ---------- регресс: повторный finish_game ----------
+    {
+      await toFinish(room)
+      await assertFail(call(room.host, 'finish_game', {}), 'повторный finish_game отклоняется', 'Игра уже завершена')
+      await ensureLobby(room)
+      console.log('  ok: регресс двойного финиша')
+    }
+
     // ---------- закрытие комнаты ----------
     const closed = new Map()
     const connectedSockets = [...room.sockets.keys()].filter((s) => s.connected)
@@ -1208,6 +1542,8 @@ async function main() {
     )
     joiner.disconnect()
   }
+
+  await testPacksApi()
 
   console.log('\nROUND2_E2E_OK')
   process.exit(0)

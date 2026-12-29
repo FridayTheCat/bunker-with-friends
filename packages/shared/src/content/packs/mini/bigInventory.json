@@ -1,0 +1,82 @@
+[
+  {
+    "id": "dizel-generator",
+    "name": "Mini Дизель-генератор",
+    "description": ""
+  },
+  {
+    "id": "benzogenerator",
+    "name": "Mini Бензогенератор",
+    "description": ""
+  },
+  {
+    "id": "solnechn-e-paneli",
+    "name": "Mini Солнечные панели",
+    "description": ""
+  },
+  {
+    "id": "invertor-i-akkumulyator",
+    "name": "Mini Инвертор и аккумуляторы",
+    "description": ""
+  },
+  {
+    "id": "vetryak-skladnoy",
+    "name": "Mini Ветряк складной",
+    "description": ""
+  },
+  {
+    "id": "motoblok",
+    "name": "Mini Мотоблок",
+    "description": ""
+  },
+  {
+    "id": "tsepnaya-pila",
+    "name": "Mini Цепная пила",
+    "description": ""
+  },
+  {
+    "id": "svarochn-y-apparat",
+    "name": "Mini Сварочный аппарат",
+    "description": ""
+  },
+  {
+    "id": "kompressor",
+    "name": "Mini Компрессор",
+    "description": ""
+  },
+  {
+    "id": "nasos-vodyanoy",
+    "name": "Mini Насос водяной",
+    "description": ""
+  },
+  {
+    "id": "filtr-vod-prom-shlenn-y",
+    "name": "Mini Фильтр воды промышленный",
+    "description": ""
+  },
+  {
+    "id": "kanistr-s-vodoy",
+    "name": "Mini Канистры с водой",
+    "description": ""
+  },
+  {
+    "id": "bochka-dizelya",
+    "name": "Mini Бочка дизеля",
+    "description": ""
+  },
+  {
+    "id": "yaschik-tushenki",
+    "name": "Mini Ящик тушёнки",
+    "description": ""
+  },
+  {
+    "id": "meshok-krup",
+    "name": "Mini Мешок крупы",
+    "description": ""
+  },
+  {
+    "id": "meshok-semyan",
+    "name": "Mini Мешок семян",
+    "description": ""
+  }
+]

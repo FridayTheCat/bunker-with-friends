@@ -1,0 +1,527 @@
+[
+  {
+    "id": "aptechka-b-tovaya",
+    "name": "Аптечка бытовая",
+    "description": ""
+  },
+  {
+    "id": "nozh-ohotnichiy",
+    "name": "Нож охотничий",
+    "description": ""
+  },
+  {
+    "id": "multitul",
+    "name": "Мультитул",
+    "description": ""
+  },
+  {
+    "id": "fonarik",
+    "name": "Фонарик",
+    "description": ""
+  },
+  {
+    "id": "zapas-batareek",
+    "name": "Запас батареек",
+    "description": ""
+  },
+  {
+    "id": "spichki",
+    "name": "Спички",
+    "description": ""
+  },
+  {
+    "id": "zazhigalka",
+    "name": "Зажигалка",
+    "description": ""
+  },
+  {
+    "id": "ognivo",
+    "name": "Огниво",
+    "description": ""
+  },
+  {
+    "id": "verevka-dvadtsat-metrov",
+    "name": "Верёвка двадцать метров",
+    "description": ""
+  },
+  {
+    "id": "parakord",
+    "name": "Паракорд",
+    "description": ""
+  },
+  {
+    "id": "kotelok",
+    "name": "Котелок",
+    "description": ""
+  },
+  {
+    "id": "kruzhka-termos",
+    "name": "Кружка-термос",
+    "description": ""
+  },
+  {
+    "id": "flyaga",
+    "name": "Фляга",
+    "description": ""
+  },
+  {
+    "id": "filtr-dlya-vod",
+    "name": "Фильтр для воды",
+    "description": ""
+  },
+  {
+    "id": "tabletki-dlya-obezzarazhivaniya",
+    "name": "Таблетки для обеззараживания",
+    "description": ""
+  },
+  {
+    "id": "kompas",
+    "name": "Компас",
+    "description": ""
+  },
+  {
+    "id": "karta-mestnosti",
+    "name": "Карта местности",
+    "description": ""
+  },
+  {
+    "id": "bloknot-i-karandashi",
+    "name": "Блокнот и карандаши",
+    "description": ""
+  },
+  {
+    "id": "pauerbank",
+    "name": "Пауэрбанк",
+    "description": ""
+  },
+  {
+    "id": "kabeli-i-perehodniki",
+    "name": "Кабели и переходники",
+    "description": ""
+  },
+  {
+    "id": "radiopriemnik",
+    "name": "Радиоприёмник",
+    "description": ""
+  },
+  {
+    "id": "svistok",
+    "name": "Свисток",
+    "description": ""
+  },
+  {
+    "id": "signalnoe-zerkalo",
+    "name": "Сигнальное зеркало",
+    "description": ""
+  },
+  {
+    "id": "dozhdevik",
+    "name": "Дождевик",
+    "description": ""
+  },
+  {
+    "id": "tepl-e-noski",
+    "name": "Тёплые носки",
+    "description": ""
+  },
+  {
+    "id": "perchatki",
+    "name": "Перчатки",
+    "description": ""
+  },
+  {
+    "id": "shapka",
+    "name": "Шапка",
+    "description": ""
+  },
+  {
+    "id": "respirator",
+    "name": "Респиратор",
+    "description": ""
+  },
+  {
+    "id": "protivogaz",
+    "name": "Противогаз",
+    "description": ""
+  },
+  {
+    "id": "antiseptik",
+    "name": "Антисептик",
+    "description": ""
+  },
+  {
+    "id": "m-lo",
+    "name": "Мыло",
+    "description": ""
+  },
+  {
+    "id": "zubnaya-schetka-i-pasta",
+    "name": "Зубная щётка и паста",
+    "description": ""
+  },
+  {
+    "id": "polotentse-mikrofibra",
+    "name": "Полотенце микрофибра",
+    "description": ""
+  },
+  {
+    "id": "spalnik-kompaktn-y",
+    "name": "Спальник компактный",
+    "description": ""
+  },
+  {
+    "id": "pled",
+    "name": "Плед",
+    "description": ""
+  },
+  {
+    "id": "tent",
+    "name": "Тент",
+    "description": ""
+  },
+  {
+    "id": "skotch",
+    "name": "Скотч",
+    "description": ""
+  },
+  {
+    "id": "izolenta",
+    "name": "Изолента",
+    "description": ""
+  },
+  {
+    "id": "styazhki",
+    "name": "Стяжки",
+    "description": ""
+  },
+  {
+    "id": "igolki-i-nitki",
+    "name": "Иголки и нитки",
+    "description": ""
+  },
+  {
+    "id": "shilo",
+    "name": "Шило",
+    "description": ""
+  },
+  {
+    "id": "napilnik",
+    "name": "Напильник",
+    "description": ""
+  },
+  {
+    "id": "tochiln-y-kamen",
+    "name": "Точильный камень",
+    "description": ""
+  },
+  {
+    "id": "r-bolovn-y-nabor",
+    "name": "Рыболовный набор",
+    "description": ""
+  },
+  {
+    "id": "leska-i-kryuchki",
+    "name": "Леска и крючки",
+    "description": ""
+  },
+  {
+    "id": "semena-ovoschey",
+    "name": "Семена овощей",
+    "description": ""
+  },
+  {
+    "id": "paket-krup",
+    "name": "Пакет крупы",
+    "description": ""
+  },
+  {
+    "id": "tushenka-dve-banki",
+    "name": "Тушёнка две банки",
+    "description": ""
+  },
+  {
+    "id": "shokolad",
+    "name": "Шоколад",
+    "description": ""
+  },
+  {
+    "id": "suhari",
+    "name": "Сухари",
+    "description": ""
+  },
+  {
+    "id": "sol",
+    "name": "Соль",
+    "description": ""
+  },
+  {
+    "id": "sahar",
+    "name": "Сахар",
+    "description": ""
+  },
+  {
+    "id": "chay",
+    "name": "Чай",
+    "description": ""
+  },
+  {
+    "id": "kofe-rastvorim-y",
+    "name": "Кофе растворимый",
+    "description": ""
+  },
+  {
+    "id": "spetsii",
+    "name": "Специи",
+    "description": ""
+  },
+  {
+    "id": "vitamin",
+    "name": "Витамины",
+    "description": ""
+  },
+  {
+    "id": "obezbolivayuschee",
+    "name": "Обезболивающее",
+    "description": ""
+  },
+  {
+    "id": "bint",
+    "name": "Бинты",
+    "description": ""
+  },
+  {
+    "id": "zhgut",
+    "name": "Жгут",
+    "description": ""
+  },
+  {
+    "id": "shprits",
+    "name": "Шприцы",
+    "description": ""
+  },
+  {
+    "id": "ampul-adrenalina",
+    "name": "Ампулы адреналина",
+    "description": ""
+  },
+  {
+    "id": "protivoallergicheskoe",
+    "name": "Противоаллергическое",
+    "description": ""
+  },
+  {
+    "id": "aktivirovann-y-ugol",
+    "name": "Активированный уголь",
+    "description": ""
+  },
+  {
+    "id": "soli-dlya-regidratatsii",
+    "name": "Соли для регидратации",
+    "description": ""
+  },
+  {
+    "id": "kniga-po-v-zhivaniyu",
+    "name": "Книга по выживанию",
+    "description": ""
+  },
+  {
+    "id": "spravochnik-lekarstvenn-h-rasteniy",
+    "name": "Справочник лекарственных растений",
+    "description": ""
+  },
+  {
+    "id": "koloda-kart",
+    "name": "Колода карт",
+    "description": ""
+  },
+  {
+    "id": "shahmat-karmann-e",
+    "name": "Шахматы карманные",
+    "description": ""
+  },
+  {
+    "id": "gubnaya-garmoshka",
+    "name": "Губная гармошка",
+    "description": ""
+  },
+  {
+    "id": "strun-dlya-gitar",
+    "name": "Струны для гитары",
+    "description": ""
+  },
+  {
+    "id": "fotografii-semi",
+    "name": "Фотографии семьи",
+    "description": ""
+  },
+  {
+    "id": "obereg",
+    "name": "Оберег",
+    "description": ""
+  },
+  {
+    "id": "chetki",
+    "name": "Чётки",
+    "description": ""
+  },
+  {
+    "id": "molitvennik",
+    "name": "Молитвенник",
+    "description": ""
+  },
+  {
+    "id": "dnevnik-pustoy",
+    "name": "Дневник пустой",
+    "description": ""
+  },
+  {
+    "id": "ruchka-sharikovaya",
+    "name": "Ручка шариковая",
+    "description": ""
+  },
+  {
+    "id": "marker",
+    "name": "Маркер",
+    "description": ""
+  },
+  {
+    "id": "paket-musorn-e",
+    "name": "Пакеты мусорные",
+    "description": ""
+  },
+  {
+    "id": "paket-s-zip-zamkom",
+    "name": "Пакеты с zip-замком",
+    "description": ""
+  },
+  {
+    "id": "perchatki-rezinov-e",
+    "name": "Перчатки резиновые",
+    "description": ""
+  },
+  {
+    "id": "maski-meditsinskie",
+    "name": "Маски медицинские",
+    "description": ""
+  },
+  {
+    "id": "spirt-meditsinskiy",
+    "name": "Спирт медицинский",
+    "description": ""
+  },
+  {
+    "id": "flyaga-s-samogonom",
+    "name": "Фляга с самогоном",
+    "description": ""
+  },
+  {
+    "id": "sigaret",
+    "name": "Сигареты",
+    "description": ""
+  },
+  {
+    "id": "zhvachka",
+    "name": "Жвачка",
+    "description": ""
+  },
+  {
+    "id": "britva",
+    "name": "Бритва",
+    "description": ""
+  },
+  {
+    "id": "zerkaltse",
+    "name": "Зеркальце",
+    "description": ""
+  },
+  {
+    "id": "rascheska",
+    "name": "Расчёска",
+    "description": ""
+  },
+  {
+    "id": "nozhnits",
+    "name": "Ножницы",
+    "description": ""
+  },
+  {
+    "id": "pintset",
+    "name": "Пинцет",
+    "description": ""
+  },
+  {
+    "id": "prisposoblenie-dlya-udaleniya-kleschey",
+    "name": "Приспособление для удаления клещей",
+    "description": ""
+  },
+  {
+    "id": "repellent",
+    "name": "Репеллент",
+    "description": ""
+  },
+  {
+    "id": "ochki-solntsezaschitn-e",
+    "name": "Очки солнцезащитные",
+    "description": ""
+  },
+  {
+    "id": "binokl-kompaktn-y",
+    "name": "Бинокль компактный",
+    "description": ""
+  },
+  {
+    "id": "lazernaya-ukazka",
+    "name": "Лазерная указка",
+    "description": ""
+  },
+  {
+    "id": "svechi",
+    "name": "Свечи",
+    "description": ""
+  },
+  {
+    "id": "suhoe-goryuchee",
+    "name": "Сухое горючее",
+    "description": ""
+  },
+  {
+    "id": "skladnaya-pila",
+    "name": "Складная пила",
+    "description": ""
+  },
+  {
+    "id": "toporik",
+    "name": "Топорик",
+    "description": ""
+  },
+  {
+    "id": "lopata-sapernaya",
+    "name": "Лопата сапёрная",
+    "description": ""
+  },
+  {
+    "id": "gvozdi-i-skob",
+    "name": "Гвозди и скобы",
+    "description": ""
+  },
+  {
+    "id": "provoloka",
+    "name": "Проволока",
+    "description": ""
+  },
+  {
+    "id": "magnit",
+    "name": "Магнит",
+    "description": ""
+  },
+  {
+    "id": "udochka-skladnaya",
+    "name": "Удочка складная",
+    "description": ""
+  },
+  {
+    "id": "spasatelnoe-odeyalo",
+    "name": "Спасательное одеяло",
+    "description": ""
+  }
+]

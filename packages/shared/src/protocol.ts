@@ -55,7 +55,8 @@ export type SaveNoteInput = z.infer<typeof SaveNoteSchema>
 export const UpdateSettingsSchema = z.object({
   settings: z.object({
     minPlayers: z.number().int().min(4).max(15).optional(),
-    catastropheId: z.string().nullable().optional()
+    catastropheId: z.string().nullable().optional(),
+    packId: z.string().optional()
   })
 })
 export type UpdateSettingsInput = z.infer<typeof UpdateSettingsSchema>
@@ -123,5 +124,6 @@ export type ServerToClientEvents = {
 
 export const DEFAULT_SETTINGS: RoomSettings = {
   minPlayers: 6,
-  catastropheId: null
+  catastropheId: null,
+  packId: 'base'
 }

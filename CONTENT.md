@@ -1,6 +1,6 @@
 # Контент и разнообразие — Bunker
 
-Все контент-пулы и генератор — в `packages/shared/src/rules.ts`, а `PROFESSIONS` — в `packages/shared/src/professions.ts`. Этот файл — справочник: размеры пулов, модель профессий, тематическая связка «катаклизм → бункер», семантика сроков.
+Весь игровой контент (профессии, хобби, фобии, диагнозы, черты, бункер, катаклизмы и т.д.) вынесен в JSON-паки в `packages/shared/src/content/packs/`. Этот файл — справочник по механике и размерам пулов; сами пулы живут в JSON-паках, а код (`rules.ts`, `professions.ts`) собирается из `BASE_PACK` при загрузке модуля.
 
 ## Пулы: размеры
 
@@ -41,11 +41,12 @@
 Пулы используются для случайной генерации. Для `trait`, `backpack`, `fact`, `bigInventory` ведущий может вручную задать произвольный текст без проверки справочника и уникальности. Для `profession`, `hobby`, `phobia`, `health` ручное добавление текстом не проверяет уникальность между игроками, но проверяет справочник/формат (профессия, хобби, фобия, диагноз и степень болезни должны быть из пулов). Уникальность относится только к случайному выбору, ручное добавление допускает повтор.
 
 
+
 ## Модель профессий
 
 `Character.professions: ProfessionEntry[] {entryId, professionId, experienceMonths}` — у игрока 0, 1 или несколько профессий. Способность профессии вычисляется на лету через `getProfessionAbility(professionId, experienceMonths)` и полем не хранится.
 
-`PROFESSIONS` — объекты `{id, name, abilities}` в `packages/shared/src/professions.ts` (154 шт.). `id` — стабильный слаг-транслитерация. `abilities` — `Partial<Record<AbilityTier, ProfessionAbility>>` с заглушками `тестовое название - {профессия}` / `тестовое описание - {метка градации}`. Реальный контент заполняется позже.
+`PROFESSIONS` — производен от `BASE_PACK.professions`, массив объектов `{id, name, abilities}` (154 шт.). `id` — стабильный слаг-транслитерация. `abilities` — `Partial<Record<AbilityTier, ProfessionAbility>>` с заглушками `тестовое название - {профессия}` / `тестовое описание - {метка градации}`. Реальный контент заполняется позже.
 
 Градации стажа (`experienceLabel`):
 - Новичок — 1–3 месяцев (способности нет)
@@ -121,6 +122,85 @@
 4. выводится строка в той же единице, что и у катаклизма: месяцы → «N месяцев/месяца/месяц»; годы → целое «N год/года/лет» или диапазон для дробного («2-3 года»).
 
 Если `catastropheId` не передан/не найден, используется дефолтное окно «6-12 месяцев». `food`/`foodNote` генерируются как раньше и не зависят от автономности.
+
+## JSON-паки контента
+
+Весь игровой контент (профессии, хобби, фобии, диагнозы, черты, бункер, катаклизмы и т.д.) вынесен из кода в JSON-паки в `packages/shared/src/content/packs/`. На этом этапе есть два пака — `base` и `mini`. Код в `packages/shared/src/rules.ts` и `packages/shared/src/professions.ts` больше не содержит захардкоженных пулов; он производен от объекта `BASE_PACK`, который собирается из JSON при загрузке модуля.
+
+Каждый пак расположен в отдельной папке под `packages/shared/src/content/packs/<id>/`:
+
+- `pack.json` — `{ id, version, name }`
+- `professions.json` — массив `{ id, name, description?, abilities: { amateur?, experienced?, professional?, expert? } }`
+- `specialCards.json` — массив `{ id, name, description, voteAffecting }`
+- `catastrophes.json` — массив `{ id, name, description, surfaceDanger, survivalRate, stayDuration }`
+- `traits.json`, `hobbies.json`, `phobias.json`, `diagnoses.json`, `orientations.json`, `builds.json`, `bigInventory.json`, `backpack.json`, `facts.json` — массив `{ id, name, description? }`
+- `bunker.json` — `{ locations, contents, features, preferredContents: { <catastropheId>: [<contentName>] }`
+
+`id` существующих сущностей (профессии, спецкарты, катаклизмы) сохранены точно как раньше — на них ссылаются сохранённые персонажи и тесты. Для остальных секций `id` генерируются слагификацией названий (переиспользуется `slugify` из `scripts/gen-profession-placeholders.mjs`).
+
+## Реестр паков
+
+В `packages/shared/src/packs/index.ts` статический реестр в памяти:
+
+- `BASE_PACK`, `BASE_PACK_ID` — базовый пак и его id (`'base'`)
+- `getPack(id)` — вернуть пак по id, бросает `Error('Пак не найден')` при неизвестном id
+- `hasPack(id)` — проверить наличие пака
+- `listPacks()` — список всех зарегистрированных паков
+- `registerPack(pack)` — зарегистрировать пак с валидацией
+
+Все синхронно, без чтения диска и сети. В shared нет `fs`/`path`/`process`/`require`/динамического `import()`.
+
+mini — демонстрационный пак для проверки протаскивания паков, в UI выбора пака пока не участвует. Реестр засеивается обоими паками (`base` и `mini`) при загрузке модуля.
+
+## Валидация
+
+`packages/shared/src/packs/validate.ts` — `validatePack(pack): ValidationError[]`. Проверяет:
+
+- уникальность id внутри каждой секции
+- `name` не пустой и не содержит `, ` (списки склеиваются/разбираются через `splitList`/`joinList`)
+- у `hobbies`/`phobias`/`diagnoses` `name` не содержит `(` и `)`
+- `abilities`: только ключи `amateur/experienced/professional/expert`, у каждой `name` и `description`
+- `preferredContents` ссылается на существующий id катаклизма и существующие имена содержимого бункера
+- размеры пулов достаточны для 15 человек: профессии/хобби/крупный инвентарь ≥ 15
+- `survivalRate` — число, `stayDuration` парсится форматом `parseStayWindow`
+
+Команда `npm run content:validate` валидирует все паки в `packages/shared/src/content/packs/*`.
+
+## Пак-параметр в генераторах
+
+Контент-потребляющие функции принимают пак явным параметром со значением по умолчанию `BASE_PACK`:
+
+- `rules.ts`: `generateCharacter`, `generateCatastrophe`, `generateBunker`, `randomizeCharacteristic`, `randomCharacteristicValue`, `randomDiagnosisValue`, `generateHealthElements`, `regenerateHealth`, `getProfessionAbility`, `getEntryAbility`
+- `professions.ts`: `getProfessionById`, `getProfessionByName`
+- `professionOps.ts`: `pickFreeProfession`, `pickFreeHobby`, `pickFreeBigInventory`, `findProfession`, `parseProfessionInput`
+
+В `game.ts` пак резолвится один раз по `settings.packId` (дефолт `'base'`) и протаскивается во все вызовы. `update_settings` принимает `packId`; неизвестный id → ошибка `'Пак не найден'`; при смене пака перегенерируются катастрофа и бункер. Если закреплённая `catastropheId` отсутствует в новом паке — открепляется (`null`), генерируется случайная, записывается в журнал.
+
+## Обратная совместимость
+
+Старые константы (`PROFESSIONS`, `HOBBIES`, `PHOBIAS`, `DIAGNOSES`, `TRAITS`, `ORIENTATIONS`, `BUILDS`, `BIG_INVENTORY`, `BACKPACK`, `FACTS`, `SPECIAL_CARDS`, `CATASTROPHES`, `BUNKER_LOCATIONS`, `BUNKER_CONTENTS`, `BUNKER_FEATURES`, `BUNKER_PREFERRED_CONTENTS`, `ALL_HEALTH_OPTIONS`) остаются экспортами, но становятся производными от `BASE_PACK`. Типы и сигнатуры публичных функций не меняются.
+
+## Формат и порядок
+
+Порядок элементов в JSON-массивах сохранён именно как в исходных константах — на нём завязан `randomPick`. Строки байт-в-байт, включая `ё`/`е`, регистр, пробелы.
+
+Скрипт `scripts/extract-content-pack.mjs` механически читает текущие константы из shared и пишет JSON без потерь. Скрипт оставлен в репо для сверки/перегенерации, в сборку не включается.
+
+## Скрипты
+
+- `scripts/extract-content-pack.mjs` — извлечь base-пак из кода в JSON
+- `scripts/validate-content.mjs` — валидировать все паки (`npm run content:validate`)
+- `scripts/check.mjs` — `lint → format:check → content:validate → build`
+
+## Что осталось на этап 2
+
+- UI выбора пака
+- Доставка пака клиенту по state/API
+- Описания и тултипы (поле `description` в схеме уже есть — задел)
+- События раундов (секция `events` в паке — задел)
+- Snapshot-restore (пак в снапшоте обязателен)
+- Объединение двух реализаций `randomizeCharacteristic`
+- Изменение модели персонажа и парсинга строк
 
 ## Проверка
 

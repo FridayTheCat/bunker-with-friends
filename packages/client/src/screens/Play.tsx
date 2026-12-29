@@ -84,7 +84,8 @@ function PlayView({ view }: { view: PlayerView }) {
     .filter(Boolean) as typeof view.players
   if (allPlayers.length === 0 && me) allPlayers.push(me)
   const speaker = allPlayers.find((p) => p.id === view.currentSpeakerId)
-  const canAct = me.status === 'alive' && view.started && !view.finished && !me._voteBanned
+  const canReveal = me.status === 'alive' && view.started && !view.finished
+  const canVote = canReveal && !me._voteBanned
   const revealedKeys = (Object.keys(me.revealed) as (keyof RevealedFlags)[]).filter((k) => me.revealed[k])
 
   const isRevealed = (key: keyof RevealedFlags) => !!view.me.revealed[key]
@@ -98,7 +99,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const toggleReveal = (key: keyof RevealedFlags) => {
     setError('')
-    if (!canAct) return
+    if (!canReveal) return
     if (isRevealed(key)) {
       socket.emit('hide_reveal', { keys: [key] }, (res: any) => {
         if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия характеристик')
@@ -112,7 +113,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const hideAllRevealed = () => {
     setError('')
-    if (!canAct) return
+    if (!canReveal) return
     const toHide = tableKeys.filter((k) => me.revealed[k])
     if (toHide.length === 0) return
     socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
@@ -122,7 +123,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const revealAll = () => {
     setError('')
-    if (!canAct) return
+    if (!canReveal) return
     const hidden = tableKeys.filter((k) => {
       if (me.revealed[k]) return false
       if (k === 'professionAbility') {
@@ -139,7 +140,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const revealAllSpecial = () => {
     setError('')
-    if (!canAct) return
+    if (!canReveal) return
     const hidden = specialKeys.filter((k) => !me.revealed[k])
     if (hidden.length === 0) return
     socket.emit('reveal', { keys: hidden }, (res: any) => {
@@ -149,7 +150,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const hideAllRevealedSpecial = () => {
     setError('')
-    if (!canAct || specialKeys.length === 0) return
+    if (!canReveal || specialKeys.length === 0) return
     const toHide = specialKeys.filter((k) => me.revealed[k])
     if (toHide.length === 0) return
     socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
@@ -159,7 +160,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const revealAllAbilities = () => {
     setError('')
-    if (!canAct) return
+    if (!canReveal) return
     const hidden = abilityKeys.filter((k) => !me.revealed[k])
     if (hidden.length === 0) return
     socket.emit('reveal', { keys: hidden }, (res: any) => {
@@ -169,7 +170,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const hideAllAbilities = () => {
     setError('')
-    if (!canAct || abilityKeys.length === 0) return
+    if (!canReveal || abilityKeys.length === 0) return
     const toHide = abilityKeys.filter((k) => me.revealed[k])
     if (toHide.length === 0) return
     socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
@@ -193,7 +194,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const handleVote = (targetId: string) => {
     setError('')
-    if (!canAct) return
+    if (!canVote) return
     socket.emit('vote', { targetId }, (res: any) => {
       if (!res?.ok) setError(res?.error ?? 'Ошибка голоса')
     })
@@ -371,7 +372,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   {view.votedCount} из {view.eligibleVoters} голосуют. Воздержались:{' '}
                   {Math.max(0, view.eligibleVoters - view.votedCount)}. Голосовать за себя нельзя.
                 </p>
-                {!canAct && (
+                {!canVote && (
                   <div className="mb-3 rounded border border-slate-700 bg-slate-800/30 p-2 text-xs text-slate-400">
                     {me._voteBanned
                       ? 'Вам запрещено голосовать в данном голосовании.'
@@ -386,7 +387,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   {aliveOthers.map((p) => (
                     <button
                       key={p.id}
-                      disabled={!canAct}
+                      disabled={!canVote}
                       className={`w-full text-left px-3 py-2 rounded border ${me.voteTarget === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'bg-[#0b0f14]/50 border-slate-800 text-slate-200 hover:border-slate-600'}`}
                       onClick={() => handleVote(p.id)}
                     >
@@ -481,7 +482,7 @@ function PlayView({ view }: { view: PlayerView }) {
               <span className="text-[10px] text-slate-500">
                 Раскрыто: {tableKeys.filter((k) => me.revealed[k]).length}/{tableKeys.length}
               </span>
-              {canAct && tableKeys.some((k) => !me.revealed[k]) && (
+              {canReveal && tableKeys.some((k) => !me.revealed[k]) && (
                 <button
                   onClick={revealAll}
                   className="px-2 py-0.5 text-[11px] border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
@@ -489,7 +490,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   Раскрыть всё
                 </button>
               )}
-              {canAct && tableKeys.some((k) => me.revealed[k]) && (
+              {canReveal && tableKeys.some((k) => me.revealed[k]) && (
                 <button
                   onClick={hideAllRevealed}
                   className="px-2 py-0.5 text-[11px] border border-slate-600 rounded text-slate-300 hover:border-acid-500"
@@ -517,7 +518,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   >
                     <span className="w-24 shrink-0 text-[11px] text-slate-500 mono">{labels[k]}:</span>
                     <span className="flex-1 text-sm text-slate-200 break-words">{displayVal}</span>
-                    {canAct && (
+                    {canReveal && (
                       <button
                         disabled={disabledReveal}
                         className="shrink-0 px-2 py-0.5 text-xs border border-slate-600 rounded text-slate-300 hover:border-acid-500 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -548,7 +549,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   Раскрыто: {abilityKeys.filter((k) => me.revealed[k as keyof RevealedFlags]).length}/
                   {abilityKeys.length}
                 </span>
-                {canAct && abilityKeys.some((k) => !me.revealed[k]) && (
+                {canReveal && abilityKeys.some((k) => !me.revealed[k]) && (
                   <button
                     onClick={revealAllAbilities}
                     className="px-2 py-0.5 text-[11px] border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
@@ -556,7 +557,7 @@ function PlayView({ view }: { view: PlayerView }) {
                     Раскрыть всё
                   </button>
                 )}
-                {canAct && abilityKeys.some((k) => me.revealed[k]) && (
+                {canReveal && abilityKeys.some((k) => me.revealed[k]) && (
                   <button
                     onClick={hideAllAbilities}
                     className="px-2 py-0.5 text-[11px] border border-slate-600 rounded text-slate-300 hover:border-acid-500"
@@ -575,7 +576,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   <div key={k} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-orange-400 text-sm font-bold">{specialLabels[k]}</span>
-                      {canAct && (
+                      {canReveal && (
                         <button
                           className="px-2 py-0.5 text-xs border border-slate-600 rounded text-slate-300 hover:border-acid-500"
                           onClick={() => toggleReveal(k)}
@@ -607,7 +608,7 @@ function PlayView({ view }: { view: PlayerView }) {
                       <span className="text-[11px] text-slate-500">
                         {profName} ({tierLabel})
                       </span>
-                      {canAct && (
+                      {canReveal && (
                         <button
                           disabled={isEmpty}
                           className="px-2 py-0.5 text-xs border border-slate-600 rounded text-slate-300 hover:border-acid-500 disabled:opacity-40 disabled:cursor-not-allowed"

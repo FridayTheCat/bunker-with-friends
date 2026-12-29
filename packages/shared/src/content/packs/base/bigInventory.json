@@ -1,0 +1,577 @@
+[
+  {
+    "id": "dizel-generator",
+    "name": "Дизель-генератор",
+    "description": ""
+  },
+  {
+    "id": "benzogenerator",
+    "name": "Бензогенератор",
+    "description": ""
+  },
+  {
+    "id": "solnechn-e-paneli",
+    "name": "Солнечные панели",
+    "description": ""
+  },
+  {
+    "id": "invertor-i-akkumulyator",
+    "name": "Инвертор и аккумуляторы",
+    "description": ""
+  },
+  {
+    "id": "vetryak-skladnoy",
+    "name": "Ветряк складной",
+    "description": ""
+  },
+  {
+    "id": "motoblok",
+    "name": "Мотоблок",
+    "description": ""
+  },
+  {
+    "id": "tsepnaya-pila",
+    "name": "Цепная пила",
+    "description": ""
+  },
+  {
+    "id": "svarochn-y-apparat",
+    "name": "Сварочный аппарат",
+    "description": ""
+  },
+  {
+    "id": "kompressor",
+    "name": "Компрессор",
+    "description": ""
+  },
+  {
+    "id": "nasos-vodyanoy",
+    "name": "Насос водяной",
+    "description": ""
+  },
+  {
+    "id": "filtr-vod-prom-shlenn-y",
+    "name": "Фильтр воды промышленный",
+    "description": ""
+  },
+  {
+    "id": "kanistr-s-vodoy",
+    "name": "Канистры с водой",
+    "description": ""
+  },
+  {
+    "id": "bochka-dizelya",
+    "name": "Бочка дизеля",
+    "description": ""
+  },
+  {
+    "id": "yaschik-tushenki",
+    "name": "Ящик тушёнки",
+    "description": ""
+  },
+  {
+    "id": "meshok-krup",
+    "name": "Мешок крупы",
+    "description": ""
+  },
+  {
+    "id": "meshok-semyan",
+    "name": "Мешок семян",
+    "description": ""
+  },
+  {
+    "id": "nabor-instrumentov-mehanika",
+    "name": "Набор инструментов механика",
+    "description": ""
+  },
+  {
+    "id": "verstak-s-tiskami",
+    "name": "Верстак с тисками",
+    "description": ""
+  },
+  {
+    "id": "shveynaya-mashinka",
+    "name": "Швейная машинка",
+    "description": ""
+  },
+  {
+    "id": "goncharn-y-krug",
+    "name": "Гончарный круг",
+    "description": ""
+  },
+  {
+    "id": "kuznechn-y-gorn",
+    "name": "Кузнечный горн",
+    "description": ""
+  },
+  {
+    "id": "trenoga-i-kotel",
+    "name": "Тренога и котёл",
+    "description": ""
+  },
+  {
+    "id": "pohodnaya-kuhnya",
+    "name": "Походная кухня",
+    "description": ""
+  },
+  {
+    "id": "koptilnya",
+    "name": "Коптильня",
+    "description": ""
+  },
+  {
+    "id": "sushilka-dlya-ovoschey",
+    "name": "Сушилка для овощей",
+    "description": ""
+  },
+  {
+    "id": "holodilnik-avtomobiln-y",
+    "name": "Холодильник автомобильный",
+    "description": ""
+  },
+  {
+    "id": "moroziln-y-lar",
+    "name": "Морозильный ларь",
+    "description": ""
+  },
+  {
+    "id": "palatka-shestimestnaya",
+    "name": "Палатка шестиместная",
+    "description": ""
+  },
+  {
+    "id": "spaln-e-meshki-chet-re-shtuki",
+    "name": "Спальные мешки четыре штуки",
+    "description": ""
+  },
+  {
+    "id": "naduvnaya-lodka",
+    "name": "Надувная лодка",
+    "description": ""
+  },
+  {
+    "id": "vesla-i-zhilet",
+    "name": "Вёсла и жилеты",
+    "description": ""
+  },
+  {
+    "id": "r-bolovn-e-seti",
+    "name": "Рыболовные сети",
+    "description": ""
+  },
+  {
+    "id": "ohotniche-ruzhe-i-patron",
+    "name": "Охотничье ружьё и патроны",
+    "description": ""
+  },
+  {
+    "id": "arbalet-i-bolt",
+    "name": "Арбалет и болты",
+    "description": ""
+  },
+  {
+    "id": "luk-i-strel",
+    "name": "Лук и стрелы",
+    "description": ""
+  },
+  {
+    "id": "yaschik-patronov",
+    "name": "Ящик патронов",
+    "description": ""
+  },
+  {
+    "id": "aptechka-hirurgicheskaya",
+    "name": "Аптечка хирургическая",
+    "description": ""
+  },
+  {
+    "id": "defibrillyator",
+    "name": "Дефибриллятор",
+    "description": ""
+  },
+  {
+    "id": "kislorodn-y-kontsentrator",
+    "name": "Кислородный концентратор",
+    "description": ""
+  },
+  {
+    "id": "nebulayzer",
+    "name": "Небулайзер",
+    "description": ""
+  },
+  {
+    "id": "stomatologicheskiy-nabor",
+    "name": "Стоматологический набор",
+    "description": ""
+  },
+  {
+    "id": "veterinarn-y-nabor",
+    "name": "Ветеринарный набор",
+    "description": ""
+  },
+  {
+    "id": "protivogaz-pyat-shtuk",
+    "name": "Противогазы пять штук",
+    "description": ""
+  },
+  {
+    "id": "respirator-yaschik",
+    "name": "Респираторы ящик",
+    "description": ""
+  },
+  {
+    "id": "ognetushiteli-tri-shtuki",
+    "name": "Огнетушители три штуки",
+    "description": ""
+  },
+  {
+    "id": "teplovizor",
+    "name": "Тепловизор",
+    "description": ""
+  },
+  {
+    "id": "pribor-nochnogo-videniya",
+    "name": "Прибор ночного видения",
+    "description": ""
+  },
+  {
+    "id": "radiostantsiya-dalnyaya",
+    "name": "Радиостанция дальняя",
+    "description": ""
+  },
+  {
+    "id": "antenna-i-machta",
+    "name": "Антенна и мачта",
+    "description": ""
+  },
+  {
+    "id": "sputnikov-y-telefon",
+    "name": "Спутниковый телефон",
+    "description": ""
+  },
+  {
+    "id": "noutbuk-s-oflayn-kartami",
+    "name": "Ноутбук с офлайн-картами",
+    "description": ""
+  },
+  {
+    "id": "server-s-oflayn-vikipediey",
+    "name": "Сервер с офлайн-википедией",
+    "description": ""
+  },
+  {
+    "id": "proektor-i-ekran",
+    "name": "Проектор и экран",
+    "description": ""
+  },
+  {
+    "id": "biblioteka-v-zhivalschika",
+    "name": "Библиотека выживальщика",
+    "description": ""
+  },
+  {
+    "id": "zhestkiy-disk-s-filmami",
+    "name": "Жёсткий диск с фильмами",
+    "description": ""
+  },
+  {
+    "id": "gitara-i-strun",
+    "name": "Гитара и струны",
+    "description": ""
+  },
+  {
+    "id": "akkordeon",
+    "name": "Аккордеон",
+    "description": ""
+  },
+  {
+    "id": "trenazher-velogenerator",
+    "name": "Тренажёр-велогенератор",
+    "description": ""
+  },
+  {
+    "id": "begovaya-dorozhka",
+    "name": "Беговая дорожка",
+    "description": ""
+  },
+  {
+    "id": "bokserskaya-grusha",
+    "name": "Боксёрская груша",
+    "description": ""
+  },
+  {
+    "id": "nabor-ganteley",
+    "name": "Набор гантелей",
+    "description": ""
+  },
+  {
+    "id": "kovriki-dlya-yogi",
+    "name": "Коврики для йоги",
+    "description": ""
+  },
+  {
+    "id": "nastoln-e-igr-yaschik",
+    "name": "Настольные игры ящик",
+    "description": ""
+  },
+  {
+    "id": "tkatskiy-stanok",
+    "name": "Ткацкий станок",
+    "description": ""
+  },
+  {
+    "id": "pchelin-e-ulya-dva",
+    "name": "Пчелиные улья два",
+    "description": ""
+  },
+  {
+    "id": "inkubator-dlya-yaits",
+    "name": "Инкубатор для яиц",
+    "description": ""
+  },
+  {
+    "id": "kletka-s-krolikami",
+    "name": "Клетка с кроликами",
+    "description": ""
+  },
+  {
+    "id": "perenoska-s-kurami",
+    "name": "Переноска с курами",
+    "description": ""
+  },
+  {
+    "id": "koza-na-privyazi",
+    "name": "Коза на привязи",
+    "description": ""
+  },
+  {
+    "id": "sluzhebnaya-sobaka",
+    "name": "Служебная собака",
+    "description": ""
+  },
+  {
+    "id": "koshka-v-perenoske",
+    "name": "Кошка в переноске",
+    "description": ""
+  },
+  {
+    "id": "semennoy-fond-yaschik",
+    "name": "Семенной фонд ящик",
+    "description": ""
+  },
+  {
+    "id": "teplitsa-plenochnaya",
+    "name": "Теплица плёночная",
+    "description": ""
+  },
+  {
+    "id": "gidroponnaya-ustanovka",
+    "name": "Гидропонная установка",
+    "description": ""
+  },
+  {
+    "id": "komposter",
+    "name": "Компостер",
+    "description": ""
+  },
+  {
+    "id": "biotualet",
+    "name": "Биотуалет",
+    "description": ""
+  },
+  {
+    "id": "dush-pohodn-y",
+    "name": "Душ походный",
+    "description": ""
+  },
+  {
+    "id": "portativnaya-stiralnaya-mashinka",
+    "name": "Портативная стиральная машинка",
+    "description": ""
+  },
+  {
+    "id": "obogrevatel-maslyan-y",
+    "name": "Обогреватель масляный",
+    "description": ""
+  },
+  {
+    "id": "teplovaya-pushka",
+    "name": "Тепловая пушка",
+    "description": ""
+  },
+  {
+    "id": "burzhuyka-i-truba",
+    "name": "Буржуйка и труба",
+    "description": ""
+  },
+  {
+    "id": "ugol-meshok",
+    "name": "Уголь мешок",
+    "description": ""
+  },
+  {
+    "id": "drova-vyazanka",
+    "name": "Дрова вязанка",
+    "description": ""
+  },
+  {
+    "id": "gazov-e-ballon-dva",
+    "name": "Газовые баллоны два",
+    "description": ""
+  },
+  {
+    "id": "samogonn-y-apparat",
+    "name": "Самогонный аппарат",
+    "description": ""
+  },
+  {
+    "id": "pivovarnya-domashnyaya",
+    "name": "Пивоварня домашняя",
+    "description": ""
+  },
+  {
+    "id": "s-rovarnya-mini",
+    "name": "Сыроварня мини",
+    "description": ""
+  },
+  {
+    "id": "melnitsa-ruchnaya",
+    "name": "Мельница ручная",
+    "description": ""
+  },
+  {
+    "id": "kruporushka",
+    "name": "Крупорушка",
+    "description": ""
+  },
+  {
+    "id": "masloboyka",
+    "name": "Маслобойка",
+    "description": ""
+  },
+  {
+    "id": "sokov-zhimalka",
+    "name": "Соковыжималка",
+    "description": ""
+  },
+  {
+    "id": "myasorubka-ruchnaya",
+    "name": "Мясорубка ручная",
+    "description": ""
+  },
+  {
+    "id": "testomes",
+    "name": "Тестомес",
+    "description": ""
+  },
+  {
+    "id": "hlebopechka",
+    "name": "Хлебопечка",
+    "description": ""
+  },
+  {
+    "id": "vafelnitsa",
+    "name": "Вафельница",
+    "description": ""
+  },
+  {
+    "id": "morozhenitsa",
+    "name": "Мороженица",
+    "description": ""
+  },
+  {
+    "id": "kofemashina",
+    "name": "Кофемашина",
+    "description": ""
+  },
+  {
+    "id": "nabor-dlya-chaynoy-tseremonii",
+    "name": "Набор для чайной церемонии",
+    "description": ""
+  },
+  {
+    "id": "kalyan",
+    "name": "Кальян",
+    "description": ""
+  },
+  {
+    "id": "disko-shar",
+    "name": "Диско-шар",
+    "description": ""
+  },
+  {
+    "id": "karaoke-sistema",
+    "name": "Караоке-система",
+    "description": ""
+  },
+  {
+    "id": "igrovaya-pristavka",
+    "name": "Игровая приставка",
+    "description": ""
+  },
+  {
+    "id": "vr-shlem",
+    "name": "VR-шлем",
+    "description": ""
+  },
+  {
+    "id": "dron-s-kameroy",
+    "name": "Дрон с камерой",
+    "description": ""
+  },
+  {
+    "id": "metalloiskatel",
+    "name": "Металлоискатель",
+    "description": ""
+  },
+  {
+    "id": "georadar",
+    "name": "Георадар",
+    "description": ""
+  },
+  {
+    "id": "seysmograf-portativn-y",
+    "name": "Сейсмограф портативный",
+    "description": ""
+  },
+  {
+    "id": "meteostantsiya",
+    "name": "Метеостанция",
+    "description": ""
+  },
+  {
+    "id": "laboratorn-y-mikroskop",
+    "name": "Лабораторный микроскоп",
+    "description": ""
+  },
+  {
+    "id": "tsentrifuga",
+    "name": "Центрифуга",
+    "description": ""
+  },
+  {
+    "id": "avtoklav",
+    "name": "Автоклав",
+    "description": ""
+  },
+  {
+    "id": "suhozharovoy-shkaf",
+    "name": "Сухожаровой шкаф",
+    "description": ""
+  },
+  {
+    "id": "nabor-reaktivov",
+    "name": "Набор реактивов",
+    "description": ""
+  },
+  {
+    "id": "dozimetr",
+    "name": "Дозиметр",
+    "description": ""
+  },
+  {
+    "id": "gazoanalizator",
+    "name": "Газоанализатор",
+    "description": ""
+  }
+]

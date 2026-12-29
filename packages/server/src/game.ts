@@ -18,7 +18,6 @@ import {
   newRevealedFlags,
   generateCharacter,
   randomPick,
-  PROFESSIONS,
   experienceLabel,
   generateCatastrophe,
   generateBunker,
@@ -59,8 +58,12 @@ import {
   regenerateHealth,
   randomExperienceMonths,
   randomHobbyLevel,
-  randomExperienceMonthsDifferent
+  randomExperienceMonthsDifferent,
+  type Pack,
+  BASE_PACK,
+  getPack
 } from '@bunker/shared'
+
 import { RoomManager } from './room'
 import {
   usedProfessionIds,
@@ -82,6 +85,11 @@ const findSpecialCardByName = (query: string) => {
     if (normText(c.name) === q || normText(c.id) === q) return c
   }
   return null
+}
+
+function packFor(room: Room): Pack {
+  const pack = room.settings.packId ? getPack(room.settings.packId) : null
+  return pack ?? BASE_PACK
 }
 
 type CharKey = keyof ReturnType<typeof newRevealedFlags>
@@ -112,11 +120,11 @@ export class GameEngine {
 
     for (let i = 0; i < N; i++) {
       const forceHealth = healthyIndices.has(i) ? 'healthy' : 'diagnosis'
-      alive[i].character = generateCharacter(used, forceHealth)
+      alive[i].character = generateCharacter(used, forceHealth, packFor(room))
       alive[i].revealed = newRevealedFlags()
       alive[i].status = 'alive'
       if (alive[i].character)
-        alive[i].revealed = syncRevealed(alive[i].character as any, alive[i].revealed as any) as any
+        alive[i].revealed = syncRevealed(alive[i].character as any, alive[i].revealed as any, packFor(room)) as any
       alive[i].voteTarget = null
       alive[i].cardsUsed = []
       alive[i].notes = alive[i].notes || ''
@@ -157,7 +165,8 @@ export class GameEngine {
         const entryId = k.slice('professionAbility:'.length)
         const entry = (player.character as any).professions?.find((e: any) => e.entryId === entryId)
         if (!entry) throw new Error('Характеристика не найдена')
-        const ab = getProfessionAbility(entry.professionId, entry.experienceMonths)
+        const pack = packFor(room)
+        const ab = getProfessionAbility(entry.professionId, entry.experienceMonths, pack)
         if (!ab) throw new Error('Способность недоступна при текущем стаже')
         valid.push(k)
         continue
@@ -279,7 +288,7 @@ export class GameEngine {
           flags['professionAbility:' + e.entryId] = true
         }
       }
-      p.revealed = syncRevealed(p.character as any, p.revealed as any) as any
+      p.revealed = syncRevealed(p.character as any, p.revealed as any, packFor(room)) as any
     }
 
     this.rm.log(room, hostId, 'Финал игры', `Выжили: ${alive.map((a) => a.name).join(', ')}`)
@@ -332,12 +341,13 @@ export class GameEngine {
     const alive = players.filter((p) => p.status === 'alive')
     room.seats = seatsFor(alive.length)
 
+    const pack = packFor(room)
     if (room.settings.catastropheId) {
-      room.catastrophe = generateCatastrophe(room.settings.catastropheId)
+      room.catastrophe = generateCatastrophe(room.settings.catastropheId, pack)
     } else {
-      room.catastrophe = generateCatastrophe()
+      room.catastrophe = generateCatastrophe(undefined, pack)
     }
-    room.bunker = generateBunker(undefined, room.catastrophe.id)
+    room.bunker = generateBunker(undefined, pack, room.catastrophe.id)
 
     room.log = []
     this.rm.log(room, hostId, 'Новая игра', 'Ведущий запустил новую игру в той же комнате')
@@ -447,21 +457,22 @@ export class GameEngine {
     const p = room.players.get(playerId)
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден')
     const ch = p.character as any
+    const pack = packFor(room)
 
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
     if (key.startsWith('professionAbility:')) throw new Error('Возможность профессии вычисляется из профессии и стажа')
     if (key === 'profession') {
       if (!value || value.trim() === '') throw new Error('Укажите профессию')
-      const parsed = parseProfessionInput(value)
+      const parsed = parseProfessionInput(value, pack)
       const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id))
       for (const x of parsed) {
         if (used.has(x.professionId))
           throw new Error(
-            `Профессия „${getProfessionById(x.professionId)?.name ?? x.professionId}“ уже занята другим игроком`
+            `Профессия „${getProfessionById(x.professionId, pack)?.name ?? x.professionId}“ уже занята другим игроком`
           )
       }
       ch.professions = parsed.map((x: any) => makeEntry(x.professionId, x.months))
-      p.revealed = syncRevealed(ch, p.revealed) as any
+      p.revealed = syncRevealed(ch, p.revealed, pack) as any
     } else if (key === 'hobby' || key === 'phobia') {
       const parts = splitList(value).filter(Boolean)
       if (parts.length === 0) throw new Error(`Укажите ${key}`)
@@ -512,7 +523,7 @@ export class GameEngine {
         if (applyIdx === -1 || i === applyIdx) return { ...e, experienceMonths: applyMonths }
         return e
       })
-      p.revealed = syncRevealed(ch, p.revealed) as any
+      p.revealed = syncRevealed(ch, p.revealed, pack) as any
     } else if (key === 'степень болезни') {
       const sev = value as HealthSeverity
       if (!HEALTH_SEVERITIES.includes(sev)) throw new Error(`Степень „${sev}“ некорректна`)
@@ -578,15 +589,16 @@ export class GameEngine {
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден')
     if (!isMultiKey(key)) throw new Error(`Характеристика „${key}“ одиночная, используйте установку значения`)
     const ch = p.character as any
+    const pack = packFor(room)
 
     let entry: string
     if (random) {
       if (key === 'profession') {
         const used = usedProfessionIds(Array.from(room.players.values()))
-        const pick = pickFreeProfession(used)
+        const pick = pickFreeProfession(used, pack)
         if (!pick) throw new Error('Профессии в комнате закончились')
         ch.professions = [...(ch.professions || []), makeEntry(pick.id, randomExperienceMonths())]
-        p.revealed = syncRevealed(ch, p.revealed) as any
+        p.revealed = syncRevealed(ch, p.revealed, pack) as any
         this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
         return
       }
@@ -599,13 +611,13 @@ export class GameEngine {
             used.add(pr.name)
           }
         }
-        const pick = pickFreeHobby(used)
+        const pick = pickFreeHobby(used, pack)
         if (!pick) throw new Error('Хобби закончились')
         const cur = typeof ch.hobby === 'string' ? ch.hobby : ''
         const parts = splitList(cur)
-        parts.push(`${pick} (${randomHobbyLevel()})`)
+        parts.push(`${pick.name} (${randomHobbyLevel()})`)
         ch.hobby = joinList(parts)
-        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick}'`)
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
         return
       }
       if (key === 'bigInventory') {
@@ -615,13 +627,13 @@ export class GameEngine {
           for (const part of splitList(typeof pp.character?.bigInventory === 'string' ? pp.character.bigInventory : ''))
             used.add(part)
         }
-        const pick = pickFreeBigInventory(used)
+        const pick = pickFreeBigInventory(used, pack)
         if (!pick) throw new Error('Крупный инвентарь закончился')
         const cur = typeof ch.bigInventory === 'string' ? ch.bigInventory : ''
         const parts = splitList(cur)
-        parts.push(pick)
+        parts.push(pick.name)
         ch.bigInventory = joinList(parts)
-        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick}'`)
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
         return
       }
       entry = randomCharacteristicValue(key)
@@ -631,9 +643,9 @@ export class GameEngine {
     }
 
     if (key === 'profession') {
-      const parsed = parseProfessionInput(entry)
+      const parsed = parseProfessionInput(entry, pack)
       ch.professions = [...(ch.professions || []), ...parsed.map((x: any) => makeEntry(x.professionId, x.months))]
-      p.revealed = syncRevealed(ch, p.revealed) as any
+      p.revealed = syncRevealed(ch, p.revealed, pack) as any
     } else if (key === 'hobby' || key === 'phobia') {
       const parsed = key === 'hobby' ? parseHobbyText(entry) : parsePhobiaText(entry)
       const list = key === 'hobby' ? HOBBIES : PHOBIAS
@@ -712,6 +724,7 @@ export class GameEngine {
     const p = room.players.get(playerId)
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден')
     const ch = p.character as any
+    const pack = packFor(room)
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
     const singleKeys = [
       'gender',
@@ -739,7 +752,7 @@ export class GameEngine {
         delete p.revealed['professionAbility:' + removed.entryId]
         ch.professions = profs.filter((_: any, i: any) => i !== targetIdx)
       }
-      p.revealed = syncRevealed(ch, p.revealed) as any
+      p.revealed = syncRevealed(ch, p.revealed, pack) as any
       this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: профессия убрана`)
       return
     }
@@ -856,18 +869,19 @@ export class GameEngine {
     const ch = p.character
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
     const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex)
+    const pack = packFor(room)
     if (key === 'profession') {
       const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id))
       const entries = ch.professions || []
       for (const e of entries) used.add(e.professionId)
       if (entries.length === 0) {
-        const pick = pickFreeProfession(used)
+        const pick = pickFreeProfession(used, pack)
         if (!pick) throw new Error('Профессии в комнате закончились')
         used.add(pick.id)
         ch.professions = [makeEntry(pick.id, randomExperienceMonthsDifferent(0))]
       } else {
         ch.professions = entries.map((e) => {
-          const pick = pickFreeProfession(used)
+          const pick = pickFreeProfession(used, pack)
           if (!pick) throw new Error('Профессии в комнате закончились')
           used.add(pick.id)
           return {
@@ -913,9 +927,9 @@ export class GameEngine {
     } else if (isMultiKey(key)) {
       this.randomizeMultiCharacteristic(room, p, ch as any, key)
     } else {
-      randomizeCharacteristic(ch, key)
+      randomizeCharacteristic(ch, key, pack)
     }
-    p.revealed = syncRevealed(ch, p.revealed)
+    p.revealed = syncRevealed(ch, p.revealed, pack)
     this.rm.log(room, hostId, 'Рандомизация характеристики', `${p.name}: ${key}`)
   }
 
@@ -991,22 +1005,12 @@ export class GameEngine {
     if (!room.started) throw new Error('Игра ещё не начата')
     if (room.finished) throw new Error('Игра завершена')
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
+    const pack = packFor(room)
     const a = room.players.get(playerIdA)
     const b = room.players.get(playerIdB)
     if (!a || !b || !a.character || !b.character) throw new Error('Игроки или персонажи не найдены')
     const ta = a.character
     const tb = b.character
-    const flagOf = (k: string): string => (k === 'рост' ? 'height' : k)
-    const revealedKeys = new Set(Object.keys(newRevealedFlags()))
-    const swapRevealed = (flag: string): void => {
-      if (!revealedKeys.has(flag)) return
-      const ra = a.revealed
-      const rb = b.revealed
-      const fa = ra ? ra[flag] : false
-      const fb = rb ? rb[flag] : false
-      if (ra) ra[flag] = fb
-      if (rb) rb[flag] = fa
-    }
     const reassembleHealth = (diagnoses: string, bodyBuild: string | null): string =>
       bodyBuild ? `${diagnoses} · телосложение: ${bodyBuild}` : diagnoses
     if (key === 'profession') {
@@ -1031,10 +1035,6 @@ export class GameEngine {
           delete a.revealed[k]
         }
       }
-      // swap profession revealed flag
-      const tmpProfFlag = a.revealed ? a.revealed.profession : false
-      if (a.revealed) a.revealed.profession = b.revealed ? b.revealed.profession : false
-      if (b.revealed) b.revealed.profession = tmpProfFlag
       ta.professions = oldB
       tb.professions = oldA
     } else if (key === 'стаж') {
@@ -1058,23 +1058,19 @@ export class GameEngine {
       const tmp = ta.height
       ta.height = tb.height
       tb.height = tmp
-      swapRevealed(flagOf(key))
     } else if (key === 'телосложение') {
       const ha = parseHealthString(typeof ta.health === 'string' ? ta.health : '')
       const hb = parseHealthString(typeof tb.health === 'string' ? tb.health : '')
       ta.health = reassembleHealth(ha.diagnoses, hb.bodyBuild)
       tb.health = reassembleHealth(hb.diagnoses, ha.bodyBuild)
-      swapRevealed(flagOf(key))
     } else if (key === 'specialCard') {
       const tmp = ta.specialCardId
       ta.specialCardId = tb.specialCardId
       tb.specialCardId = tmp
-      swapRevealed(flagOf(key))
     } else if (key === 'specialCard2') {
       const tmp = ta.specialCardId2
       ta.specialCardId2 = tb.specialCardId2
       tb.specialCardId2 = tmp
-      swapRevealed(flagOf(key))
     } else if (key === 'степень болезни') {
       const ea = splitList(parseHealthString(typeof ta.health === 'string' ? ta.health : '').diagnoses)
       const eb = splitList(parseHealthString(typeof tb.health === 'string' ? tb.health : '').diagnoses)
@@ -1093,7 +1089,6 @@ export class GameEngine {
       const hb = parseHealthString(typeof tb.health === 'string' ? tb.health : '')
       ta.health = reassembleHealth(joinList(ea), ha.bodyBuild)
       tb.health = reassembleHealth(joinList(eb), hb.bodyBuild)
-      swapRevealed(flagOf(key))
     } else if (key === 'степень фобии') {
       const fa = splitList(typeof ta.phobia === 'string' ? ta.phobia : '')
       const fb = splitList(typeof tb.phobia === 'string' ? tb.phobia : '')
@@ -1110,15 +1105,13 @@ export class GameEngine {
       }
       ta.phobia = joinList(fa)
       tb.phobia = joinList(fb)
-      swapRevealed(flagOf(key))
     } else {
       const tmp = Reflect.get(ta, key)
       Reflect.set(ta, key, Reflect.get(tb, key))
       Reflect.set(tb, key, tmp)
-      swapRevealed(flagOf(key))
     }
-    a.revealed = syncRevealed(ta, a.revealed)
-    b.revealed = syncRevealed(tb, b.revealed)
+    a.revealed = syncRevealed(ta, a.revealed, pack)
+    b.revealed = syncRevealed(tb, b.revealed, pack)
     this.rm.log(room, hostId, 'Обмен характеристикой', `${a.name} ↔ ${b.name}: ${key}`)
   }
 
@@ -1171,18 +1164,37 @@ export class GameEngine {
   updateSettings(
     room: Room,
     hostId: string,
-    settings: Partial<typeof DEFAULT_SETTINGS> & { catastropheId?: string | null }
+    settings: Partial<typeof DEFAULT_SETTINGS> & { catastropheId?: string | null; packId?: string }
   ): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
     if (settings.minPlayers != null) room.settings.minPlayers = settings.minPlayers
-    if (settings.catastropheId !== undefined) {
+    if (settings.packId !== undefined) {
+      const pack = getPack(settings.packId)
+      if (!pack) throw new Error('Пак не найден')
+      room.settings.packId = settings.packId
+      if (room.settings.catastropheId != null && !pack.catastrophes.some((c) => c.id === room.settings.catastropheId)) {
+        this.rm.log(
+          room,
+          hostId,
+          'Катастрофа откреплена',
+          `Катастрофа "${room.settings.catastropheId}" отсутствует в паке "${settings.packId}"`
+        )
+        room.settings.catastropheId = null
+      }
+      if (room.settings.catastropheId === null) {
+        room.catastrophe = generateCatastrophe(undefined, packFor(room))
+      } else {
+        room.catastrophe = generateCatastrophe(room.settings.catastropheId, packFor(room))
+      }
+      room.bunker = generateBunker(undefined, packFor(room), room.catastrophe.id)
+    } else if (settings.catastropheId !== undefined) {
       room.settings.catastropheId = settings.catastropheId
       if (settings.catastropheId === null) {
-        room.catastrophe = generateCatastrophe()
+        room.catastrophe = generateCatastrophe(undefined, packFor(room))
       } else {
-        room.catastrophe = generateCatastrophe(settings.catastropheId)
+        room.catastrophe = generateCatastrophe(settings.catastropheId, packFor(room))
       }
-      room.bunker = generateBunker(undefined, room.catastrophe.id)
+      room.bunker = generateBunker(undefined, packFor(room), room.catastrophe.id)
     }
     this.rm.log(room, hostId, 'Настройки изменены', JSON.stringify(settings))
   }
@@ -1268,7 +1280,7 @@ export class GameEngine {
         isHost: p.isHost,
         status: p.status,
         offline: p.offline,
-        character: this.maskCharacter(p.character, p.revealed, false),
+        character: this.maskCharacter(p.character, p.revealed, false, packFor(room)),
         revealed: p.revealed,
         cardsUsed: p.cardsUsed,
         notes: p.notes,
@@ -1366,7 +1378,7 @@ export class GameEngine {
     return Boolean(p && p.isHost)
   }
 
-  private maskCharacter(char: any, revealed: any, full: boolean): any {
+  private maskCharacter(char: any, revealed: any, full: boolean, pack: Pack = BASE_PACK): any {
     if (!char) return null
     if (full) return char
     const out: any = {}
@@ -1391,7 +1403,7 @@ export class GameEngine {
     const professions: any[] = char.professions || []
     const revealedAbility = professions.filter((e: any) => revealed['professionAbility:' + e.entryId] === true)
     out.professions = revealedAbility.map((e: any) => {
-      const ability = getProfessionAbility(e.professionId, e.experienceMonths)
+      const ability = getProfessionAbility(e.professionId, e.experienceMonths, pack)
       return {
         entryId: e.entryId,
         ability: ability ?? { name: '', description: '' },

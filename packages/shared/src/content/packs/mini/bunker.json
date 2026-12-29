@@ -1,0 +1,896 @@
+{
+  "locations": [
+    {
+      "id": "zabroshennaya-shahta-na-glubine-soroka-metrov",
+      "name": "Заброшенная шахта на глубине сорока метров",
+      "description": ""
+    },
+    {
+      "id": "voenn-y-bunker-goda",
+      "name": "Военный бункер 1962 года",
+      "description": ""
+    },
+    {
+      "id": "stantsiya-metro-s-germozatvorami",
+      "name": "Станция метро с гермозатворами",
+      "description": ""
+    },
+    {
+      "id": "podval-nii-mikrobiologii",
+      "name": "Подвал НИИ микробиологии",
+      "description": ""
+    },
+    {
+      "id": "osushenn-y-neftyanoy-rezervuar",
+      "name": "Осушенный нефтяной резервуар",
+      "description": ""
+    },
+    {
+      "id": "bunker-v-granitnom-massive-gor",
+      "name": "Бункер в гранитном массиве горы",
+      "description": ""
+    },
+    {
+      "id": "podzemnaya-teplitsa-agrokombinata",
+      "name": "Подземная теплица агрокомбината",
+      "description": ""
+    },
+    {
+      "id": "deaktivirovannaya-raketnaya-shahta",
+      "name": "Деактивированная ракетная шахта",
+      "description": ""
+    },
+    {
+      "id": "vinn-e-pogreba-monast-rya",
+      "name": "Винные погреба монастыря",
+      "description": ""
+    },
+    {
+      "id": "tehnicheskiy-etazh-ges",
+      "name": "Технический этаж ГЭС",
+      "description": ""
+    },
+    {
+      "id": "bomboubezhische-zavoda",
+      "name": "Бомбоубежище завода",
+      "description": ""
+    },
+    {
+      "id": "peschern-y-kompleks-estestvennogo-proishozhdeniya",
+      "name": "Пещерный комплекс естественного происхождения",
+      "description": ""
+    },
+    {
+      "id": "hranilische-semyan",
+      "name": "Хранилище семян",
+      "description": ""
+    },
+    {
+      "id": "podzemn-y-data-tsentr",
+      "name": "Подземный дата-центр",
+      "description": ""
+    },
+    {
+      "id": "podzemn-y-gospital",
+      "name": "Подземный госпиталь",
+      "description": ""
+    },
+    {
+      "id": "solyanaya-shahta",
+      "name": "Соляная шахта",
+      "description": ""
+    },
+    {
+      "id": "ledovoe-hranilische",
+      "name": "Ледовое хранилище",
+      "description": ""
+    },
+    {
+      "id": "bunker-pod-aeroportom",
+      "name": "Бункер под аэропортом",
+      "description": ""
+    },
+    {
+      "id": "kollektor-glubokogo-zalozheniya",
+      "name": "Коллектор глубокого заложения",
+      "description": ""
+    },
+    {
+      "id": "podzemnaya-observatoriya",
+      "name": "Подземная обсерватория",
+      "description": ""
+    },
+    {
+      "id": "hranilische-muzeyn-h-fondov",
+      "name": "Хранилище музейных фондов",
+      "description": ""
+    },
+    {
+      "id": "bunker-pri-tyurme",
+      "name": "Бункер при тюрьме",
+      "description": ""
+    },
+    {
+      "id": "podzemnaya-nasosnaya-stantsiya",
+      "name": "Подземная насосная станция",
+      "description": ""
+    },
+    {
+      "id": "tonnel-starogo-metropolitena",
+      "name": "Тоннель старого метрополитена",
+      "description": ""
+    },
+    {
+      "id": "bunker-polyarnoy-stantsii",
+      "name": "Бункер полярной станции",
+      "description": ""
+    },
+    {
+      "id": "katakomb-pod-gorodom",
+      "name": "Катакомбы под городом",
+      "description": ""
+    },
+    {
+      "id": "osushennoe-gazohranilische",
+      "name": "Осушенное газохранилище",
+      "description": ""
+    },
+    {
+      "id": "bunker-pod-stadionom",
+      "name": "Бункер под стадионом",
+      "description": ""
+    },
+    {
+      "id": "podzemnaya-gribnaya-ferma",
+      "name": "Подземная грибная ферма",
+      "description": ""
+    },
+    {
+      "id": "bunker-holodnoy-voyn",
+      "name": "Бункер холодной войны",
+      "description": ""
+    }
+  ],
+  "contents": [
+    {
+      "id": "zapas-tushenki-na-dva-goda",
+      "name": "Запас тушёнки на два года",
+      "description": ""
+    },
+    {
+      "id": "gidroponnaya-ustanovka",
+      "name": "Гидропонная установка",
+      "description": ""
+    },
+    {
+      "id": "dizel-generator-i-chet-resta-litrov-topliva",
+      "name": "Дизель-генератор и четыреста литров топлива",
+      "description": ""
+    },
+    {
+      "id": "medblok-s-operatsionnoy",
+      "name": "Медблок с операционной",
+      "description": ""
+    },
+    {
+      "id": "artezianskaya-skvazhina",
+      "name": "Артезианская скважина",
+      "description": ""
+    },
+    {
+      "id": "biblioteka-dve-t-syachi-knig",
+      "name": "Библиотека две тысячи книг",
+      "description": ""
+    },
+    {
+      "id": "oruzheynaya-s-ogranichenn-m-dostupom",
+      "name": "Оружейная с ограниченным доступом",
+      "description": ""
+    },
+    {
+      "id": "semennoy-fond-tridtsati-kultur",
+      "name": "Семенной фонд тридцати культур",
+      "description": ""
+    },
+    {
+      "id": "masterskaya-s-instrumentami",
+      "name": "Мастерская с инструментами",
+      "description": ""
+    },
+    {
+      "id": "radiouzel-dalnego-deystviya",
+      "name": "Радиоузел дальнего действия",
+      "description": ""
+    },
+    {
+      "id": "sklad-antiseptikov",
+      "name": "Склад антисептиков",
+      "description": ""
+    },
+    {
+      "id": "holodilnaya-kamera",
+      "name": "Холодильная камера",
+      "description": ""
+    },
+    {
+      "id": "shveynaya-i-obuvnaya-masterskaya",
+      "name": "Швейная и обувная мастерская",
+      "description": ""
+    },
+    {
+      "id": "sportzal-s-velogeneratorami",
+      "name": "Спортзал с велогенераторами",
+      "description": ""
+    },
+    {
+      "id": "kuhnya-s-pohodn-mi-plitami",
+      "name": "Кухня с походными плитами",
+      "description": ""
+    },
+    {
+      "id": "sklad-krup",
+      "name": "Склад крупы",
+      "description": ""
+    },
+    {
+      "id": "vodyanoy-filtr-prom-shlenn-y",
+      "name": "Водяной фильтр промышленный",
+      "description": ""
+    },
+    {
+      "id": "zapas-batareek",
+      "name": "Запас батареек",
+      "description": ""
+    },
+    {
+      "id": "aptechki-yaschik",
+      "name": "Аптечки ящик",
+      "description": ""
+    },
+    {
+      "id": "kislorodn-e-ballon",
+      "name": "Кислородные баллоны",
+      "description": ""
+    },
+    {
+      "id": "defibrillyator",
+      "name": "Дефибриллятор",
+      "description": ""
+    },
+    {
+      "id": "stomatologicheskoe-kreslo",
+      "name": "Стоматологическое кресло",
+      "description": ""
+    },
+    {
+      "id": "veterinarn-y-nabor",
+      "name": "Ветеринарный набор",
+      "description": ""
+    },
+    {
+      "id": "semena-v-germopaketah",
+      "name": "Семена в гермопакетах",
+      "description": ""
+    },
+    {
+      "id": "komposter",
+      "name": "Компостер",
+      "description": ""
+    },
+    {
+      "id": "gribnaya-ferma",
+      "name": "Грибная ферма",
+      "description": ""
+    },
+    {
+      "id": "kletka-s-krolikami",
+      "name": "Клетка с кроликами",
+      "description": ""
+    },
+    {
+      "id": "perenoska-s-kurami",
+      "name": "Переноска с курами",
+      "description": ""
+    },
+    {
+      "id": "uli-dva",
+      "name": "Ульи два",
+      "description": ""
+    },
+    {
+      "id": "r-bolovn-e-seti",
+      "name": "Рыболовные сети",
+      "description": ""
+    },
+    {
+      "id": "ohotnichi-ruzhya-tri",
+      "name": "Охотничьи ружья три",
+      "description": ""
+    },
+    {
+      "id": "patron-yaschik",
+      "name": "Патроны ящик",
+      "description": ""
+    },
+    {
+      "id": "teplovizor",
+      "name": "Тепловизор",
+      "description": ""
+    },
+    {
+      "id": "pribor-nochnogo-videniya",
+      "name": "Прибор ночного видения",
+      "description": ""
+    },
+    {
+      "id": "dozimetr-pyat",
+      "name": "Дозиметры пять",
+      "description": ""
+    },
+    {
+      "id": "gazoanalizator",
+      "name": "Газоанализаторы",
+      "description": ""
+    },
+    {
+      "id": "protivogaz-desyat",
+      "name": "Противогазы десять",
+      "description": ""
+    },
+    {
+      "id": "spaln-e-mesta-dvadtsat",
+      "name": "Спальные места двадцать",
+      "description": ""
+    },
+    {
+      "id": "dush-pohodn-y",
+      "name": "Душ походный",
+      "description": ""
+    },
+    {
+      "id": "biotualet",
+      "name": "Биотуалет",
+      "description": ""
+    },
+    {
+      "id": "portativnaya-stiralnaya-mashinka",
+      "name": "Портативная стиральная машинка",
+      "description": ""
+    },
+    {
+      "id": "obogrevatel-maslyan-y",
+      "name": "Обогреватель масляный",
+      "description": ""
+    },
+    {
+      "id": "burzhuyka-i-truba",
+      "name": "Буржуйка и труба",
+      "description": ""
+    },
+    {
+      "id": "drova-vyazanka",
+      "name": "Дрова вязанка",
+      "description": ""
+    },
+    {
+      "id": "ugol-meshok",
+      "name": "Уголь мешок",
+      "description": ""
+    },
+    {
+      "id": "gazov-e-ballon",
+      "name": "Газовые баллоны",
+      "description": ""
+    },
+    {
+      "id": "samogonn-y-apparat",
+      "name": "Самогонный аппарат",
+      "description": ""
+    },
+    {
+      "id": "s-rovarnya-mini",
+      "name": "Сыроварня мини",
+      "description": ""
+    },
+    {
+      "id": "melnitsa-ruchnaya",
+      "name": "Мельница ручная",
+      "description": ""
+    },
+    {
+      "id": "hlebopechka",
+      "name": "Хлебопечка",
+      "description": ""
+    },
+    {
+      "id": "kofemashina",
+      "name": "Кофемашина",
+      "description": ""
+    },
+    {
+      "id": "proektor-i-ekran",
+      "name": "Проектор и экран",
+      "description": ""
+    },
+    {
+      "id": "zhestkiy-disk-s-filmami",
+      "name": "Жёсткий диск с фильмами",
+      "description": ""
+    },
+    {
+      "id": "nastoln-e-igr-yaschik",
+      "name": "Настольные игры ящик",
+      "description": ""
+    },
+    {
+      "id": "gitara-i-strun",
+      "name": "Гитара и струны",
+      "description": ""
+    },
+    {
+      "id": "akkordeon",
+      "name": "Аккордеон",
+      "description": ""
+    },
+    {
+      "id": "trenazher-velogenerator",
+      "name": "Тренажёр-велогенератор",
+      "description": ""
+    },
+    {
+      "id": "metalloiskatel",
+      "name": "Металлоискатель",
+      "description": ""
+    },
+    {
+      "id": "meteostantsiya",
+      "name": "Метеостанция",
+      "description": ""
+    },
+    {
+      "id": "mikroskop-laboratorn-y",
+      "name": "Микроскоп лабораторный",
+      "description": ""
+    },
+    {
+      "id": "avtoklav",
+      "name": "Автоклав",
+      "description": ""
+    },
+    {
+      "id": "nabor-reaktivov",
+      "name": "Набор реактивов",
+      "description": ""
+    },
+    {
+      "id": "solnechn-e-paneli",
+      "name": "Солнечные панели",
+      "description": ""
+    },
+    {
+      "id": "invertor-i-akkumulyator",
+      "name": "Инвертор и аккумуляторы",
+      "description": ""
+    },
+    {
+      "id": "vetryak-skladnoy",
+      "name": "Ветряк складной",
+      "description": ""
+    },
+    {
+      "id": "kanistr-s-vodoy",
+      "name": "Канистры с водой",
+      "description": ""
+    },
+    {
+      "id": "bochka-dizelya",
+      "name": "Бочка дизеля",
+      "description": ""
+    },
+    {
+      "id": "motoblok",
+      "name": "Мотоблок",
+      "description": ""
+    },
+    {
+      "id": "tsepnaya-pila",
+      "name": "Цепная пила",
+      "description": ""
+    },
+    {
+      "id": "svarochn-y-apparat",
+      "name": "Сварочный аппарат",
+      "description": ""
+    },
+    {
+      "id": "verstak-s-tiskami",
+      "name": "Верстак с тисками",
+      "description": ""
+    },
+    {
+      "id": "shveynaya-mashinka",
+      "name": "Швейная машинка",
+      "description": ""
+    },
+    {
+      "id": "goncharn-y-krug",
+      "name": "Гончарный круг",
+      "description": ""
+    },
+    {
+      "id": "tkatskiy-stanok",
+      "name": "Ткацкий станок",
+      "description": ""
+    },
+    {
+      "id": "inkubator-dlya-yaits",
+      "name": "Инкубатор для яиц",
+      "description": ""
+    },
+    {
+      "id": "sushilka-dlya-ovoschey",
+      "name": "Сушилка для овощей",
+      "description": ""
+    },
+    {
+      "id": "koptilnya",
+      "name": "Коптильня",
+      "description": ""
+    },
+    {
+      "id": "moroziln-y-lar",
+      "name": "Морозильный ларь",
+      "description": ""
+    },
+    {
+      "id": "palatki-chet-re",
+      "name": "Палатки четыре",
+      "description": ""
+    },
+    {
+      "id": "spaln-e-meshki-desyat",
+      "name": "Спальные мешки десять",
+      "description": ""
+    },
+    {
+      "id": "naduvnaya-lodka",
+      "name": "Надувная лодка",
+      "description": ""
+    },
+    {
+      "id": "vesla-i-zhilet",
+      "name": "Вёсла и жилеты",
+      "description": ""
+    },
+    {
+      "id": "sputnikov-y-telefon",
+      "name": "Спутниковый телефон",
+      "description": ""
+    },
+    {
+      "id": "antenna-i-machta",
+      "name": "Антенна и мачта",
+      "description": ""
+    },
+    {
+      "id": "noutbuk-s-oflayn-kartami",
+      "name": "Ноутбук с офлайн-картами",
+      "description": ""
+    },
+    {
+      "id": "server-s-oflayn-vikipediey",
+      "name": "Сервер с офлайн-википедией",
+      "description": ""
+    },
+    {
+      "id": "dron-s-kameroy",
+      "name": "Дрон с камерой",
+      "description": ""
+    },
+    {
+      "id": "teplitsa-plenochnaya",
+      "name": "Теплица плёночная",
+      "description": ""
+    }
+  ],
+  "features": [
+    {
+      "id": "avtonomnaya-ventilyatsiya",
+      "name": "Автономная вентиляция",
+      "description": ""
+    },
+    {
+      "id": "rezervn-y-generator",
+      "name": "Резервный генератор",
+      "description": ""
+    },
+    {
+      "id": "sistema-ochistki-vod",
+      "name": "Система очистки воды",
+      "description": ""
+    },
+    {
+      "id": "teplovaya-izolyatsiya",
+      "name": "Тепловая изоляция",
+      "description": ""
+    },
+    {
+      "id": "sekretn-y-v-hod",
+      "name": "Секретный выход",
+      "description": ""
+    },
+    {
+      "id": "arhiv-s-dokumentami",
+      "name": "Архив с документами",
+      "description": ""
+    },
+    {
+      "id": "meditsinskiy-blok",
+      "name": "Медицинский блок",
+      "description": ""
+    },
+    {
+      "id": "teplichn-y-otsek",
+      "name": "Тепличный отсек",
+      "description": ""
+    },
+    {
+      "id": "oruzheynaya",
+      "name": "Оружейная",
+      "description": ""
+    },
+    {
+      "id": "kladovaya",
+      "name": "Кладовая",
+      "description": ""
+    },
+    {
+      "id": "radiostantsiya",
+      "name": "Радиостанция",
+      "description": ""
+    },
+    {
+      "id": "biblioteka",
+      "name": "Библиотека",
+      "description": ""
+    },
+    {
+      "id": "sauna",
+      "name": "Сауна",
+      "description": ""
+    },
+    {
+      "id": "sportzal",
+      "name": "Спортзал",
+      "description": ""
+    },
+    {
+      "id": "konferents-zal",
+      "name": "Конференц-зал",
+      "description": ""
+    },
+    {
+      "id": "germodver-s-ruchn-m-privodom",
+      "name": "Гермодверь с ручным приводом",
+      "description": ""
+    },
+    {
+      "id": "avariynoe-osveschenie",
+      "name": "Аварийное освещение",
+      "description": ""
+    },
+    {
+      "id": "zapasnoy-kolodets",
+      "name": "Запасной колодец",
+      "description": ""
+    },
+    {
+      "id": "filtr-tonkoy-ochistki",
+      "name": "Фильтр тонкой очистки",
+      "description": ""
+    },
+    {
+      "id": "shumoizolyatsiya",
+      "name": "Шумоизоляция",
+      "description": ""
+    },
+    {
+      "id": "dvoynoy-shlyuz",
+      "name": "Двойной шлюз",
+      "description": ""
+    },
+    {
+      "id": "drenazhn-y-nasos",
+      "name": "Дренажный насос",
+      "description": ""
+    },
+    {
+      "id": "avtomaticheskoe-pozharotushenie",
+      "name": "Автоматическое пожаротушение",
+      "description": ""
+    },
+    {
+      "id": "sklad-holoda",
+      "name": "Склад холода",
+      "description": ""
+    },
+    {
+      "id": "sushilnaya-kamera",
+      "name": "Сушильная камера",
+      "description": ""
+    },
+    {
+      "id": "masterskaya-remonta",
+      "name": "Мастерская ремонта",
+      "description": ""
+    },
+    {
+      "id": "radioefir-naruzhu",
+      "name": "Радиоэфир наружу",
+      "description": ""
+    },
+    {
+      "id": "antenna-na-poverhnosti",
+      "name": "Антенна на поверхности",
+      "description": ""
+    },
+    {
+      "id": "solnechn-e-paneli-na-poverhnosti",
+      "name": "Солнечные панели на поверхности",
+      "description": ""
+    },
+    {
+      "id": "vetryak-na-poverhnosti",
+      "name": "Ветряк на поверхности",
+      "description": ""
+    },
+    {
+      "id": "signalizatsiya-perimetra",
+      "name": "Сигнализация периметра",
+      "description": ""
+    },
+    {
+      "id": "kamer-nablyudeniya",
+      "name": "Камеры наблюдения",
+      "description": ""
+    },
+    {
+      "id": "skr-t-y-sklad",
+      "name": "Скрытый склад",
+      "description": ""
+    },
+    {
+      "id": "lazaret-izolyator",
+      "name": "Лазарет изолятор",
+      "description": ""
+    },
+    {
+      "id": "karantinn-y-shlyuz",
+      "name": "Карантинный шлюз",
+      "description": ""
+    },
+    {
+      "id": "komnata-peregovorov",
+      "name": "Комната переговоров",
+      "description": ""
+    },
+    {
+      "id": "detskaya-komnata",
+      "name": "Детская комната",
+      "description": ""
+    },
+    {
+      "id": "kuhnya-stolovaya",
+      "name": "Кухня-столовая",
+      "description": ""
+    },
+    {
+      "id": "prachechnaya",
+      "name": "Прачечная",
+      "description": ""
+    },
+    {
+      "id": "sushilka-dlya-odezhd",
+      "name": "Сушилка для одежды",
+      "description": ""
+    },
+    {
+      "id": "komnata-tishin",
+      "name": "Комната тишины",
+      "description": ""
+    },
+    {
+      "id": "datchik-seysmiki",
+      "name": "Датчик сейсмики",
+      "description": ""
+    },
+    {
+      "id": "datchik-radiatsii",
+      "name": "Датчик радиации",
+      "description": ""
+    },
+    {
+      "id": "regeneratsiya-vozduha",
+      "name": "Регенерация воздуха",
+      "description": ""
+    },
+    {
+      "id": "vodyanoy-bak",
+      "name": "Водяной бак",
+      "description": ""
+    },
+    {
+      "id": "toplivn-y-bak",
+      "name": "Топливный бак",
+      "description": ""
+    },
+    {
+      "id": "akkumulyatornaya",
+      "name": "Аккумуляторная",
+      "description": ""
+    },
+    {
+      "id": "servernaya",
+      "name": "Серверная",
+      "description": ""
+    },
+    {
+      "id": "radiorubka",
+      "name": "Радиорубка",
+      "description": ""
+    },
+    {
+      "id": "sklad-semyan",
+      "name": "Склад семян",
+      "description": ""
+    },
+    {
+      "id": "oranzhereya",
+      "name": "Оранжерея",
+      "description": ""
+    },
+    {
+      "id": "izolyator",
+      "name": "Изолятор",
+      "description": ""
+    },
+    {
+      "id": "dushevaya",
+      "name": "Душевая",
+      "description": ""
+    },
+    {
+      "id": "zapasnoy-v-hod-v-tonneli",
+      "name": "Запасной выход в тоннели",
+      "description": ""
+    }
+  ],
+  "preferredContents": {
+    "nuclear_winter": ["Дозиметры пять", "Противогазы десять", "Артезианская скважина"],
+    "pandemic": ["Медблок с операционной", "Склад антисептиков", "Кислородные баллоны"],
+    "solar_flare": ["Запас батареек", "Инвертор и аккумуляторы", "Ветряк складной"],
+    "volcanic_winter": ["Противогазы десять", "Газоанализаторы", "Теплица плёночная"],
+    "asteroid": ["Метеостанция", "Дозиметры пять", "Артезианская скважина"],
+    "emp": ["Запас батареек", "Инвертор и аккумуляторы", "Ветряк складной"],
+    "chemical": ["Газоанализаторы", "Противогазы десять", "Водяной фильтр промышленный"],
+    "bioweapon": ["Микроскоп лабораторный", "Автоклав", "Склад антисептиков"],
+    "flood": ["Надувная лодка", "Вёсла и жилеты", "Рыболовные сети"],
+    "ice_age": ["Буржуйка и труба", "Уголь мешок", "Обогреватель масляный"],
+    "radiation": ["Дозиметры пять", "Противогазы десять", "Водяной фильтр промышленный"],
+    "anomaly": ["Метеостанция", "Дозиметры пять", "Спутниковый телефон"],
+    "nanoswarm": ["Инвертор и аккумуляторы", "Микроскоп лабораторный", "Теплица плёночная"],
+    "cordyceps": ["Микроскоп лабораторный", "Автоклав", "Грибная ферма"],
+    "gravity_anomaly": ["Метеостанция", "Дрон с камерой", "Верстак с тисками"],
+    "ai_revolt": ["Дрон с камерой", "Сервер с офлайн-википедией", "Металлоискатель"],
+    "prion_zombies": ["Охотничьи ружья три", "Патроны ящик", "Медблок с операционной"],
+    "eternal_night": ["Запас батареек", "Инвертор и аккумуляторы", "Спортзал с велогенераторами"],
+    "acid_rain": ["Водяной фильтр промышленный", "Противогазы десять", "Теплица плёночная"],
+    "rat_plague": ["Склад крупы", "Холодильная камера", "Биотуалет"],
+    "magnetic_flip": ["Метеостанция", "Дозиметры пять", "Ноутбук с офлайн-картами"],
+    "moon_dust": ["Противогазы десять", "Газоанализаторы", "Водяной фильтр промышленный"],
+    "silence_plague": ["Жёсткий диск с фильмами", "Настольные игры ящик", "Гитара и струны"],
+    "solar_second_wave": ["Запас батареек", "Инвертор и аккумуляторы", "Ветряк складной"],
+    "ocean_anomaly": ["Водяной фильтр промышленный", "Рыболовные сети", "Метеостанция"],
+    "crop_blight": ["Семенной фонд тридцати культур", "Семена в гермопакетах", "Гидропонная установка"]
+  }
+}

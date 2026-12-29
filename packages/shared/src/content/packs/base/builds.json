@@ -1,0 +1,132 @@
+[
+  {
+    "id": "atleticheskoe",
+    "name": "Атлетическое",
+    "description": ""
+  },
+  {
+    "id": "muskulistoe",
+    "name": "Мускулистое",
+    "description": ""
+  },
+  {
+    "id": "korenastoe",
+    "name": "Коренастое",
+    "description": ""
+  },
+  {
+    "id": "hudoschavoe",
+    "name": "Худощавое",
+    "description": ""
+  },
+  {
+    "id": "zhilistoe",
+    "name": "Жилистое",
+    "description": ""
+  },
+  {
+    "id": "srednee",
+    "name": "Среднее",
+    "description": ""
+  },
+  {
+    "id": "polnoe",
+    "name": "Полное",
+    "description": ""
+  },
+  {
+    "id": "tuchnoe",
+    "name": "Тучное",
+    "description": ""
+  },
+  {
+    "id": "ozhirenie-vtoroy-stepeni",
+    "name": "Ожирение второй степени",
+    "description": ""
+  },
+  {
+    "id": "distrofiya",
+    "name": "Дистрофия",
+    "description": ""
+  },
+  {
+    "id": "v-sokoe",
+    "name": "Высокое",
+    "description": ""
+  },
+  {
+    "id": "nizkoe",
+    "name": "Низкое",
+    "description": ""
+  },
+  {
+    "id": "sutuloe",
+    "name": "Сутулое",
+    "description": ""
+  },
+  {
+    "id": "sportivnoe-beguna",
+    "name": "Спортивное бегуна",
+    "description": ""
+  },
+  {
+    "id": "sportivnoe-pauerliftera",
+    "name": "Спортивное пауэрлифтера",
+    "description": ""
+  },
+  {
+    "id": "sportivnoe-plovtsa",
+    "name": "Спортивное пловца",
+    "description": ""
+  },
+  {
+    "id": "sportivnoe-gimnasta",
+    "name": "Спортивное гимнаста",
+    "description": ""
+  },
+  {
+    "id": "sportivnoe-gruzchika",
+    "name": "Спортивное грузчика",
+    "description": ""
+  },
+  {
+    "id": "asimmetrichnoe-posle-travm",
+    "name": "Асимметричное после травмы",
+    "description": ""
+  },
+  {
+    "id": "s-shirokoy-kostyu",
+    "name": "С широкой костью",
+    "description": ""
+  },
+  {
+    "id": "uzkoplechee",
+    "name": "Узкоплечее",
+    "description": ""
+  },
+  {
+    "id": "shirokoplechee",
+    "name": "Широкоплечее",
+    "description": ""
+  },
+  {
+    "id": "podzharoe",
+    "name": "Поджарое",
+    "description": ""
+  },
+  {
+    "id": "r-hloe",
+    "name": "Рыхлое",
+    "description": ""
+  },
+  {
+    "id": "krepkoe",
+    "name": "Крепкое",
+    "description": ""
+  },
+  {
+    "id": "izmozhdennoe",
+    "name": "Измождённое",
+    "description": ""
+  }
+]

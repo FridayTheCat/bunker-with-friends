@@ -1,13 +1,10 @@
 import {
-  PROFESSIONS,
-  HOBBIES,
-  BIG_INVENTORY,
+  BASE_PACK,
+  getProfessionAbility,
   getProfessionById,
   getProfessionByName,
-  getProfessionAbility,
-  getExperienceTier,
-  experienceLabel,
-  randomExperienceMonths
+  randomExperienceMonths,
+  type Pack
 } from '@bunker/shared'
 import type { Character, ProfessionEntry, RevealedFlags } from '@bunker/shared'
 
@@ -15,15 +12,13 @@ function norm(s: string): string {
   return s.trim().toLowerCase().replace(/ё/g, 'е')
 }
 
-export function findProfession(query: string) {
+export function findProfession(query: string, pack: Pack = BASE_PACK) {
   const q = norm(query)
-  // strip trailing tier label in parens
   const nameOnly = q.replace(/\s*\([^)]*\)\s*$/, '').trim()
-  for (const p of PROFESSIONS) {
+  for (const p of pack.professions) {
     if (norm(p.id) === q || norm(p.name) === q || norm(p.name) === nameOnly) return p
   }
-  // try by id exact
-  return getProfessionById(query.trim()) ?? getProfessionByName(nameOnly)
+  return getProfessionById(query.trim(), pack) ?? getProfessionByName(nameOnly, pack)
 }
 
 export function monthsForTier(label: string): number {
@@ -44,15 +39,15 @@ export function makeEntry(professionId: string, months: number): ProfessionEntry
   return { entryId: crypto.randomUUID(), professionId, experienceMonths: months }
 }
 
-export function entryAbility(entry: ProfessionEntry) {
-  return getProfessionAbility(entry.professionId, entry.experienceMonths)
+export function entryAbility(entry: ProfessionEntry, pack: Pack = BASE_PACK) {
+  return getProfessionAbility(entry.professionId, entry.experienceMonths, pack)
 }
 
 export function abilityKey(entry: ProfessionEntry): string {
   return `professionAbility:${entry.entryId}`
 }
 
-export function parseProfessionInput(text: string): { professionId: string; months: number }[] {
+export function parseProfessionInput(text: string, pack: Pack = BASE_PACK): { professionId: string; months: number }[] {
   const out: { professionId: string; months: number }[] = []
   for (const part of text
     .split(',')
@@ -68,7 +63,7 @@ export function parseProfessionInput(text: string): { professionId: string; mont
       if (!Number.isNaN(num) && inner !== '') months = Math.max(1, num)
       else months = monthsForTier(inner)
     }
-    const prof = findProfession(name)
+    const prof = findProfession(name, pack)
     if (!prof) throw new Error(`Профессия „${name}“ не найдена`)
     if (months === null) months = randomExperienceMonths()
     out.push({ professionId: prof.id, months })
@@ -76,7 +71,11 @@ export function parseProfessionInput(text: string): { professionId: string; mont
   return out
 }
 
-export function syncRevealed(character: Character | null, revealed: RevealedFlags): RevealedFlags {
+export function syncRevealed(
+  character: Character | null,
+  revealed: RevealedFlags,
+  pack: Pack = BASE_PACK
+): RevealedFlags {
   const next: RevealedFlags = { ...revealed }
   if (!character) {
     for (const k of Object.keys(next)) {
@@ -84,7 +83,6 @@ export function syncRevealed(character: Character | null, revealed: RevealedFlag
     }
     return next
   }
-  // remove keys for non-existent entries
   const entryIds = new Set((character.professions || []).map((e) => e.entryId))
   for (const k of Object.keys(next)) {
     if (k.startsWith('professionAbility:')) {
@@ -92,17 +90,15 @@ export function syncRevealed(character: Character | null, revealed: RevealedFlag
       if (!entryIds.has(id)) delete next[k]
     }
   }
-  // remove keys for empty abilities
   for (const e of character.professions || []) {
-    const ab = entryAbility(e)
+    const ab = entryAbility(e, pack)
     const k = abilityKey(e)
     if (!ab) delete next[k]
   }
-  // expand old flat key
   if (next['professionAbility']) {
     delete next['professionAbility']
     for (const e of character.professions || []) {
-      const ab = entryAbility(e)
+      const ab = entryAbility(e, pack)
       if (ab) next[abilityKey(e)] = true
     }
   }
@@ -119,17 +115,17 @@ export function usedProfessionIds(players: any[]): Set<string> {
   return s
 }
 
-export function pickFreeProfession(used: Set<string>) {
-  const pool = PROFESSIONS.filter((p) => !used.has(p.id))
+export function pickFreeProfession(used: Set<string>, pack: Pack = BASE_PACK) {
+  const pool = pack.professions.filter((p) => !used.has(p.id))
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
 }
 
-export function pickFreeHobby(used: Set<string>) {
-  const pool = HOBBIES.filter((h) => !used.has(h))
+export function pickFreeHobby(used: Set<string>, pack: Pack = BASE_PACK) {
+  const pool = pack.hobbies.filter((h) => !used.has(h.name))
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
 }
 
-export function pickFreeBigInventory(used: Set<string>) {
-  const pool = BIG_INVENTORY.filter((b) => !used.has(b))
+export function pickFreeBigInventory(used: Set<string>, pack: Pack = BASE_PACK) {
+  const pool = pack.bigInventory.filter((b) => !used.has(b.name))
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
 }

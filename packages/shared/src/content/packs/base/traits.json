@@ -1,0 +1,447 @@
+[
+  {
+    "id": "altruist",
+    "name": "Альтруист",
+    "description": ""
+  },
+  {
+    "id": "lider",
+    "name": "Лидер",
+    "description": ""
+  },
+  {
+    "id": "hitr-y",
+    "name": "Хитрый",
+    "description": ""
+  },
+  {
+    "id": "pryamodushn-y",
+    "name": "Прямодушный",
+    "description": ""
+  },
+  {
+    "id": "trus",
+    "name": "Трус",
+    "description": ""
+  },
+  {
+    "id": "smel-y",
+    "name": "Смелый",
+    "description": ""
+  },
+  {
+    "id": "optimist",
+    "name": "Оптимист",
+    "description": ""
+  },
+  {
+    "id": "pessimist",
+    "name": "Пессимист",
+    "description": ""
+  },
+  {
+    "id": "vsp-lchiv-y",
+    "name": "Вспыльчивый",
+    "description": ""
+  },
+  {
+    "id": "hladnokrovn-y",
+    "name": "Хладнокровный",
+    "description": ""
+  },
+  {
+    "id": "schedr-y",
+    "name": "Щедрый",
+    "description": ""
+  },
+  {
+    "id": "zhadn-y",
+    "name": "Жадный",
+    "description": ""
+  },
+  {
+    "id": "leniv-y",
+    "name": "Ленивый",
+    "description": ""
+  },
+  {
+    "id": "trudogolik",
+    "name": "Трудоголик",
+    "description": ""
+  },
+  {
+    "id": "skeptik",
+    "name": "Скептик",
+    "description": ""
+  },
+  {
+    "id": "doverchiv-y",
+    "name": "Доверчивый",
+    "description": ""
+  },
+  {
+    "id": "podozriteln-y",
+    "name": "Подозрительный",
+    "description": ""
+  },
+  {
+    "id": "harizmatichn-y",
+    "name": "Харизматичный",
+    "description": ""
+  },
+  {
+    "id": "zamknut-y",
+    "name": "Замкнутый",
+    "description": ""
+  },
+  {
+    "id": "boltliv-y",
+    "name": "Болтливый",
+    "description": ""
+  },
+  {
+    "id": "molchaliv-y",
+    "name": "Молчаливый",
+    "description": ""
+  },
+  {
+    "id": "otvetstvenn-y",
+    "name": "Ответственный",
+    "description": ""
+  },
+  {
+    "id": "bezalabern-y",
+    "name": "Безалаберный",
+    "description": ""
+  },
+  {
+    "id": "empatichn-y",
+    "name": "Эмпатичный",
+    "description": ""
+  },
+  {
+    "id": "tsinichn-y",
+    "name": "Циничный",
+    "description": ""
+  },
+  {
+    "id": "perfektsionist",
+    "name": "Перфекционист",
+    "description": ""
+  },
+  {
+    "id": "pofigist",
+    "name": "Пофигист",
+    "description": ""
+  },
+  {
+    "id": "avantyurist",
+    "name": "Авантюрист",
+    "description": ""
+  },
+  {
+    "id": "konservator",
+    "name": "Консерватор",
+    "description": ""
+  },
+  {
+    "id": "mstiteln-y",
+    "name": "Мстительный",
+    "description": ""
+  },
+  {
+    "id": "predann-y",
+    "name": "Преданный",
+    "description": ""
+  },
+  {
+    "id": "manipulyator",
+    "name": "Манипулятор",
+    "description": ""
+  },
+  {
+    "id": "zanuda",
+    "name": "Зануда",
+    "description": ""
+  },
+  {
+    "id": "dusha-kompanii",
+    "name": "Душа компании",
+    "description": ""
+  },
+  {
+    "id": "passivno-agressivn-y",
+    "name": "Пассивно-агрессивный",
+    "description": ""
+  },
+  {
+    "id": "upryam-y",
+    "name": "Упрямый",
+    "description": ""
+  },
+  {
+    "id": "ustupchiv-y",
+    "name": "Уступчивый",
+    "description": ""
+  },
+  {
+    "id": "obidchiv-y",
+    "name": "Обидчивый",
+    "description": ""
+  },
+  {
+    "id": "othodchiv-y",
+    "name": "Отходчивый",
+    "description": ""
+  },
+  {
+    "id": "revniv-y",
+    "name": "Ревнивый",
+    "description": ""
+  },
+  {
+    "id": "vlastn-y",
+    "name": "Властный",
+    "description": ""
+  },
+  {
+    "id": "ispolniteln-y",
+    "name": "Исполнительный",
+    "description": ""
+  },
+  {
+    "id": "initsiativn-y",
+    "name": "Инициативный",
+    "description": ""
+  },
+  {
+    "id": "passivn-y",
+    "name": "Пассивный",
+    "description": ""
+  },
+  {
+    "id": "akkuratn-y",
+    "name": "Аккуратный",
+    "description": ""
+  },
+  {
+    "id": "neryashliv-y",
+    "name": "Неряшливый",
+    "description": ""
+  },
+  {
+    "id": "punktualn-y",
+    "name": "Пунктуальный",
+    "description": ""
+  },
+  {
+    "id": "vechno-opazd-vayuschiy",
+    "name": "Вечно опаздывающий",
+    "description": ""
+  },
+  {
+    "id": "berezhliv-y",
+    "name": "Бережливый",
+    "description": ""
+  },
+  {
+    "id": "rastochiteln-y",
+    "name": "Расточительный",
+    "description": ""
+  },
+  {
+    "id": "smeshliv-y",
+    "name": "Смешливый",
+    "description": ""
+  },
+  {
+    "id": "serezn-y",
+    "name": "Серьёзный",
+    "description": ""
+  },
+  {
+    "id": "ironichn-y",
+    "name": "Ироничный",
+    "description": ""
+  },
+  {
+    "id": "sarkastichn-y",
+    "name": "Саркастичный",
+    "description": ""
+  },
+  {
+    "id": "naivn-y",
+    "name": "Наивный",
+    "description": ""
+  },
+  {
+    "id": "raschetliv-y",
+    "name": "Расчётливый",
+    "description": ""
+  },
+  {
+    "id": "impulsivn-y",
+    "name": "Импульсивный",
+    "description": ""
+  },
+  {
+    "id": "terpeliv-y",
+    "name": "Терпеливый",
+    "description": ""
+  },
+  {
+    "id": "neterpeliv-y",
+    "name": "Нетерпеливый",
+    "description": ""
+  },
+  {
+    "id": "velikodushn-y",
+    "name": "Великодушный",
+    "description": ""
+  },
+  {
+    "id": "zlopamyatn-y",
+    "name": "Злопамятный",
+    "description": ""
+  },
+  {
+    "id": "chestn-y",
+    "name": "Честный",
+    "description": ""
+  },
+  {
+    "id": "lzhiv-y",
+    "name": "Лживый",
+    "description": ""
+  },
+  {
+    "id": "skromn-y",
+    "name": "Скромный",
+    "description": ""
+  },
+  {
+    "id": "hvastliv-y",
+    "name": "Хвастливый",
+    "description": ""
+  },
+  {
+    "id": "zabotliv-y",
+    "name": "Заботливый",
+    "description": ""
+  },
+  {
+    "id": "ravnodushn-y",
+    "name": "Равнодушный",
+    "description": ""
+  },
+  {
+    "id": "reshiteln-y",
+    "name": "Решительный",
+    "description": ""
+  },
+  {
+    "id": "nereshiteln-y",
+    "name": "Нерешительный",
+    "description": ""
+  },
+  {
+    "id": "nablyudateln-y",
+    "name": "Наблюдательный",
+    "description": ""
+  },
+  {
+    "id": "rasseyann-y",
+    "name": "Рассеянный",
+    "description": ""
+  },
+  {
+    "id": "izobretateln-y",
+    "name": "Изобретательный",
+    "description": ""
+  },
+  {
+    "id": "azartn-y",
+    "name": "Азартный",
+    "description": ""
+  },
+  {
+    "id": "ostorozhn-y",
+    "name": "Осторожный",
+    "description": ""
+  },
+  {
+    "id": "bezrassudn-y",
+    "name": "Безрассудный",
+    "description": ""
+  },
+  {
+    "id": "distsiplinirovann-y",
+    "name": "Дисциплинированный",
+    "description": ""
+  },
+  {
+    "id": "spontann-y",
+    "name": "Спонтанный",
+    "description": ""
+  },
+  {
+    "id": "gostepriimn-y",
+    "name": "Гостеприимный",
+    "description": ""
+  },
+  {
+    "id": "nelyudim-y",
+    "name": "Нелюдимый",
+    "description": ""
+  },
+  {
+    "id": "mirotvorets",
+    "name": "Миротворец",
+    "description": ""
+  },
+  {
+    "id": "provokator",
+    "name": "Провокатор",
+    "description": ""
+  },
+  {
+    "id": "strateg",
+    "name": "Стратег",
+    "description": ""
+  },
+  {
+    "id": "improvizator",
+    "name": "Импровизатор",
+    "description": ""
+  },
+  {
+    "id": "pedant",
+    "name": "Педант",
+    "description": ""
+  },
+  {
+    "id": "romantik",
+    "name": "Романтик",
+    "description": ""
+  },
+  {
+    "id": "pragmatik",
+    "name": "Прагматик",
+    "description": ""
+  },
+  {
+    "id": "fatalist",
+    "name": "Фаталист",
+    "description": ""
+  },
+  {
+    "id": "buntar",
+    "name": "Бунтарь",
+    "description": ""
+  },
+  {
+    "id": "konformist",
+    "name": "Конформист",
+    "description": ""
+  }
+]

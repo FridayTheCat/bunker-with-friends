@@ -1,0 +1,387 @@
+[
+  {
+    "id": "blizorukost",
+    "name": "Близорукость",
+    "description": ""
+  },
+  {
+    "id": "dalnozorkost",
+    "name": "Дальнозоркость",
+    "description": ""
+  },
+  {
+    "id": "astigmatizm",
+    "name": "Астигматизм",
+    "description": ""
+  },
+  {
+    "id": "daltonizm",
+    "name": "Дальтонизм",
+    "description": ""
+  },
+  {
+    "id": "tugouhost",
+    "name": "Тугоухость",
+    "description": ""
+  },
+  {
+    "id": "gluhota-na-odno-uho",
+    "name": "Глухота на одно ухо",
+    "description": ""
+  },
+  {
+    "id": "astma",
+    "name": "Астма",
+    "description": ""
+  },
+  {
+    "id": "allergiya-na-p-ltsu",
+    "name": "Аллергия на пыльцу",
+    "description": ""
+  },
+  {
+    "id": "allergiya-na-penitsillin",
+    "name": "Аллергия на пенициллин",
+    "description": ""
+  },
+  {
+    "id": "allergiya-na-orehi",
+    "name": "Аллергия на орехи",
+    "description": ""
+  },
+  {
+    "id": "allergiya-na-ukus-pchel",
+    "name": "Аллергия на укусы пчёл",
+    "description": ""
+  },
+  {
+    "id": "allergiya-na-konservant",
+    "name": "Аллергия на консерванты",
+    "description": ""
+  },
+  {
+    "id": "diabet-pervogo-tipa",
+    "name": "Диабет первого типа",
+    "description": ""
+  },
+  {
+    "id": "diabet-vtorogo-tipa",
+    "name": "Диабет второго типа",
+    "description": ""
+  },
+  {
+    "id": "gipertoniya",
+    "name": "Гипертония",
+    "description": ""
+  },
+  {
+    "id": "gipotoniya",
+    "name": "Гипотония",
+    "description": ""
+  },
+  {
+    "id": "aritmiya",
+    "name": "Аритмия",
+    "description": ""
+  },
+  {
+    "id": "porok-serdtsa",
+    "name": "Порок сердца",
+    "description": ""
+  },
+  {
+    "id": "perenesenn-y-infarkt",
+    "name": "Перенесённый инфаркт",
+    "description": ""
+  },
+  {
+    "id": "perenesenn-y-insult",
+    "name": "Перенесённый инсульт",
+    "description": ""
+  },
+  {
+    "id": "migren",
+    "name": "Мигрень",
+    "description": ""
+  },
+  {
+    "id": "epilepsiya",
+    "name": "Эпилепсия",
+    "description": ""
+  },
+  {
+    "id": "narkolepsiya",
+    "name": "Нарколепсия",
+    "description": ""
+  },
+  {
+    "id": "bessonnitsa",
+    "name": "Бессонница",
+    "description": ""
+  },
+  {
+    "id": "lunatizm",
+    "name": "Лунатизм",
+    "description": ""
+  },
+  {
+    "id": "panicheskie-ataki",
+    "name": "Панические атаки",
+    "description": ""
+  },
+  {
+    "id": "trevozhnoe-rasstroystvo",
+    "name": "Тревожное расстройство",
+    "description": ""
+  },
+  {
+    "id": "depressiya",
+    "name": "Депрессия",
+    "description": ""
+  },
+  {
+    "id": "bipolyarnoe-rasstroystvo",
+    "name": "Биполярное расстройство",
+    "description": ""
+  },
+  {
+    "id": "okr",
+    "name": "ОКР",
+    "description": ""
+  },
+  {
+    "id": "ptsr",
+    "name": "ПТСР",
+    "description": ""
+  },
+  {
+    "id": "gastrit",
+    "name": "Гастрит",
+    "description": ""
+  },
+  {
+    "id": "yazva-zheludka",
+    "name": "Язва желудка",
+    "description": ""
+  },
+  {
+    "id": "kolit",
+    "name": "Колит",
+    "description": ""
+  },
+  {
+    "id": "gepatit",
+    "name": "Гепатит",
+    "description": ""
+  },
+  {
+    "id": "holetsistit",
+    "name": "Холецистит",
+    "description": ""
+  },
+  {
+    "id": "pankreatit",
+    "name": "Панкреатит",
+    "description": ""
+  },
+  {
+    "id": "gr-zha-pozvonochnika",
+    "name": "Грыжа позвоночника",
+    "description": ""
+  },
+  {
+    "id": "skolioz",
+    "name": "Сколиоз",
+    "description": ""
+  },
+  {
+    "id": "ploskostopie",
+    "name": "Плоскостопие",
+    "description": ""
+  },
+  {
+    "id": "artrit",
+    "name": "Артрит",
+    "description": ""
+  },
+  {
+    "id": "artroz",
+    "name": "Артроз",
+    "description": ""
+  },
+  {
+    "id": "osteoporoz",
+    "name": "Остеопороз",
+    "description": ""
+  },
+  {
+    "id": "podagra",
+    "name": "Подагра",
+    "description": ""
+  },
+  {
+    "id": "psoriaz",
+    "name": "Псориаз",
+    "description": ""
+  },
+  {
+    "id": "ekzema",
+    "name": "Экзема",
+    "description": ""
+  },
+  {
+    "id": "gipotireoz",
+    "name": "Гипотиреоз",
+    "description": ""
+  },
+  {
+    "id": "gipertireoz",
+    "name": "Гипертиреоз",
+    "description": ""
+  },
+  {
+    "id": "anemiya",
+    "name": "Анемия",
+    "description": ""
+  },
+  {
+    "id": "gemofiliya",
+    "name": "Гемофилия",
+    "description": ""
+  },
+  {
+    "id": "tromboflebit",
+    "name": "Тромбофлебит",
+    "description": ""
+  },
+  {
+    "id": "varikoz",
+    "name": "Варикоз",
+    "description": ""
+  },
+  {
+    "id": "kamni-v-pochkah",
+    "name": "Камни в почках",
+    "description": ""
+  },
+  {
+    "id": "tsistit",
+    "name": "Цистит",
+    "description": ""
+  },
+  {
+    "id": "besplodie",
+    "name": "Бесплодие",
+    "description": ""
+  },
+  {
+    "id": "protez-bedra",
+    "name": "Протез бедра",
+    "description": ""
+  },
+  {
+    "id": "protez-ruki",
+    "name": "Протез руки",
+    "description": ""
+  },
+  {
+    "id": "otsutstvuet-odin-glaz",
+    "name": "Отсутствует один глаз",
+    "description": ""
+  },
+  {
+    "id": "otsutstvuet-palets",
+    "name": "Отсутствует палец",
+    "description": ""
+  },
+  {
+    "id": "zaikanie",
+    "name": "Заикание",
+    "description": ""
+  },
+  {
+    "id": "nervn-y-tik",
+    "name": "Нервный тик",
+    "description": ""
+  },
+  {
+    "id": "tremor-ruk",
+    "name": "Тремор рук",
+    "description": ""
+  },
+  {
+    "id": "katarakta",
+    "name": "Катаракта",
+    "description": ""
+  },
+  {
+    "id": "glaukoma",
+    "name": "Глаукома",
+    "description": ""
+  },
+  {
+    "id": "otsloenie-setchatki",
+    "name": "Отслоение сетчатки",
+    "description": ""
+  },
+  {
+    "id": "meningit-v-anamneze",
+    "name": "Менингит в анамнезе",
+    "description": ""
+  },
+  {
+    "id": "onkologiya-v-remissii",
+    "name": "Онкология в ремиссии",
+    "description": ""
+  },
+  {
+    "id": "tuberkulez-v-anamneze",
+    "name": "Туберкулёз в анамнезе",
+    "description": ""
+  },
+  {
+    "id": "immunodefitsit",
+    "name": "Иммунодефицит",
+    "description": ""
+  },
+  {
+    "id": "autoimmunnoe-zabolevanie",
+    "name": "Аутоиммунное заболевание",
+    "description": ""
+  },
+  {
+    "id": "tseliakiya",
+    "name": "Целиакия",
+    "description": ""
+  },
+  {
+    "id": "neperenosimost-laktoz",
+    "name": "Непереносимость лактозы",
+    "description": ""
+  },
+  {
+    "id": "vegetososudistaya-distoniya",
+    "name": "Вегетососудистая дистония",
+    "description": ""
+  },
+  {
+    "id": "morskaya-bolezn",
+    "name": "Морская болезнь",
+    "description": ""
+  },
+  {
+    "id": "ukachivanie-v-transporte",
+    "name": "Укачивание в транспорте",
+    "description": ""
+  },
+  {
+    "id": "hronicheskiy-bronhit",
+    "name": "Хронический бронхит",
+    "description": ""
+  },
+  {
+    "id": "apnoe-sna",
+    "name": "Апноэ сна",
+    "description": ""
+  }
+]

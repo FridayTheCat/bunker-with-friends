@@ -22,6 +22,7 @@ function runScript(scriptName) {
 async function main() {
   await runScript('lint')
   await runScript('format:check')
+  await runScript('content:validate')
   await runScript('build')
 }
 

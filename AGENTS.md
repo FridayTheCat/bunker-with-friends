@@ -8,8 +8,12 @@
 - npm start — сервер на :4000, раздаёт client/dist
 - npm run dev — сервер :4000 + Vite :5173 (HMR)
 - npm run lint / lint:fix / format / format:check
+- npm run content:validate — валидация всех контент-паков
 - npm run test:smoke / test:socket / test:browser
 - socket/browser тесты ожидают запущенный сервер на http://localhost:4000 (npm start перед прогоном)
+
+## Контент-паки
+Весь игровой контент вынесен в JSON-паки в `packages/shared/src/content/packs/` (базовый пак `base`). Статический реестр в `packages/shared/src/packs/index.ts` с API `BASE_PACK`, `BASE_PACK_ID`, `getPack(id)`, `hasPack(id)`, `listPacks()`, `registerPack(pack)`. Контент-потребляющие функции принимают пак явным параметром со значением по умолчанию `BASE_PACK`. В `game.ts` пак резолвится по `settings.packId` (дефолт `'base'`); `update_settings` принимает `packId`, неизвестный id → ошибка `'Пак не найден'`.
 
 ## Окружение
 - Windows PowerShell 5.1, не pwsh: нет &&, ||, grep, head; использовать ; или отдельные команды, Select-String, Select-Object -First.
@@ -21,7 +25,7 @@
 - Экраны: packages/client/src/screens/{Landing,Lobby,Play,Host}.tsx
 - Компоненты: packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,ErrorBoundary,SessionGate}.tsx
 - Сервер: packages/server/src/{game,room,sockets,index,professionOps}.ts
-- Shared: packages/shared/src/{types,protocol,rules,professions,prompts,index}.ts
+- Shared: packages/shared/src/{types,protocol,rules,professions,prompts,packs,index}.ts
 - Тесты: tests/bunker-migration-smoke.js, tests/bunker-round2-test.js, tests/bunker-round2-browser.js
 - Документация: README.md, PROJECT_CONTEXT.md, CONTENT.md, SMOKE_TEST.md
 - Не выдумывать файлы; сверять путь перед чтением.
@@ -48,5 +52,6 @@
 ## Проверка перед коммитом
 - npm run build
 - npm run lint (0 ошибок)
+- npm run content:validate
 - npm run test:smoke, test:socket, test:browser (socket/browser с запущенным сервером)
 - test:socket прогнать 5 раз подряд без падений
