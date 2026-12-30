@@ -114,33 +114,36 @@ export function useRoomSession(code: string | null) {
     }
   }, [code, socket, setView, setMyToken, setRoomCode])
 
-  const submit = useCallback((rawName: string) => {
-    if (!code) return
-    const clean = rawName.trim()
-    if (clean.length < 2) {
-      setError('Имя должно содержать минимум 2 символа')
-      return
-    }
-    setBusy(true)
-    setError('')
-
-    const token = safeStorage.getItem(tokenKey(code, 'host')) ?? safeStorage.getItem(tokenKey(code, 'player'))
-    const done = (res: any) => {
-      setBusy(false)
-      if (res?.ok) {
-        safeStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
-        safeStorage.setItem('bunker_lobby_name', clean)
-        armFallback()
-      } else {
-        clearAttempt()
-        setError(res?.error ?? 'Не удалось подключиться')
-        setStatus('needName')
+  const submit = useCallback(
+    (rawName: string) => {
+      if (!code) return
+      const clean = rawName.trim()
+      if (clean.length < 2) {
+        setError('Имя должно содержать минимум 2 символа')
+        return
       }
-    }
+      setBusy(true)
+      setError('')
 
-    if (token) socket.emit('reconnect', { token }, done)
-    else socket.emit('join', { code, name: clean }, done)
-  }, [code])
+      const token = safeStorage.getItem(tokenKey(code, 'host')) ?? safeStorage.getItem(tokenKey(code, 'player'))
+      const done = (res: any) => {
+        setBusy(false)
+        if (res?.ok) {
+          safeStorage.setItem(tokenKey(res.code, res.isHost ? 'host' : 'player'), res.token)
+          safeStorage.setItem('bunker_lobby_name', clean)
+          armFallback()
+        } else {
+          clearAttempt()
+          setError(res?.error ?? 'Не удалось подключиться')
+          setStatus('needName')
+        }
+      }
+
+      if (token) socket.emit('reconnect', { token }, done)
+      else socket.emit('join', { code, name: clean }, done)
+    },
+    [code]
+  )
 
   return { view, status, name, setName, submit, busy, error }
 }

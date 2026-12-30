@@ -15,18 +15,24 @@ export default function SelectWithSearch({ value, onChange, options, placeholder
 
   const filtered = options.filter((o) => o.toLowerCase().includes(query.toLowerCase()))
 
-  const handleInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = e.target.value
-    setQuery(v)
-    onChange(v)
-    setOpen(true)
-  }, [onChange])
+  const handleInput = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const v = e.target.value
+      setQuery(v)
+      onChange(v)
+      setOpen(true)
+    },
+    [onChange]
+  )
 
-  const handleSelect = useCallback((opt: string) => {
-    setQuery(opt)
-    onChange(opt)
-    setOpen(false)
-  }, [onChange])
+  const handleSelect = useCallback(
+    (opt: string) => {
+      setQuery(opt)
+      onChange(opt)
+      setOpen(false)
+    },
+    [onChange]
+  )
 
   useEffect(() => {
     const onDocumentMouseDown = (e: MouseEvent) => {

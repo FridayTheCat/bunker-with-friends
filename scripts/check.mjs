@@ -7,7 +7,7 @@ function runScript(scriptName) {
   return new Promise((resolve, reject) => {
     const child = spawn(npmBin, ['run', scriptName], {
       stdio: 'inherit',
-      shell: true,
+      shell: true
     })
     child.on('close', (code) => {
       if (code === 0) resolve()

@@ -6,9 +6,9 @@ import type { Socket } from 'socket.io-client'
 // Стиль пока захардкожен, позже будет браться из контентного пака.
 const STYLE_SUFFIX = 'Фотореалистичный стиль.'
 
-const textareaCls = "w-full bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono"
-const textareaLargeCls = "w-full h-48 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono"
-const copyBtnCls = "px-3 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+const textareaCls = 'w-full bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono'
+const textareaLargeCls = 'w-full h-48 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 text-xs font-mono'
+const copyBtnCls = 'px-3 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20'
 
 function stripTrailingDot(s: string): string {
   return s.replace(/\.+\s*$/, '').trim()
@@ -27,12 +27,14 @@ function describeCharacter(character: Character): string {
   if (character.height) parts.push(`рост (см): ${character.height}`)
   if (character.orientation) parts.push(`ориентация: ${character.orientation}`)
   if (character.professions?.length) {
-    const profs = character.professions.map((e) => {
-      const p = getProfessionById(e.professionId)
-      const name = p?.name ?? e.professionId
-      const tier = experienceLabel(e.experienceMonths)
-      return `${name} (${tier})`
-    }).join(', ')
+    const profs = character.professions
+      .map((e) => {
+        const p = getProfessionById(e.professionId)
+        const name = p?.name ?? e.professionId
+        const tier = experienceLabel(e.experienceMonths)
+        return `${name} (${tier})`
+      })
+      .join(', ')
     parts.push(`профессии (стаж): ${profs}`)
   }
   const health = parseHealthString(character.health ?? '')
@@ -65,7 +67,7 @@ function generateBunkerPrompt(bunker: Bunker): string {
     `площадь: ${bunker.areaM2} квадратных метров`,
     `комнат: ${bunker.bedrooms}`,
     `автономность: ${bunker.stayDuration}`,
-    `еда: ${stripTrailingDot(bunker.foodNote)}`,
+    `еда: ${stripTrailingDot(bunker.foodNote)}`
   ]
   if (bunker.contents?.length) lines.push(`содержимое: ${bunker.contents.join(', ')}`)
   if (bunker.features?.length) lines.push(`возможности: ${bunker.features.join(', ')}`)
@@ -81,12 +83,16 @@ function generateCatastrophePrompt(catastrophe: Catastrophe): string {
     `опасность: ${stripTrailingDot(catastrophe.surfaceDanger)}`,
     `выживаемость: ${catastrophe.survivalRate} процентов`,
     `поверхность опасна ещё: ${catastrophe.stayDuration}`,
-    STYLE_SUFFIX,
+    STYLE_SUFFIX
   ]
   return lines.join('\n')
 }
 
-function statusOf(id: string, me: { id: string; status: PlayerStatus }, players: { id: string; status: PlayerStatus }[]): PlayerStatus {
+function statusOf(
+  id: string,
+  me: { id: string; status: PlayerStatus },
+  players: { id: string; status: PlayerStatus }[]
+): PlayerStatus {
   if (id === me.id) return me.status
   return players.find((p) => p.id === id)?.status ?? 'eliminated'
 }
@@ -119,26 +125,36 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
 
       <div className="panel p-4 space-y-3">
         <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Бункер</h3>
-        <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => setBunkerPrompt(generateBunkerPrompt(view.bunker))}>
+        <button
+          className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+          onClick={() => setBunkerPrompt(generateBunkerPrompt(view.bunker))}
+        >
           Сгенерировать промпт бункера
         </button>
         {bunkerPrompt && (
           <div className="flex gap-2">
             <textarea value={bunkerPrompt} readOnly className={textareaCls} />
-            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(bunkerPrompt)}>Копировать</button>
+            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(bunkerPrompt)}>
+              Копировать
+            </button>
           </div>
         )}
       </div>
 
       <div className="panel p-4 space-y-3">
         <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Катаклизм</h3>
-        <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => setCatastrophePrompt(generateCatastrophePrompt(view.catastrophe))}>
+        <button
+          className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+          onClick={() => setCatastrophePrompt(generateCatastrophePrompt(view.catastrophe))}
+        >
           Сгенерировать промпт катаклизма
         </button>
         {catastrophePrompt && (
           <div className="flex gap-2">
             <textarea value={catastrophePrompt} readOnly className={textareaCls} />
-            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(catastrophePrompt)}>Копировать</button>
+            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(catastrophePrompt)}>
+              Копировать
+            </button>
           </div>
         )}
       </div>
@@ -158,16 +174,21 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
         </div>
         {selectedPlayerId && (
           <>
-            <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => {
-              const char = fullCharacters.find((c) => c.id === selectedPlayerId)
-              if (char) setCharacterPrompt(generateCharacterPrompt(char.character))
-            }}>
+            <button
+              className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+              onClick={() => {
+                const char = fullCharacters.find((c) => c.id === selectedPlayerId)
+                if (char) setCharacterPrompt(generateCharacterPrompt(char.character))
+              }}
+            >
               Сгенерировать промпт
             </button>
             {characterPrompt && (
               <div className="flex gap-2">
                 <textarea value={characterPrompt} readOnly className={textareaLargeCls} />
-                <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(characterPrompt)}>Копировать</button>
+                <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(characterPrompt)}>
+                  Копировать
+                </button>
               </div>
             )}
           </>
@@ -191,16 +212,21 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
             )
           })}
         </div>
-        <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" onClick={() => {
-          const chars = fullCharacters.filter((c) => aliveIds.has(c.id) && c.character).map((c) => c.character)
-          setSurvivorsPrompt(generateSurvivorsPrompt(chars, view.bunker, view.catastrophe))
-        }}>
+        <button
+          className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+          onClick={() => {
+            const chars = fullCharacters.filter((c) => aliveIds.has(c.id) && c.character).map((c) => c.character)
+            setSurvivorsPrompt(generateSurvivorsPrompt(chars, view.bunker, view.catastrophe))
+          }}
+        >
           Сгенерировать промпт
         </button>
         {survivorsPrompt && (
           <div className="flex gap-2">
             <textarea value={survivorsPrompt} readOnly className={textareaLargeCls} />
-            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivorsPrompt)}>Копировать</button>
+            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivorsPrompt)}>
+              Копировать
+            </button>
           </div>
         )}
       </div>
@@ -208,20 +234,26 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
       <div className="panel p-4 space-y-3">
         <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Моделирование выживания отряда</h3>
         <p className="text-[10px] text-slate-500">Живые попадают в бункер, исключённые — нет</p>
-        <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20" disabled={fullCharacters.length === 0} onClick={() => {
-          const participants = fullCharacters.map((c) => ({
-            name: c.name,
-            status: statusOf(c.id, view.me, view.players),
-            character: c.character
-          }))
-          setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, participants))
-        }}>
+        <button
+          className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+          disabled={fullCharacters.length === 0}
+          onClick={() => {
+            const participants = fullCharacters.map((c) => ({
+              name: c.name,
+              status: statusOf(c.id, view.me, view.players),
+              character: c.character
+            }))
+            setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, participants))
+          }}
+        >
           Сгенерировать промпт
         </button>
         {survivalPrompt && (
           <div className="flex gap-2">
             <textarea value={survivalPrompt} readOnly className={textareaLargeCls} />
-            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivalPrompt)}>Копировать</button>
+            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivalPrompt)}>
+              Копировать
+            </button>
           </div>
         )}
       </div>
