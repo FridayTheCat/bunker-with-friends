@@ -20,9 +20,10 @@ import {
 import SessionGate from '../components/SessionGate'
 import SelectWithSearch from '../components/SelectWithSearch'
 import CompositeSelect from '../components/CompositeSelect'
+import PromptsTab from '../components/PromptsTab'
 import { useSocket } from '../hooks/useSocket'
 
-type HostTab = 'players' | 'vote' | 'edit' | 'log'
+type HostTab = 'players' | 'vote' | 'edit' | 'log' | 'prompts'
 
 const mainKeys: (keyof RevealedFlags)[] = [
   'gender', 'age', 'orientation', 'trait', 'profession', 'health', 'hobby', 'phobia', 'bigInventory', 'backpack', 'fact'
@@ -386,6 +387,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
           <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('vote')}>Голосование</button>
           <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('edit')}>Редактирование</button>
           <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('log')}>Журнал</button>
+          <button className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500" onClick={() => setTab('prompts')}>Промпты</button>
         </div>
       </header>
 
@@ -934,6 +936,10 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
             }}>Экспорт в текст</button>
           </div>
         </div>
+      )}
+
+      {tab === 'prompts' && (
+        <PromptsTab view={view} socket={socket} />
       )}
     </div>
   )

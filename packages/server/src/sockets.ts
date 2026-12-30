@@ -254,6 +254,18 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       }
     });
 
+    socket.on('get_full_characters', (_data, cb) => {
+      const cur = requirePlayer(socket);
+      if (!cur) { if (cb) cb({ ok: false }); return; }
+      try {
+        const characters = ge.getFullCharacters(cur.room, cur.player.id);
+        if (cb) cb({ ok: true, characters });
+      } catch (e: any) {
+        if (cb) cb({ ok: false, error: e.message });
+        emitError(socket, e.message, 'GET_FULL_CHARACTERS_ERROR');
+      }
+    });
+
     socket.on('host_action', (data, cb) => {
       const cur = requirePlayer(socket);
       if (!cur) { if (cb) cb({ ok: false }); return; }

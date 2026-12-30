@@ -1,4 +1,4 @@
-import type { Room, Player, PlayerView, HostView, PlayerViewOther, VoteTally, Phobia, HealthSeverity, PhobiaDegree, RevealedFlags } from '@bunker/shared';
+import type { Room, Player, PlayerView, HostView, PlayerViewOther, VoteTally, Phobia, HealthSeverity, PhobiaDegree, RevealedFlags, FullCharacterData } from '@bunker/shared';
 import {
   DEFAULT_SETTINGS, REVEAL_KEYS, seatsFor, newRevealedFlags,
   generateCharacter, randomPick, PROFESSIONS, experienceLabel, generateCatastrophe,
@@ -1069,6 +1069,15 @@ export class GameEngine {
       finished: room.finished,
       voting: room.voting
     };
+  }
+
+  getFullCharacters(room: Room, hostId: string): FullCharacterData[] {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    const out: FullCharacterData[] = [];
+    for (const p of room.players.values()) {
+      out.push({ id: p.id, name: p.name, character: p.character! });
+    }
+    return out;
   }
 
   getHostView(room: Room): HostView {
