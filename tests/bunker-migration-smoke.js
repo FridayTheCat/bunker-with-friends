@@ -112,13 +112,30 @@ async function case1(room) {
 
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург, Терапевт, Медсестра', random: false } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 3, 'p1 has 3 professions')
+
+  // Детерминированный стаж: первая профессия — с способностью, вторая и третья — без.
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '60', entryIndex: 0, random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '12', entryIndex: 1, random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '2', entryIndex: 2, random: false } })
+
+  await waitForView(room, p1, (v) => {
+    const ps = v.me.character.professions
+    return ps.length === 3 && ps[0].experienceMonths === 60 && ps[1].experienceMonths === 12 && ps[2].experienceMonths === 2
+  }, 'p1 tiers set deterministically')
+
   const profs = view(room, p1).me.character.professions
   const abilityKey = (e) => 'professionAbility:' + e.entryId
   const revealable = profs.filter((e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths) !== null)
-  const key0 = abilityKey(revealable[0])
   const others = profs.filter((e) => e.entryId !== revealable[0].entryId)
+
+  assert(revealable.length === 1, 'только первая профессия имеет способность')
+  assert(others.length === 2, 'две другие профессии без способности')
+
+  const key0 = abilityKey(revealable[0])
   const key1 = abilityKey(others[0])
-  const key2 = abilityKey(others[1] || others[0])
+  const key2 = abilityKey(others[1])
+
+  assert(key0 !== key1 && key0 !== key2 && key1 !== key2, 'все три ключа различны')
 
   await call(p1, 'reveal', { keys: [key0] })
   await waitForView(room, p1, (v) => v.me.revealed[key0] === true, 'key0 revealed')
@@ -137,17 +154,15 @@ async function case2(room) {
   const p2 = Array.from(room.sockets.keys())[2] // B
   const ids = { p1: id(room, p1), p2: id(room, p2) }
 
-  // Явная подготовка: убираем начальные профессии, добавляем случайные (уникальность в комнате)
+  // Явная подготовка: убираем начальные профессии, задаём детерминированные профессии с опытом >12 месяцев
   await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'profession', value: 0 } })
   await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p2, key: 'profession', value: 0 } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 0, 'A: 0 professions')
   await waitForView(room, p2, (v) => v.me.character.professions.length === 0, 'B: 0 professions')
-  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
-  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'profession', random: true } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург (Опытный)', random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'profession', value: 'Терапевт (Опытный)', random: false } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 1, 'A: 1 profession')
   await waitForView(room, p2, (v) => v.me.character.professions.length === 1, 'B: 1 profession')
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '100', entryIndex: 0, random: false } })
-  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'стаж', value: '100', entryIndex: 0, random: false } })
 
   const aEntryId = view(room, p1).me.character.professions[0].entryId
   const bEntryId = view(room, p2).me.character.professions[0].entryId
@@ -155,6 +170,11 @@ async function case2(room) {
   const bProfId = view(room, p2).me.character.professions[0].professionId
   const aKey = 'professionAbility:' + aEntryId
   const bKey = 'professionAbility:' + bEntryId
+
+  // Убеждаемся, что у профессии есть способность (опыт Опытный = 36 месяцев > 12)
+  const profs = view(room, p1).me.character.professions
+  const revealable = profs.filter((e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+  assert(revealable.length > 0, 'at least one revealable profession')
 
   await call(p1, 'reveal', { keys: [aKey] })
   await waitForView(room, p1, (v) => v.me.revealed[aKey] === true, 'A ability revealed')
@@ -240,6 +260,13 @@ async function case6(room) {
   await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
   await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'profession', random: true } })
   await waitForView(room, p1, (v) => v.me.character.professions.length === 2, '2 professions')
+  // Устанавливаем детерминированный стаж 25 месяцев (Опытный) для обеих профессий, чтобы способность была доступна
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '25', entryIndex: 0, random: false } })
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'стаж', value: '25', entryIndex: 1, random: false } })
+  await waitForView(room, p1, (v) => {
+    const p = v.me.character.professions
+    return p.length === 2 && p[0].experienceMonths === 25 && p[1].experienceMonths === 25
+  }, 'стаж обеих профессий установлен')
   const profs = view(room, p1).me.character.professions
   const revealable = profs.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
   assert(revealable.length > 0, 'at least one revealable profession')
@@ -584,17 +611,17 @@ async function case20(room) {
 
   // Явная подготовка: устанавливаем здоровое состояние с телосложением
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
-  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'start healthy')
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'start healthy')
 
-  // Добавляем диагноз — маркер практически здоров должен исчезнуть
+  // Добавляем диагноз — маркер Идеально здоров должен исчезнуть
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
   await waitForView(room, p1, (v) => v.me.character.health.includes('Близорукость'), 'health has diagnosis')
   const afterDiag = view(room, p1).me.character.health
-  assert(!afterDiag.startsWith('идеально здоров'), 'healthy marker removed on diagnosis add')
+  assert(!afterDiag.startsWith('Идеально здоров'), 'healthy marker removed on diagnosis add')
 
-  // Удаляем диагноз — маркер практически здоров должен вернуться с сохранением телосложения
+  // Удаляем диагноз — маркер Идеально здоров должен вернуться с сохранением телосложения
   await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
-  await waitForView(room, p1, (v) => v.me.character.health.startsWith('идеально здоров'), 'back to healthy')
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'back to healthy')
 }
 
 async function case21(room) {
@@ -617,6 +644,59 @@ async function case21(room) {
   await waitForView(room, p1, (v) => shared.splitList(v.me.character.hobby).length === 2, 'hobby count preserved after randomize')
   const hobbies = shared.splitList(view(room, p1).me.character.hobby)
   assert(hobbies[0] !== hobbies[1], 'hobby values are unique')
+}
+
+async function case23(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  // Установка здорового состояния (set с пустым значением -> 'Идеально здоров')
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy')
+
+  // Добавление диагноза — маркер Идеально здоров должен исчезнуть
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
+  await waitForView(room, p1, (v) => {
+    const h = v.me.character.health
+    return h.includes('Близорукость') && !h.startsWith('Идеально здоров') && !h.startsWith('Идеально здоров')
+  }, 'p1 diagnosis added, healthy marker removed')
+
+  const afterAdd = view(room, p1).me.character.health
+  assert(!afterAdd.includes('Идеально здоров') && !afterAdd.includes('Идеально здоров'), 'healthy marker should be removed when diagnosis added')
+  assert(afterAdd.includes('Близорукость'), 'diagnosis should be present')
+  assert(afterAdd.includes('телосложение'), 'body build should be preserved')
+
+  // Удаление диагноза — маркер Идеально здоров должен вернуться
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров') || v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy again')
+
+  const afterRemove = view(room, p1).me.character.health
+  assert(afterRemove.startsWith('Идеально здоров') || afterRemove.startsWith('Идеально здоров'), 'healthy marker should return when last diagnosis removed')
+  assert(afterRemove.includes('телосложение'), 'body build should be preserved')
+  assert(!afterRemove.startsWith(' ·'), 'no leading dot/space')
+}
+
+async function case24(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  // Установка здорового состояния без телосложения
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: '', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy no build')
+
+  // Добавление диагноза
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Астма (средняя)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.includes('Астма'), 'p1 asthma added')
+
+  const afterAdd = view(room, p1).me.character.health
+  assert(!afterAdd.startsWith('Идеально здоров') && !afterAdd.startsWith('Идеально здоров'), 'healthy marker removed')
+  assert(afterAdd.includes('Астма'), 'diagnosis present')
+
+  // Удаление диагноза
+  await callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'health', value: 'Астма (средняя)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.startsWith('Идеально здоров') || v.me.character.health.startsWith('Идеально здоров'), 'p1 healthy again no build')
 }
 
 async function main() {
@@ -642,6 +722,8 @@ async function main() {
     { name: '19. степень первого диагноза по entryIndex без затрагивания второго', fn: case19 },
     { name: '20. переход здоровый → диагноз → здоровый', fn: case20 },
     { name: '21. рандомизация hobby сохраняет число записей и уникальность', fn: case21 },
+    { name: '23. переход здоровый → диагноз → здоровый (add/remove)', fn: case23 },
+    { name: '24. удаление диагноза у здорового (add/remove)', fn: case24 },
   ]
 
   for (const c of cases) {

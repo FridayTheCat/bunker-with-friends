@@ -20,7 +20,7 @@ export const BUILDS = [
 
 ];
 
-export const HEALTHY_TEXT = 'идеально здоров';
+export const HEALTHY_TEXT = 'Идеально здоров';
 
 export const DIAGNOSES = [
   'Близорукость','Дальнозоркость','Астигматизм','Дальтонизм','Тугоухость','Глухота на одно ухо','Астма','Аллергия на пыльцу','Аллергия на пенициллин','Аллергия на орехи','Аллергия на укусы пчёл','Аллергия на консерванты','Диабет первого типа','Диабет второго типа','Гипертония','Гипотония','Аритмия','Порок сердца','Перенесённый инфаркт','Перенесённый инсульт','Мигрень','Эпилепсия','Нарколепсия','Бессонница','Лунатизм','Панические атаки','Тревожное расстройство','Депрессия','Биполярное расстройство','ОКР','ПТСР','Гастрит','Язва желудка','Колит','Гепатит','Холецистит','Панкреатит','Грыжа позвоночника','Сколиоз','Плоскостопие','Артрит','Артроз','Остеопороз','Подагра','Псориаз','Экзема','Гипотиреоз','Гипертиреоз','Анемия','Гемофилия','Тромбофлебит','Варикоз','Камни в почках','Цистит','Бесплодие','Протез бедра','Протез руки','Отсутствует один глаз','Отсутствует палец','Заикание','Нервный тик','Тремор рук','Катаракта','Глаукома','Отслоение сетчатки','Менингит в анамнезе','Онкология в ремиссии','Туберкулёз в анамнезе','Иммунодефицит','Аутоиммунное заболевание','Целиакия','Непереносимость лактозы','Вегетососудистая дистония','Морская болезнь','Укачивание в транспорте','Хронический бронхит','Апноэ сна'
@@ -774,10 +774,13 @@ export function characterTextValue(char: Character, key: string): string {
     case 'рост': return char.height > 0 ? `${char.height} см` : '—';
     case 'orientation': return char.orientation;
     case 'trait': return char.trait;
-    case 'profession': return (char.professions || []).map((e: any) => {
-      const prof = PROFESSIONS.find((p) => p.id === e.professionId);
-      return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`;
-    }).join(', ');
+    case 'profession': {
+      const list = (char as any).profession || (char.professions || [])
+      return list.map((e: any) => {
+        const prof = PROFESSIONS.find((p) => p.id === e.professionId)
+        return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
+      }).join(', ')
+    }
     case 'health': return char.health;
     case 'стаж': return char.professions && char.professions.length ? experienceLabel(char.professions[0].experienceMonths) : '—';
     case 'степень болезни': return char.healthSeverity ?? '—';

@@ -38,7 +38,7 @@ const colWidths: Record<string, string> = {
 
 const getCard = (id: string | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
 
-const charValue = (ch: any, key: keyof RevealedFlags) => (ch ? characterTextValue(ch, key) : '—')
+const charValue = (ch: any, key: keyof RevealedFlags) => (ch ? characterTextValue(ch, key as string) : '—')
 
 function PlayView({ view }: { view: PlayerView }) {
   const socket = useSocket()
@@ -382,7 +382,7 @@ function PlayView({ view }: { view: PlayerView }) {
               const profAbilityVal = isProfAbility && ch ? characterTextValue(ch, k) : ''
               const disabledReveal = isProfAbility && profAbilityVal.length === 0
               const displayVal = isProfAbility && profAbilityVal.length === 0
-                ? `Нет способности при стаже ${ch ? experienceLabel(ch.experienceMonths) : ''}`
+                ? `Нет способности при стаже ${ch ? experienceLabel((ch as any).experienceMonths) : ''}`
                 : charValue(ch, k)
               return (
                 <div key={k} className="flex items-start gap-2 rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2">

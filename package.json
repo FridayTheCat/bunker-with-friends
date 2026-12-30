@@ -6,7 +6,7 @@
   "workspaces": ["packages/*"],
   "scripts": {
     "dev": "npm run build --workspace=@bunker/shared && concurrently \"npm run dev --workspace=@bunker/server\" \"npm run dev --workspace=@bunker/client\"",
-    "build": "npm run build --workspace=@bunker/shared && npm run build --workspace=@bunker/server && npm run build --workspace=@bunker/client",
+    "build": "npm run build --workspace=@bunker/shared && npm run build --workspace=@bunker/server && npm run typecheck --workspace=@bunker/client && npm run build --workspace=@bunker/client",
     "start": "npm start --workspace=@bunker/server",
     "test:smoke": "node tests/bunker-migration-smoke.js",
     "test:socket": "node tests/bunker-round2-test.js",

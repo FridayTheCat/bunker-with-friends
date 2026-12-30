@@ -1,14 +1,28 @@
 import { useState, useEffect } from 'react'
-import type { PlayerView, RevealedFlags } from '@bunker/shared'
-import { characterTextValue, experienceLabel, parseHealthString, PROFESSIONS } from '@bunker/shared'
+import type { PlayerView, PlayerViewOther, RevealedFlags } from '@bunker/shared'
+import {
+  characterTextValue,
+  experienceLabel,
+  parseHealthString,
+  PROFESSIONS,
+  SPECIAL_CARDS,
+  getProfessionAbility,
+  HEALTHY_TEXT,
+  DIAGNOSES,
+  PHOBIAS,
+  ORIENTATIONS,
+  BUILDS,
+  TRAITS,
+  HOBBIES,
+  HEALTH_SEVERITIES,
+  PHOBIA_DEGREES,
+} from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
+import SelectWithSearch from '../components/SelectWithSearch'
+import CompositeSelect from '../components/CompositeSelect'
 import { useSocket } from '../hooks/useSocket'
 
 type HostTab = 'players' | 'vote' | 'edit' | 'log'
-
-const keys: (keyof RevealedFlags)[] = [
-  'gender', 'age', 'orientation', 'trait', 'profession', 'health', 'hobby', 'phobia', 'bigInventory', 'backpack', 'fact', 'specialCard', 'specialCard2'
-]
 
 const mainKeys: (keyof RevealedFlags)[] = [
   'gender', 'age', 'orientation', 'trait', 'profession', 'health', 'hobby', 'phobia', 'bigInventory', 'backpack', 'fact'
@@ -21,17 +35,202 @@ const labels: Record<string, string> = {
   'стаж': 'Стаж', 'степень болезни': 'Степень болезни', 'степень фобии': 'Степень фобии', 'телосложение': 'Телосложение', 'рост': 'Рост'
 }
 
-const editKeys: string[] = [
-  'gender', 'age', 'orientation', 'trait', 'profession', 'health', 'телосложение', 'рост', 'hobby', 'phobia', 'bigInventory', 'backpack', 'fact', 'specialCard', 'specialCard2',
-  'стаж', 'степень болезни', 'степень фобии'
-]
+// Метки для редакторских списков (рандомизация / установка / обмен).
+const editLabels: Record<string, string> = {
+  ...labels,
+  age: 'Возраст',
+  specialCard: 'Спец. возможность 1',
+}
+// Метка health только в списках добавления и удаления.
+const addRemoveLabel = (k: string) => (k === 'health' ? 'Здоровье (диагноз)' : (editLabels[k] ?? k))
 
-const addMultiKeys: string[] = ['profession', 'hobby', 'phobia', 'health', 'trait', 'bigInventory', 'backpack', 'fact']
+// Канонический порядок и группы для полных редакторских списков.
+const editGroups: { label: string; keys: string[] }[] = [
+  { label: 'Основное', keys: ['gender', 'age', 'рост', 'orientation'] },
+  { label: 'Профессия', keys: ['profession', 'стаж'] },
+  { label: 'Здоровье', keys: ['health', 'телосложение', 'степень болезни'] },
+  { label: 'Фобия', keys: ['phobia', 'степень фобии'] },
+  { label: 'Прочее', keys: ['trait', 'hobby', 'bigInventory', 'backpack', 'fact'] },
+  { label: 'Спецкарты', keys: ['specialCard', 'specialCard2'] },
+]
+const editKeys: string[] = editGroups.flatMap((g) => g.keys)
+// Только мульти-ключи, в том же относительном порядке, без групп.
+const addRemoveKeys: string[] = [
+  'profession', 'health', 'phobia', 'trait', 'hobby', 'bigInventory', 'backpack', 'fact'
+]
 const attributeKeys: string[] = ['стаж', 'степень болезни', 'степень фобии']
 
 const charValue = (ch: any, key: string) => (ch ? characterTextValue(ch, key) : '—')
-const revealedCount = (flags: RevealedFlags) => keys.filter((k) => flags[k]).length
 const revealedMainCount = (flags: RevealedFlags) => mainKeys.filter((k) => flags[k]).length
+const entryCountFor = (key: string, p: PlayerViewOther) => {
+  const ch = p.character
+  if (!ch) return 0
+  const slotCounts = (ch as any).slotCounts
+  if (key === 'стаж') return slotCounts?.profession ?? (ch.professions || []).length
+  if (key === 'степень болезни') return slotCounts?.health ?? parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length
+  if (key === 'степень фобии') return slotCounts?.phobia ?? (ch.phobia || '').split(', ').filter(Boolean).length
+  return 0
+}
+
+const attrDisabled = (key: string, p: PlayerViewOther | null): boolean => {
+  if (!p || !p.character) return true
+  const ch = p.character
+  const sc = (ch as any).slotCounts || {}
+  if (key === 'стаж') return Number(sc.profession ?? (ch.professions || []).length) === 0
+  if (key === 'степень болезни') {
+    return Number(sc.health ?? parseHealthString(ch.health ?? '').diagnoses.split(', ').filter(Boolean).length) === 0
+  }
+  if (key === 'степень фобии') {
+    return Number(sc.phobia ?? (ch.phobia || '').split(', ').filter(Boolean).length) === 0
+  }
+  return false
+}
+const attrTooltip = (key: string): string => {
+  if (key === 'стаж') return 'Нет профессий'
+  if (key === 'степень болезни') return 'Нет диагнозов'
+  if (key === 'степень фобии') return 'Нет фобий'
+  return ''
+}
+const isAttributeKey = (key: string): boolean => attributeKeys.includes(key)
+
+// Пулы значений для выпадающих списков характеристик.
+const TIERS = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
+const HOBBY_LEVELS = ['Продвинутый', 'Опытный', 'Новичок']
+
+const characteristicPools: Record<string, string[]> = {
+  profession: PROFESSIONS.map((p) => p.name),
+  health: [...DIAGNOSES],
+  phobia: [...PHOBIAS],
+  hobby: [...HOBBIES],
+  стаж: TIERS,
+  'степень болезни': [...HEALTH_SEVERITIES],
+  'степень фобии': [...PHOBIA_DEGREES],
+  trait: [...TRAITS],
+  телосложение: [...BUILDS],
+  orientation: [...ORIENTATIONS],
+}
+
+const compositeKeys: Set<string> = new Set(['profession', 'health', 'phobia', 'hobby'])
+
+const compositeParts: Record<string, { label: string; options: string[] }[]> = {
+  profession: [
+    { label: 'Профессия', options: [...PROFESSIONS.map((p) => p.name)] },
+    { label: 'Стаж', options: TIERS },
+  ],
+  health: [
+    { label: 'Диагноз', options: [...DIAGNOSES] },
+    { label: 'Степень болезни', options: [...HEALTH_SEVERITIES] },
+  ],
+  phobia: [
+    { label: 'Фобия', options: [...PHOBIAS] },
+    { label: 'Степень фобии', options: [...PHOBIA_DEGREES] },
+  ],
+  hobby: [
+    { label: 'Хобби', options: [...HOBBIES] },
+    { label: 'Уровень', options: HOBBY_LEVELS },
+  ],
+}
+
+const plainInput = (value: string, onChange: (v: string) => void, placeholder: string) => (
+  <input
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+    className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500 w-32"
+    placeholder={placeholder}
+  />
+)
+
+const renderValueField = (
+  key: string,
+  value: string,
+  onChange: (v: string) => void,
+  placeholder: string,
+  partValues: Record<string, string>,
+  setPart: (key: string, label: string, v: string) => void
+) => {
+  if (compositeKeys.has(key)) {
+    const parts = compositeParts[key].map((p) => ({
+      label: p.label,
+      options: p.options,
+      value: partValues[`${key}::${p.label}`] ?? '',
+      onChange: (v: string) => setPart(key, p.label, v),
+    }))
+    return <CompositeSelect parts={parts} onChange={onChange} placeholder={placeholder} />
+  }
+  const pool = characteristicPools[key]
+  if (pool) {
+    return <SelectWithSearch value={value} onChange={onChange} options={pool} placeholder={placeholder} />
+  }
+  return plainInput(value, onChange, placeholder)
+}
+
+const getCard = (id: string | null | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
+
+const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
+  const ch = p.character
+  if (!ch) return null
+  const excluded = p.status === 'eliminated'
+  const cards = [
+    { field: 'specialCard' as const, idField: 'specialCardId' as const, label: 'Спец. возможность 1' },
+    { field: 'specialCard2' as const, idField: 'specialCardId2' as const, label: 'Спец. возможность 2' },
+  ]
+  const mutedDim = excluded ? 'text-slate-600' : 'text-slate-500'
+  const muted = excluded ? 'text-slate-600' : 'text-orange-400'
+  const cardEls = cards.map(({ field, idField, label }) => {
+    const shown = isMe || !!p.revealed[field]
+    const cardId = (ch as any)[idField] ?? (ch as any)[field]
+    const card = getCard(cardId)
+    return (
+      <div key={field} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2">
+        <div className="text-[10px] font-bold text-slate-400 mb-1">{label}</div>
+        {shown && card ? (
+          <div className="space-y-0.5">
+            <div className={`text-xs font-bold ${muted}`}>{card.name}</div>
+            <div className={`text-[10px] ${mutedDim} break-words`}>{card.description}</div>
+          </div>
+        ) : (
+          <div className={`text-[10px] ${mutedDim}`}>скрыто</div>
+        )}
+      </div>
+    )
+  })
+  const profEls = (ch.professions || []).map((e: any) => {
+    const shown = isMe || !!p.revealed['professionAbility:' + e.entryId]
+    if (!shown) return null
+    const ability = isMe ? (e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)) : e.ability
+    const isEmpty = !ability || ability.name === ''
+    let signature: string | null = null
+    if (e.professionName && e.tierLabel) {
+      signature = `${e.professionName} (${e.tierLabel})`
+    } else if (e.professionId) {
+      const prof = PROFESSIONS.find((x) => x.id === e.professionId)
+      const tierLabel = e.experienceMonths != null ? experienceLabel(e.experienceMonths) : '—'
+      signature = prof ? `${prof.name} (${tierLabel})` : `${e.professionId} (${tierLabel})`
+    }
+    return (
+      <div key={e.entryId} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2">
+        {signature && <div className={`text-[10px] ${mutedDim}`}>{signature}</div>}
+        {isEmpty ? (
+          <div className={`text-xs ${mutedDim}`}>Нет способности при стаже {experienceLabel(e.experienceMonths ?? 0)}</div>
+        ) : (
+          <div className="space-y-0.5">
+            <div className={`text-xs font-bold ${muted}`}>{ability.name}</div>
+            <div className={`text-[10px] ${mutedDim} break-words`}>{ability.description}</div>
+          </div>
+        )}
+      </div>
+    )
+  })
+  return (
+    <div className="mt-3 pt-2 border-t border-slate-800/50 space-y-2">
+      <h3 className="text-[10px] font-bold text-slate-400 uppercase">Возможности</h3>
+      <div className="space-y-2">
+        {cardEls}
+        {profEls.filter(Boolean)}
+      </div>
+    </div>
+  )
+}
 
 const formatRemovalValue = (ch: any, key: string): string => {
   if (!ch) return ''
@@ -40,9 +239,7 @@ const formatRemovalValue = (ch: any, key: string): string => {
     case 'phobia': return typeof ch.phobia === 'string' ? ch.phobia : (ch.phobia ? `${ch.phobia.name} (${ch.phobia.degree})` : '')
     case 'health': return parseHealthString(ch.health ?? '').diagnoses
     case 'телосложение': return parseHealthString(ch.health ?? '').bodyBuild ?? ''
-    case 'стаж': return ch.experienceMonths != null ? experienceLabel(ch.experienceMonths) : ''
     case 'рост': return ch.height > 0 ? `${ch.height} см` : '—'
-    case 'степень болезни': return ch.healthSeverity ?? ''
     case 'степень фобии': {
       const p = typeof ch.phobia === 'string' ? ch.phobia : (ch.phobia ? `${ch.phobia.name} (${ch.phobia.degree})` : '')
       const m = p.match(/\((лёгкая|выраженная|паническая)\)/)
@@ -75,6 +272,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   // Block 1: Случайная характеристика
   const [randTarget, setRandTarget] = useState<string | null>(null)
   const [randKey, setRandKey] = useState<string>('profession')
+  const [randApplyTo, setRandApplyTo] = useState<'all' | number>('all')
 
   // Block 2: Добавить случайно
   const [addRandTarget, setAddRandTarget] = useState<string | null>(null)
@@ -84,11 +282,17 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const [addTextTarget, setAddTextTarget] = useState<string | null>(null)
   const [addTextKey, setAddTextKey] = useState<string>('profession')
   const [addTextValue, setAddTextValue] = useState('')
+  const [addPartValues, setAddPartValues] = useState<Record<string, string>>({})
+  const setAddPart = (key: string, label: string, v: string) =>
+    setAddPartValues((prev) => ({ ...prev, [`${key}::${label}`]: v }))
 
   // Block 4: Установить / Заменить
   const [setTarget, setSetTarget] = useState<string | null>(null)
   const [setKey, setSetKey] = useState<string>('profession')
   const [setValue, setSetValue] = useState('')
+  const [setPartValues, setSetPartValues] = useState<Record<string, string>>({})
+  const setSetPart = (key: string, label: string, v: string) =>
+    setSetPartValues((prev) => ({ ...prev, [`${key}::${label}`]: v }))
   const [setApplyTo, setSetApplyTo] = useState<'all' | number>('all')
 
   const [swapA, setSwapA] = useState<string | null>(null)
@@ -111,12 +315,39 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
     setBunkerValue(String((view.bunker as any)[bunkerField] ?? ''))
   }, [view, bunkerField])
 
+  useEffect(() => {
+    setSetApplyTo('all')
+  }, [setTarget, setKey])
+
+  useEffect(() => {
+    if (isAttributeKey(randKey) && attrDisabled(randKey, targetPlayerOf(randTarget))) setRandKey('profession')
+  }, [randTarget, randKey])
+
+  useEffect(() => {
+    if (isAttributeKey(setKey) && attrDisabled(setKey, targetPlayerOf(setTarget))) setSetKey('profession')
+  }, [setTarget, setKey])
+
+  useEffect(() => {
+    if (isAttributeKey(swapKey) && (attrDisabled(swapKey, targetPlayerOf(swapA)) || attrDisabled(swapKey, targetPlayerOf(swapB)))) setSwapKey('profession')
+  }, [swapA, swapB, swapKey])
+
+  useEffect(() => {
+    setAddTextValue('')
+    setAddPartValues({})
+  }, [addTextKey])
+
+  useEffect(() => {
+    setSetValue('')
+    setSetPartValues({})
+  }, [setKey])
+
   const me = view.me
   const playersByOrder = new Map<string, typeof me | (typeof view.players)[number]>();
   playersByOrder.set(me.id, me);
   for (const p of view.players) playersByOrder.set(p.id, p);
   const players = (view.playerOrder.length > 0 ? view.playerOrder : []).map((id) => playersByOrder.get(id)).filter(Boolean) as typeof view.players;
   if (players.length === 0 && me) players.push(me)
+  const targetPlayerOf = (id: string | null): PlayerViewOther | null => id ? players.find((x) => x.id === id) ?? null : null
   const alive = players.filter((p) => p.status === 'alive')
   const eligible = players.filter((p) => p.status === 'alive' && !p._voteBanned)
   const pending = new Set(view.pendingElimination)
@@ -133,9 +364,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   }
 
   const valueFor = (p: (typeof players)[number], key: keyof RevealedFlags) => {
-    if (p.id === me.id) return charValue(p.character, key)
+    if (p.id === me.id) return charValue(p.character, key as string)
     if (!p.character || !p.revealed[key]) return ''
-    return charValue(p.character, key)
+    return charValue(p.character, key as string)
   }
 
   return (
@@ -191,6 +422,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       </div>
                     ) : <p className="text-slate-500 text-xs">персонаж не выдан</p>}
                     <p className="mt-1 text-[10px] text-slate-500">Раскрыто: {revealedMainCount(p.revealed)}/{mainKeys.length}</p>
+                    {renderPlayerAbilities(p, p.id === me.id)}
                     <div className="mt-3 pt-2 border-t border-slate-800/50 flex flex-wrap gap-2">
                       {p.status === 'alive' ? (
                         <button className="flex-1 min-w-[120px] py-1.5 text-xs border border-slate-700 rounded text-slate-300 hover:border-slate-400" disabled={view.finished} title={view.finished ? 'Сначала отмените финал' : undefined} onClick={() => hostOnly(() => emit('manual_eliminate', { playerId: p.id }))}>Исключить</button>
@@ -357,9 +589,33 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
                 <select value={randKey} onChange={(e) => setRandKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {editKeys.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
+                  {editGroups.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.keys.map((k) => (
+                        <option key={k} value={k} disabled={isAttributeKey(k) && attrDisabled(k, targetPlayerOf(randTarget))} title={attrTooltip(k)}>
+                          {editLabels[k]}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!randTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'randomize_characteristic', payload: { playerId: randTarget!, key: randKey } }))}>
+                {isAttributeKey(randKey) && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400">Применить к:</span>
+                    <select value={String(randApplyTo)} onChange={(e) => {
+                      const v = e.target.value
+                      setRandApplyTo(v === 'all' ? 'all' : Number(v) as number)
+                    }} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                      <option value="all">всем записям</option>
+                      {(() => {
+                        const p = targetPlayerOf(randTarget)
+                        const n = p ? entryCountFor(randKey, p) : 0
+                        return [...Array(n)].map((_, i) => <option key={i} value={String(i)}>записи {i + 1}</option>)
+                      })()}
+                    </select>
+                  </div>
+                )}
+                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!randTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'randomize_characteristic', payload: { playerId: randTarget!, key: randKey, entryIndex: randApplyTo } }))}>
                   Рандомизировать
                 </button>
               </div>
@@ -381,7 +637,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
                 <select value={addRandKey} onChange={(e) => setAddRandKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {addMultiKeys.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
+                  {addRemoveKeys.map((k) => <option key={k} value={k}>{addRemoveLabel(k)}</option>)}
                 </select>
                 <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!addRandTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'add_characteristic', payload: { playerId: addRandTarget!, key: addRandKey, random: true } }))}>
                   Добавить
@@ -405,10 +661,14 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
                 <select value={addTextKey} onChange={(e) => setAddTextKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {addMultiKeys.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
+                  {addRemoveKeys.map((k) => <option key={k} value={k}>{addRemoveLabel(k)}</option>)}
                 </select>
-                <input value={addTextValue} onChange={(e) => setAddTextValue(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500 w-32" placeholder="текст" />
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!addTextTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'add_characteristic', payload: { playerId: addTextTarget!, key: addTextKey, value: addTextValue } }))}>
+                {renderValueField(addTextKey, addTextValue, setAddTextValue, 'текст', addPartValues, setAddPart)}
+                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!addTextTarget} onClick={() => hostOnly(() => {
+                  emit('host_action', { type: 'add_characteristic', payload: { playerId: addTextTarget!, key: addTextKey, value: addTextValue } })
+                  setAddTextValue('')
+                  setAddPartValues({})
+                })}>
                   Добавить
                 </button>
               </div>
@@ -431,9 +691,17 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
                 <select value={setKey} onChange={(e) => setSetKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {editKeys.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
+                  {editGroups.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.keys.map((k) => (
+                        <option key={k} value={k} disabled={isAttributeKey(k) && attrDisabled(k, targetPlayerOf(setTarget))} title={attrTooltip(k)}>
+                          {editLabels[k]}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
-                <input value={setValue} onChange={(e) => setSetValue(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500 w-32" placeholder="значение" />
+                {renderValueField(setKey, setValue, setSetValue, 'значение', setPartValues, setSetPart)}
                 {attributeKeys.includes(setKey) && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-400">Применить к:</span>
@@ -442,11 +710,19 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       setSetApplyTo(v === 'all' ? 'all' : Number(v) as number)
                     }} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
                       <option value="all">всем записям</option>
-                      {[0, 1, 2, 3, 4].map((i) => <option key={i} value={String(i)}>записи {i + 1}</option>)}
+                      {(() => {
+                        const p = players.find((x) => x.id === setTarget)
+                        const n = p ? entryCountFor(setKey, p) : 0
+                        return [...Array(n)].map((_, i) => <option key={i} value={String(i)}>записи {i + 1}</option>)
+                      })()}
                     </select>
                   </div>
                 )}
-                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!setTarget} onClick={() => hostOnly(() => emit('host_action', { type: 'set_characteristic', payload: { playerId: setTarget!, key: setKey, value: setValue, entryIndex: setApplyTo } }))}>
+                <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!setTarget} onClick={() => hostOnly(() => {
+                  emit('host_action', { type: 'set_characteristic', payload: { playerId: setTarget!, key: setKey, value: setValue, entryIndex: setApplyTo } })
+                  setSetValue('')
+                  setSetPartValues({})
+                })}>
                   Установить
                 </button>
               </div>
@@ -475,7 +751,15 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
                 <select value={swapKey} onChange={(e) => setSwapKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {editKeys.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
+                  {editGroups.map((g) => (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.keys.map((k) => (
+                        <option key={k} value={k} disabled={isAttributeKey(k) && (attrDisabled(k, targetPlayerOf(swapA)) || attrDisabled(k, targetPlayerOf(swapB)))} title={attrTooltip(k)}>
+                          {editLabels[k]}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
                 <button className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50" disabled={!swapA || !swapB || swapA === swapB} onClick={() => hostOnly(() => emit('host_action', { type: 'swap_characteristic', payload: { playerIdA: swapA!, playerIdB: swapB!, key: swapKey } }))}>
                   Обменять
@@ -498,7 +782,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Характеристика:</span>
                 <select value={removeKey} onChange={(e) => setRemoveKey(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
-                  {addMultiKeys.map((k) => <option key={k} value={k}>{labels[k]}</option>)}
+                  {addRemoveKeys.map((k) => <option key={k} value={k}>{addRemoveLabel(k)}</option>)}
                 </select>
               </div>
               {removeTarget && (
@@ -509,8 +793,8 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     if (!p || !p.character) return <p className="text-[10px] text-slate-500">персонаж не выдан</p>
                     const isSelf = p.id === me.id
                     const revealed = isSelf || Boolean(p.revealed?.[removeKey as any])
-                    const hc = (p.character as any).hiddenCounts || {}
-                    const isMulti = addMultiKeys.includes(removeKey)
+                    const sc = (p.character as any).slotCounts || {}
+                    const isMulti = addRemoveKeys.includes(removeKey)
                     const hiddenSlots = (label: string, n: number) => {
                       const count = Math.max(0, Math.min(Number(n) || 0, 50))
                       if (count === 0) return <p className="text-[10px] text-slate-500">нет значений</p>
@@ -540,18 +824,18 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       )
                     }
                     if (removeKey === 'profession') {
-                      const entries = p.character.professions || []
                       if (revealed) {
+                         const entries = (isSelf ? p.character.professions : (p.character as any).profession) || []
                         const val = entries.map((e: any) => {
                           const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
                           return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
                         }).join(', ')
                         return renderParts(val)
                       }
-                      return hiddenSlots('Профессия', hc.profession)
+                      return hiddenSlots('Профессия', sc.profession)
                     }
                     if (revealed) return renderParts(formatRemovalValue(p.character, removeKey))
-                    if (isMulti) return hiddenSlots(labels[removeKey] ?? removeKey, hc[removeKey])
+                    if (isMulti) return hiddenSlots(addRemoveLabel(removeKey) ?? removeKey, sc[removeKey])
                     return <p className="text-[10px] text-slate-500">скрыто</p>
                   })()}
                 </div>
@@ -564,15 +848,19 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-slate-400">Игрок:</span>
-                {eligible.map((p) => (
+              {alive.map((p) => {
+                const voteEffect = p._voteBanned ? 'запрет' : p._voteWeight === 2 ? 'x2' : null
+                return (
                   <button key={p.id} className={`px-2 py-1 rounded text-xs border ${voteVoter === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`} onClick={() => setVoteVoter(p.id)}>
                     {p.name}
+                    {voteEffect && <span className={`px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}>{voteEffect}</span>}
                   </button>
-                ))}
+                )
+              })}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Действие:</span>
-                <select value={voteAction} onChange={(e) => setVoteAction(e.target.value)} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
+                <select value={voteAction} onChange={(e) => setVoteAction(e.target.value as 'x2' | 'ban' | 'reset')} className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500">
                   <option value="x2">Голос x2</option>
                   <option value="ban">Запрет голосования</option>
                   <option value="reset">Сбросить эффект</option>
