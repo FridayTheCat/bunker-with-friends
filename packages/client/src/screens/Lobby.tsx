@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react'
+import type { PlayerView } from '@bunker/shared'
+import { seatsFor } from '@bunker/shared'
+import SessionGate from '../components/SessionGate'
+import { useSocket } from '../hooks/useSocket'
+
+function LobbyView({ view }: { view: PlayerView }) {
+  const socket = useSocket()
+  const [error, setError] = useState('')
+  const isHost = view.me.isHost
+  const players = [...view.players, view.me]
+  const ready = players.filter((p) => p.status === 'alive' && !p.offline)
+  const seatsPreview = ready.length >= 4 ? seatsFor(ready.length) : null
+  const [minPlayers, setMinPlayers] = useState(view.settings.minPlayers)
+
+  useEffect(() => {
+    setMinPlayers(view.settings.minPlayers)
+  }, [view.settings.minPlayers])
+
+  useEffect(() => {
+    if (view.started) window.location.href = `/play/${view.code}`
+  }, [view.started, view.code])
+
+  const changeMinPlayers = (value: number) => {
+    if (!Number.isFinite(value)) return
+    const next = Math.min(15, Math.max(4, Math.trunc(value)))
+    setMinPlayers(next)
+    socket.emit('update_settings', { settings: { minPlayers: next } }, (res: any) => {
+      if (!res?.ok) setError(res?.error ?? 'Не удалось изменить минимум игроков')
+    })
+  }
+
+  const handleStart = () => {
+    setError('')
+    socket.emit('start_game', {}, (res: any) => {
+      if (!res?.ok) setError(res?.error ?? 'Не удалось начать игру')
+    })
+  }
+
+  return (
+    <div className="min-h-screen p-4 bg-[#0b0f14]">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex flex-col md:flex-row justify-between items-end gap-4 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-acid-500 mono">Лобби — {view.code}</h1>
+            <p className="text-xs text-slate-400">Игроков: <span className="text-amber-400 font-bold mono">{ready.length}</span> · Минимум: <span className="text-acid-400 font-bold mono">{minPlayers}</span> · Мест в бункере: {seatsPreview ?? '—'}</p>
+          </div>
+          {isHost && (
+            <div className="flex items-center gap-3 text-xs text-slate-500">
+              <label className="flex items-center gap-1">
+                Минимум:
+                <input
+                  type="number"
+                  min={4}
+                  max={15}
+                  value={minPlayers}
+                  onChange={(e) => changeMinPlayers(Number(e.target.value))}
+                  className="w-16 px-2 py-1 bg-[#0b0f14] border border-slate-700 rounded text-acid-400 mono"
+                />
+              </label>
+              {ready.length < minPlayers ? 'Ожидание минимума' : 'Можно начать игру'}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="panel p-6">
+            <h2 className="text-sm font-bold text-slate-300 mb-4 uppercase tracking-wider">Игроки</h2>
+            <div className="space-y-2">
+              {players.map((p) => (
+                <div key={p.id} className="flex items-center justify-between px-3 py-2 bg-[#0b0f14]/50 rounded border border-slate-800/50">
+                  <span className={`text-sm ${p.isHost ? 'text-acid-400' : 'text-slate-200'} mono`}>{p.name}</span>
+                  <span className={`text-xs px-2 py-0.5 rounded ${p.status === 'alive' ? 'bg-green-900/30 text-acid-400 border border-acid-500/30' : 'bg-alarm-900/30 text-alarm-400 border border-alarm-500/30'}`}>
+                    {p.status === 'alive' ? 'в игре' : 'исключён'}{p.offline ? ' · оффлайн' : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="panel p-6">
+            <h2 className="text-sm font-bold text-slate-300 mb-4 uppercase tracking-wider">Настройки партии</h2>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-slate-300">Катаклизм</span>
+                <span className="text-xs text-slate-500 mono">случайный</span>
+              </div>
+              <div className="rounded border border-slate-800 p-3 text-xs text-slate-400">
+                Таймеры отключены. Раскрытие доступно в любой момент; голосование запускает и завершает ведущий.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 flex justify-end gap-2">
+          {error && <div className="mr-auto text-sm text-alarm-400">{error}</div>}
+          {isHost && (
+            <a href={`/host/${view.code}`} className="px-6 py-3 border border-slate-600 rounded text-slate-200 hover:border-acid-500 self-center">
+              Панель ведущего
+            </a>
+          )}
+          <button
+            className="px-6 py-3 bg-acid-500 hover:bg-acid-600 text-black font-bold rounded disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={!isHost || ready.length < minPlayers}
+            onClick={handleStart}
+          >
+            {!isHost ? 'Начать игру (только ведущий)' : ready.length >= minPlayers ? `Начать игру (${ready.length} игроков)` : `Ожидание минимум ${minPlayers} игроков`}
+          </button>
+          {!isHost && ready.length < minPlayers && (
+            <span className="ml-4 text-xs text-slate-500">Ожидание минимум {minPlayers} игроков</span>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function Lobby() {
+  const code = window.location.pathname.match(/^\/lobby\/([^\/]+)/)?.[1] ?? null
+  return (
+    <SessionGate code={code} title="Лобби комнаты" subtitle={`Код комнаты: ${code ?? '—'}`} submitLabel="Войти в комнату">
+      {(view) => <LobbyView view={view} />}
+    </SessionGate>
+  )
+}

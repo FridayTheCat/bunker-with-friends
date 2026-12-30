@@ -1,0 +1,45 @@
+# зависимости и сборка
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# состояние комнат (токены, имена игроков) — на любом уровне
+snapshots/
+
+# локальный конфиг инструмента
+.kilo/
+
+# секреты
+.env
+.env.*
+!.env.example
+
+# бэкапы и временные файлы
+*.bak
+*.convbak
+*.orig
+*.rej
+*.tmp
+tmp/
+temp/
+bunker-backup-*/
+bunker-checkpoint-*/
+
+# артефакты тестов
+coverage/
+test-results/
+tests/artifacts/
+*.har
+
+# логи
+*.log
+npm-debug.log*
+
+# IDE и ОС
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+.kilo/kilo.jsonc

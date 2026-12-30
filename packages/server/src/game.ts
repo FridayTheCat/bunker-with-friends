@@ -1,0 +1,697 @@
+import type { Room, Player, PlayerView, HostView, PlayerViewOther, VoteTally, Phobia, HealthSeverity, PhobiaDegree } from '@bunker/shared';
+import {
+  DEFAULT_SETTINGS, REVEAL_KEYS, seatsFor, newRevealedFlags,
+  generateCharacter, randomPick, PROFESSIONS, experienceLabel, generateCatastrophe,
+  randomizeCharacteristic, TRAITS, BUILDS, HEALTHY_TEXT, DIAGNOSES, HEALTH_SEVERITIES,
+  HOBBIES, hobbyLabel, PHOBIAS, PHOBIA_DEGREES, BIG_INVENTORY, BACKPACK, FACTS, SPECIAL_CARDS,
+  randomCharacteristicValue,   randomDiagnosisValue, shuffle, parseHealthString, isPerfectlyHealthy,
+  stripHealthyIfDiagnosed, updatePhobiaDegrees, updateHealthSeverities, toPhobiaString,
+  getProfessionById, getProfessionByName, getProfessionAbility, formatProfessionAbility, getExperienceTier
+} from '@bunker/shared';
+import { RoomManager } from './room';
+import { usedProfessionIds, pickFreeProfession, makeEntry, syncRevealed, parseProfessionInput, monthsForTier, findProfession } from './professionOps';
+
+type CharKey = keyof ReturnType<typeof newRevealedFlags>;
+
+export class GameEngine {
+  constructor(private rm: RoomManager) {}
+
+  /* ---------------- lifecycle ---------------- */
+
+  startGame(room: Room, hostId: string): void {
+    if (room.started) throw new Error('Игра уже запущена');
+    const players = Array.from(room.players.values());
+    const alive = players.filter(p => p.status === 'alive' && !p.offline);
+    const min = room.settings.minPlayers;
+    if (alive.length < min) throw new Error(`Нужно минимум ${min} игроков для старта (сейчас ${alive.length})`);
+    if (alive.length > 15) throw new Error('Максимум 15 игроков');
+    const host = players.find(p => p.id === hostId);
+    if (!host || !host.isHost) throw new Error('Только ведущий стартует игру');
+
+    const used = { professions: new Set<string>(), hobbies: new Set<string>(), bigInventory: new Set<string>() };
+    for (const p of alive) {
+      p.character = generateCharacter(used);
+      p.revealed = newRevealedFlags();
+    p.status = 'alive';
+    if (p.character) p.revealed = syncRevealed(p.character as any, p.revealed as any) as any;
+      p.voteTarget = null;
+      p.cardsUsed = [];
+      p.notes = p.notes || '';
+      p._voteWeight = 1;
+      p._voteBanned = false;
+    }
+
+    room.speakingOrder = [host, ...players.filter(p => p.id !== hostId)].map(p => p.id);
+    room.playerOrder = shuffle(alive.map(p => p.id));
+    room.currentSpeakerIndex = 0;
+    room.seats = seatsFor(alive.length);
+    room.started = true;
+    room.finished = false;
+    room.voting = false;
+    room.finalTally = null;
+    room.votes.clear();
+
+    this.rm.log(room, hostId, 'Игра начата', `Мест в бункере: ${room.seats}`);
+  }
+
+  /* ---------------- player actions ---------------- */
+
+  reveal(room: Room, playerId: string, keys: string[]): void {
+    const player = room.players.get(playerId);
+    if (!player || player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
+    if (!player.character) throw new Error('Персонаж ещё не выдан');
+    const valid: string[] = [];
+    for (const k of keys) {
+      if (REVEAL_KEYS.includes(k as any)) { valid.push(k); continue; }
+      if (k.startsWith('professionAbility:')) {
+        const entryId = k.slice('professionAbility:'.length);
+        const entry = (player.character as any).professions?.find((e: any) => e.entryId === entryId);
+        if (!entry) throw new Error('Характеристика не найдена');
+        const ab = getProfessionAbility(entry.professionId, entry.experienceMonths);
+        if (!ab) throw new Error('Способность недоступна при текущем стаже');
+        valid.push(k);
+        continue;
+      }
+    }
+    if (valid.length === 0) throw new Error('Нет таких характеристик');
+    const toReveal = valid.filter((k) => !(player.revealed as any)[k]);
+    if (toReveal.length === 0) throw new Error('Все эти характеристики уже раскрыты');
+    for (const k of toReveal) {
+      (player.revealed as any)[k] = true;
+      if (k === 'age') (player.revealed as any).height = true;
+    }
+    this.rm.log(room, playerId, 'Раскрытие характеристик', toReveal.join(', '));
+    return;
+  }
+
+  hideReveal(room: Room, playerId: string, keys: string[]): void {
+    const player = room.players.get(playerId);
+    if (!player || player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
+    if (!player.character) throw new Error('Персонаж ещё не выдан');
+    const valid: string[] = [];
+    for (const k of keys) {
+      if (REVEAL_KEYS.includes(k as any)) { valid.push(k); continue; }
+      if (k.startsWith('professionAbility:')) {
+        const entryId = k.slice('professionAbility:'.length);
+        const entry = (player.character as any).professions?.find((e: any) => e.entryId === entryId);
+        if (!entry) throw new Error('Характеристика не найдена');
+        valid.push(k);
+        continue;
+      }
+    }
+    if (valid.length === 0) throw new Error('Нет таких характеристик');
+    const toHide = valid.filter((k) => (player.revealed as any)[k]);
+    if (toHide.length === 0) throw new Error('Эти характеристики и так скрыты');
+    for (const k of toHide) {
+      (player.revealed as any)[k] = false;
+      if (k === 'age') (player.revealed as any).height = false;
+    }
+    this.rm.log(room, playerId, 'Скрытие характеристик', toHide.join(', '));
+  }
+
+  vote(room: Room, voterId: string, targetId: string): void {
+    const voter = room.players.get(voterId);
+    const target = room.players.get(targetId);
+    if (!voter || !target) throw new Error('Игрок не найден');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
+    if (!room.voting) throw new Error('Голосование не активно');
+    if (voter.status !== 'alive') throw new Error('Мёртвый не голосует');
+    if (voter._voteBanned) throw new Error('Голосование для этого игрока запрещено');
+    if (target.status !== 'alive') throw new Error('Нельзя голосовать за мёртвого');
+    if (voterId === targetId) throw new Error('Нельзя голосовать за себя');
+    room.votes.set(voterId, targetId);
+    voter.voteTarget = targetId;
+    this.rm.log(room, voterId, 'Голос', `за ${target.name}`);
+    this.maybeAutoEndVoting(room, voterId);
+  }
+
+  /* ---------------- host actions ---------------- */
+
+
+  manualEliminate(room: Room, hostId: string, playerId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра уже завершена');
+    const p = room.players.get(playerId);
+    if (!p) throw new Error('Игрок не найден');
+    if (p.status !== 'alive') throw new Error('Игрок уже исключён');
+    p.status = 'eliminated';
+    this.rm.log(room, hostId, 'Исключён', `${p.name} (${playerId})`);
+
+    const alive = this.alivePlayers(room);
+    if (alive.length <= room.seats) {
+      room.finished = true;
+      room.voting = false;
+      for (const a of alive) {
+        for (const k of REVEAL_KEYS) a.revealed[k] = true;
+        a.revealed.height = true;
+        for (const e of (a.character as any)?.professions || []) {
+          a.revealed['professionAbility:' + e.entryId] = true;
+        }
+        a.revealed = syncRevealed(a.character as any, a.revealed) as any;
+      }
+      this.rm.log(room, hostId, 'Игра завершена', `Выжили: ${alive.map(a => a.name).join(', ')}`);
+    } else {
+      this.maybeAutoEndVoting(room, hostId);
+    }
+  }
+
+  manualReturn(room: Room, hostId: string, playerId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const p = room.players.get(playerId);
+    if (!p || p.status !== 'eliminated') throw new Error('Игрок не исключён');
+    p.status = 'alive';
+    if (room.finished && this.alivePlayers(room).length > room.seats) {
+      room.finished = false;
+      this.rm.log(room, hostId, 'Игра продолжается', `${p.name} возвращён`);
+    } else {
+      this.rm.log(room, hostId, 'Возвращение в лагерь', p.name);
+    }
+  }
+
+  startVoting(room: Room, hostId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
+    if (room.voting) throw new Error('Голосование уже активно');
+    room.votes.clear();
+    for (const p of room.players.values()) p.voteTarget = null;
+    room.finalTally = null;
+    room.voting = true;
+    this.rm.log(room, hostId, 'Голосование запущено', `Живых: ${this.alivePlayers(room).length}`);
+  }
+
+  private allEligibleVoted(room: Room): boolean {
+    const eligible = this.eligibleVoters(room);
+    if (eligible.length === 0) return false;
+    return eligible.every((p) => room.votes.has(p.id));
+  }
+
+  private maybeAutoEndVoting(room: Room, actorId: string): void {
+    if (!room.voting || room.finished) return;
+    const eligible = this.eligibleVoters(room);
+    if (!this.allEligibleVoted(room)) return;
+    this.finalizeVoting(room);
+    this.rm.log(room, actorId, 'Голосование завершено автоматически', `${eligible.length} из ${eligible.length}`);
+  }
+
+  private finalizeVoting(room: Room): void {
+    room.finalTally = this.computeVoteTally(room)
+    room.voting = false
+    for (const p of room.players.values()) { p._voteWeight = 1; p._voteBanned = false; }
+  }
+
+  endVoting(room: Room, hostId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
+    if (!room.voting) throw new Error('Голосование не активно');
+    this.finalizeVoting(room);
+    this.rm.log(room, hostId, 'Голосование завершено', 'Итоги зафиксированы, эффекты голосования сброшены');
+  }
+
+  clearVotes(room: Room, hostId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (room.finished) throw new Error('Игра завершена');
+    const active = room.voting;
+    const hasResults = !room.voting && !!room.finalTally;
+    if (!active && !hasResults) throw new Error('Голосование не активно');
+    room.votes.clear();
+    for (const p of room.players.values()) { p.voteTarget = null; p._voteWeight = 1; p._voteBanned = false; }
+    if (hasResults) room.finalTally = null;
+    this.rm.log(room, hostId, active ? 'Голосование сброшено' : 'Голоса очищены после итогов', 'Можно начать новый круг');
+  }
+
+  setCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, value: string, random: boolean): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const p = room.players.get(playerId);
+    if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
+    const ch = p.character as any
+    const newValue = random ? randomCharacteristicValue(key) : value
+
+    if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
+    if (key.startsWith('professionAbility:')) throw new Error('Возможность профессии вычисляется из профессии и стажа')
+    if (key === 'profession') {
+      if (random) {
+        const used = usedProfessionIds(Array.from(room.players.values()));
+        const pick = pickFreeProfession(used);
+        if (!pick) throw new Error('Профессии в комнате закончились');
+        const entry = makeEntry(pick.id, Math.floor(Math.random() * 180) + 1);
+        ch.professions = [...(ch.professions || []), entry];
+      } else if (value && value.trim() !== '') {
+        const parsed = parseProfessionInput(value);
+        const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id));
+        for (const x of parsed) {
+          if (used.has(x.professionId)) throw new Error(`Профессия „${getProfessionById(x.professionId)?.name ?? x.professionId}“ уже занята другим игроком`);
+        }
+        ch.professions = parsed.map((x) => makeEntry(x.professionId, x.months));
+      } else {
+        throw new Error('Укажите профессию')
+      }
+      p.revealed = syncRevealed(ch, p.revealed) as any;
+    } else if (key === 'hobby' || key === 'phobia') {
+      const cur = typeof ch[key] === 'string' ? ch[key] : ''
+      const parts = cur.split(', ').filter((v: string) => v !== newValue)
+      ch[key] = parts.length > 0 ? parts.join(', ') : ''
+    } else if (key === 'стаж') {
+      const m = Number(value);
+      const applyMonths = !Number.isNaN(m) ? Math.max(1, m) : monthsForTier(value);
+      ch.professions = (ch.professions || []).map((e: any) => ({ ...e, experienceMonths: applyMonths }));
+      p.revealed = syncRevealed(ch, p.revealed) as any;
+    } else if (key === 'степень болезни') {
+      ch.healthSeverity = null
+    } else if (key === 'степень фобии') {
+      ch.phobia = updatePhobiaDegrees(toPhobiaString(ch.phobia as string | Phobia), 'лёгкая')
+    } else if (key === 'телосложение') {
+      if (typeof ch.health === 'string') {
+        const { diagnoses } = parseHealthString(ch.health)
+        ch.health = diagnoses
+      }
+    } else if (key === 'health') {
+      // Remove one diagnosis but KEEP body build (independence)
+      if (typeof ch.health === 'string') {
+        const existing = parseHealthString(ch.health)
+        const parts = existing.diagnoses.split(', ').filter((v: string) => v !== newValue)
+        const diag = parts.join(', ')
+        ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag
+      }
+    } else if (key === 'рост') {
+      ch.height = 0
+    } else if (key === 'orientation') {
+      ch.orientation = ''
+    } else {
+      throw new Error(`Характеристика „${key}“ недоступна для редактирования`)
+    }
+    this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${newValue}'`);
+  }
+
+  voteX2(room: Room, hostId: string, voterId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const p = room.players.get(voterId);
+    if (!p) throw new Error('Игрок не найден');
+    p._voteWeight = 2;
+    this.rm.log(room, hostId, 'Голос x2', `${p.name}`);
+  }
+
+  voteBan(room: Room, hostId: string, voterId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const p = room.players.get(voterId);
+    if (!p) throw new Error('Игрок не найден');
+    p._voteBanned = true;
+    room.votes.delete(voterId);
+    p.voteTarget = null;
+    this.rm.log(room, hostId, 'Голос запрещён', `${p.name}`);
+    this.maybeAutoEndVoting(room, hostId);
+  }
+
+  resetVoteEffect(room: Room, hostId: string, voterId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const p = room.players.get(voterId);
+    if (!p) throw new Error('Игрок не найден');
+    p._voteWeight = 1;
+    p._voteBanned = false;
+    this.rm.log(room, hostId, 'Сброс эффекта голосования', `${p.name}`);
+  }
+
+  removeCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, valueToRemove: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const p = room.players.get(playerId);
+    if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
+    const ch = p.character as any;
+    if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа');
+    if (key === 'profession') {
+      const profs = ch.professions || [];
+      let targetIdx = -1;
+      const asNum = Number(valueToRemove);
+      if (!Number.isNaN(asNum) && valueToRemove.trim() !== '') {
+        targetIdx = asNum;
+      } else {
+        const found = findProfession(valueToRemove);
+        if (found) targetIdx = profs.findIndex((e: any) => e.professionId === found.id);
+      }
+      if (targetIdx >= 0 && targetIdx < profs.length) {
+        const removed = profs[targetIdx];
+        delete p.revealed['professionAbility:' + removed.entryId];
+        ch.professions = profs.filter((_: any, i: any) => i !== targetIdx);
+      }
+      p.revealed = syncRevealed(ch, p.revealed) as any;
+      this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: профессия убрана`);
+      return;
+    }
+    if (key === 'hobby' || key === 'phobia') {
+      const cur = typeof ch[key] === 'string' ? ch[key] : ''
+      const parts = cur.split(', ').filter((v: string) => v !== valueToRemove)
+      ch[key] = parts.length > 0 ? parts.join(', ') : ''
+    } else if (key === 'степень болезни') {
+      ch.healthSeverity = null
+    } else if (key === 'степень фобии') {
+      ch.phobia = updatePhobiaDegrees(toPhobiaString(ch.phobia as string | Phobia), 'лёгкая')
+    } else if (key === 'телосложение') {
+      if (typeof ch.health === 'string') {
+        const { diagnoses } = parseHealthString(ch.health)
+        ch.health = diagnoses
+      }
+    } else if (key === 'health') {
+      if (typeof ch.health === 'string') {
+        const existing = parseHealthString(ch.health)
+        const parts = existing.diagnoses.split(', ').filter((v: string) => v !== valueToRemove)
+        const diag = parts.join(', ')
+        ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag
+      }
+    } else if (key === 'рост') {
+      ch.height = 0
+    } else if (key === 'orientation') {
+      ch.orientation = ''
+    } else {
+      const existing = typeof ch[key] === 'string' ? ch[key] : ''
+      const parts = String(existing).split(', ').filter((v: string) => v !== valueToRemove)
+      ch[key] = parts.length > 0 ? parts.join(', ') : null
+    }
+    this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`);
+  }
+
+  randomizeCharacteristic(room: Room, hostId: string, playerId: string, key: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const p = room.players.get(playerId);
+    if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
+    const ch = p.character;
+    if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
+    const rollDifferentMonths = (oldMonths: number): number => {
+      for (let i = 0; i < 100; i++) {
+        const m = Math.floor(Math.random() * 180) + 1;
+        if (m !== oldMonths) return m;
+      }
+      return oldMonths % 180 + 1;
+    };
+    if (key === 'profession') {
+      const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id));
+      const entries = ch.professions || [];
+      for (const e of entries) used.add(e.professionId);
+      if (entries.length === 0) {
+        const pick = pickFreeProfession(used);
+        used.add(pick.id);
+        ch.professions = [makeEntry(pick.id, rollDifferentMonths(0))];
+      } else {
+        ch.professions = entries.map((e) => {
+          const pick = pickFreeProfession(used);
+          used.add(pick.id);
+          return { entryId: e.entryId, professionId: pick.id, experienceMonths: rollDifferentMonths(e.experienceMonths) };
+        });
+      }
+      p.revealed = syncRevealed(ch, p.revealed);
+    } else if (key === 'стаж') {
+      const entries = ch.professions || [];
+      ch.professions = entries.map((e) => ({ ...e, experienceMonths: rollDifferentMonths(e.experienceMonths) }));
+      p.revealed = syncRevealed(ch, p.revealed);
+    } else {
+      randomizeCharacteristic(ch, key);
+    }
+    this.rm.log(room, hostId, 'Р Р°РЅРґРѕРјРёР·Р°С†РёСЏ С…Р°СЂР°РєС‚РµСЂРёСЃС‚РёРєРё', `${p.name}: ${key}`);
+  }
+
+  swapCharacteristic(room: Room, hostId: string, playerIdA: string, playerIdB: string, key: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
+    const a = room.players.get(playerIdA);
+    const b = room.players.get(playerIdB);
+    if (!a || !b || !a.character || !b.character) throw new Error('Игроки или персонажи не найдены');
+    const ta = a.character;
+    const tb = b.character;
+    if (key === 'profession') {
+      const oldA = [...(ta.professions || [])];
+      const oldB = [...(tb.professions || [])];
+      // move revealed ability keys per entry
+      for (const e of oldA) {
+        const k = 'professionAbility:' + e.entryId;
+        if (a.revealed && a.revealed[k]) { b.revealed[k] = true; delete a.revealed[k]; }
+        else { delete b.revealed[k]; }
+      }
+      for (const e of oldB) {
+        const k = 'professionAbility:' + e.entryId;
+        if (b.revealed && b.revealed[k]) { a.revealed[k] = true; delete b.revealed[k]; }
+        else { delete a.revealed[k]; }
+      }
+      // swap profession revealed flag
+      const tmpProfFlag = a.revealed ? a.revealed.profession : false;
+      if (a.revealed) a.revealed.profession = b.revealed ? b.revealed.profession : false;
+      if (b.revealed) b.revealed.profession = tmpProfFlag;
+      ta.professions = oldB;
+      tb.professions = oldA;
+      a.revealed = syncRevealed(ta, a.revealed);
+      b.revealed = syncRevealed(tb, b.revealed);
+    } else if (key === 'стаж') {
+      const aMonths = (ta.professions || []).map((e) => e.experienceMonths);
+      const bMonths = (tb.professions || []).map((e) => e.experienceMonths);
+      const n = Math.min(aMonths.length, bMonths.length);
+      for (let i=0;i<n;i++){
+        const tmp = aMonths[i]; aMonths[i]=bMonths[i]; bMonths[i]=tmp;
+      }
+      ta.professions = (ta.professions || []).map((e, i) => ({ ...e, experienceMonths: (i < aMonths.length ? aMonths[i] : e.experienceMonths) }));
+      tb.professions = (tb.professions || []).map((e, i) => ({ ...e, experienceMonths: (i < bMonths.length ? bMonths[i] : e.experienceMonths) }));
+      a.revealed = syncRevealed(ta, a.revealed);
+      b.revealed = syncRevealed(tb, b.revealed);
+    } else {
+      const tmp = Reflect.get(ta, key);
+      Reflect.set(ta, key, Reflect.get(tb, key));
+      Reflect.set(tb, key, tmp);
+    }
+    this.rm.log(room, hostId, 'Обмен характеристикой', `${a.name} ↔ ${b.name}: ${key}`);
+  }
+
+  setVote(room: Room, hostId: string, voterId: string, targetId: string | null): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const voter = room.players.get(voterId);
+    if (!voter) throw new Error('Игрок не найден');
+    if (targetId === null) { room.votes.delete(voterId); voter.voteTarget = null; }
+    else {
+      const target = room.players.get(targetId);
+      if (!target) throw new Error('Цель не найдена');
+      room.votes.set(voterId, targetId);
+      voter.voteTarget = targetId;
+    }
+    this.rm.log(room, hostId, 'Голос установлен ведущим', `${voter.name} → ${targetId ?? '—'}`);
+  }
+
+  editBunker(room: Room, hostId: string, field: string, value: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    const b = room.bunker as unknown as Record<string, unknown>;
+    if (!(field in b)) throw new Error('Поле бункера не найдено');
+    b[field] = value;
+    this.rm.log(room, hostId, 'Бункер изменён', `${field} = ${value}`);
+  }
+
+  saveNote(room: Room, actorId: string, targetPlayerId: string | null, note: string): void {
+    const actor = room.players.get(actorId);
+    if (!actor) throw new Error('Игрок не найден');
+    const targetId = targetPlayerId && actor.isHost ? targetPlayerId : actorId;
+    const p = room.players.get(targetId);
+    if (!p) throw new Error('Игрок не найден');
+    p.notes = note;
+    p.lastSeen = Date.now();
+  }
+
+  updateSettings(room: Room, hostId: string, settings: Partial<typeof DEFAULT_SETTINGS> & { catastropheId?: string | null }): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (settings.minPlayers != null) room.settings.minPlayers = settings.minPlayers;
+    if (settings.catastropheId != null) {
+      room.catastrophe = generateCatastrophe(settings.catastropheId || undefined);
+    }
+    this.rm.log(room, hostId, 'Настройки изменены', JSON.stringify(settings));
+  }
+
+  nextSpeaker(room: Room, hostId: string): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
+    if (!room.started) throw new Error('Игра ещё не начата');
+    const order = room.speakingOrder;
+    if (order.length === 0) return;
+    let i = room.currentSpeakerIndex;
+    for (let n = 0; n < order.length; n++) {
+      i = (i + 1) % order.length;
+      room.currentSpeakerIndex = i;
+      this.rm.log(room, hostId, 'Следующий ход', order[i]);
+      return;
+    }
+    room.currentSpeakerIndex = i;
+    this.rm.log(room, hostId, 'Следующий ход', order[i]);
+  }
+
+  /* ---------------- voting computation ---------------- */
+
+  eligibleVoters(room: Room): Player[] {
+    return this.alivePlayers(room).filter(p => !p._voteBanned);
+  }
+
+  computeVoteTally(room: Room): { candidates: string[]; counts: Record<string, number>; details: string; eligible: number; voted: number } {
+    const eligible = this.eligibleVoters(room);
+    const eligibleIds = new Set(eligible.map(p => p.id));
+    const counts: Record<string, number> = {};
+
+    for (const [voter, target] of room.votes) {
+      if (!eligibleIds.has(voter)) continue;
+      const tp = room.players.get(target);
+      if (!tp || tp.status !== 'alive') continue;
+      const vp = room.players.get(voter)!;
+      if (vp._voteBanned) continue;
+      const weight = vp._voteWeight ?? 1;
+      counts[target] = (counts[target] ?? 0) + weight;
+    }
+
+    const positive = Object.entries(counts).filter(([, c]) => c > 0);
+    const max = positive.length ? Math.max(...positive.map(([, c]) => c)) : 0;
+    const candidates = positive.filter(([, c]) => c === max).map(([id]) => id);
+    const voted = eligible.filter(p => room.votes.has(p.id)).length;
+    const abstained = eligible.length - voted;
+
+    let details = `Голосов ${voted} из ${eligible.length}`;
+    if (abstained > 0) details += ` (воздержались ${abstained})`;
+    if (candidates.length === 0) details += ' — нет голосов';
+    else if (candidates.length > 1) details += ` — ничья: ${candidates.map(id => room.players.get(id)!.name).join(', ')}`;
+    else details += ` — лидер: ${room.players.get(candidates[0])!.name} (${max} гол.)`;
+
+    return { candidates, counts, details, eligible: eligible.length, voted };
+  }
+
+  /* ---------------- views ---------------- */
+
+  getPlayerView(room: Room, playerId: string): PlayerView {
+    const me = room.players.get(playerId);
+    if (!me) throw new Error('Игрок не найден');
+
+    const tally: VoteTally = (!room.voting && room.finalTally) ? room.finalTally : this.computeVoteTally(room);
+    const speakers = room.speakingOrder;
+    const currentSpeakerId = speakers[room.currentSpeakerIndex] ?? null;
+
+    const others: PlayerViewOther[] = [];
+    const order = room.playerOrder.length > 0 ? room.playerOrder : Array.from(room.players.keys());
+    for (const pid of order) {
+      if (pid === playerId) continue;
+      const p = room.players.get(pid);
+      if (!p) continue;
+      others.push({
+        id: p.id,
+        name: p.name,
+        isHost: p.isHost,
+        status: p.status,
+        offline: p.offline,
+        character: this.maskCharacter(p.character, p.revealed, false),
+        revealed: p.revealed,
+        cardsUsed: p.cardsUsed,
+        notes: p.notes,
+        voteTarget: p.voteTarget,
+        _voteWeight: p._voteWeight,
+        _voteBanned: p._voteBanned
+      });
+    }
+
+    return {
+      code: room.code,
+      me: {
+        id: me.id, name: me.name, token: me.token, isHost: me.isHost, status: me.status,
+        offline: me.offline, character: me.character, revealed: me.revealed,
+        voteTarget: me.voteTarget,
+        cardsUsed: me.cardsUsed, notes: me.notes, lastSeen: me.lastSeen,
+        _voteWeight: me._voteWeight,
+        _voteBanned: me._voteBanned
+      },
+      players: others,
+      seats: room.seats,
+      catastrophe: room.catastrophe,
+      bunker: room.bunker,
+      settings: room.settings,
+      speakingOrder: room.speakingOrder,
+      playerOrder: room.playerOrder.length > 0 ? room.playerOrder : Array.from(room.players.keys()),
+      currentSpeakerId,
+      votesCount: tally.voted,
+      voters: Array.from(room.votes.keys()),
+      myVote: me.voteTarget,
+      voteCounts: tally.counts,
+      pendingElimination: tally.candidates,
+      eligibleVoters: tally.eligible,
+      votedCount: tally.voted,
+      log: this.rm.getLog(room),
+      started: room.started,
+      finished: room.finished,
+      voting: room.voting
+    };
+  }
+
+  getHostView(room: Room): HostView {
+    const players: Player[] = [];
+    for (const p of room.players.values()) {
+      players.push({ ...p, character: p.character, revealed: p.revealed });
+    }
+    return {
+      code: room.code,
+      hostToken: room.hostToken,
+      players,
+      seats: room.seats,
+      catastrophe: room.catastrophe,
+      bunker: room.bunker,
+      settings: room.settings,
+      speakingOrder: room.speakingOrder,
+      playerOrder: room.playerOrder,
+      currentSpeakerIndex: room.currentSpeakerIndex,
+      votes: room.votes,
+      log: room.log,
+      createdAt: room.createdAt,
+      lastActivity: room.lastActivity,
+      started: room.started,
+      finished: room.finished,
+      voting: room.voting,
+      finalTally: room.finalTally
+    };
+  }
+
+  /* ---------------- helpers ---------------- */
+
+  private alivePlayers(room: Room): Player[] {
+    return Array.from(room.players.values()).filter(p => p.status === 'alive');
+  }
+
+  private isHost(room: Room, userId: string): boolean {
+    const p = room.players.get(userId);
+    return Boolean(p && p.isHost);
+  }
+
+  private maskCharacter(char: any, revealed: any, full: boolean): any {
+    if (!char) return null;
+    if (full) return char;
+    const out: any = {};
+    for (const k of REVEAL_KEYS) {
+      if (k === 'profession') {
+        out[k] = revealed[k] ? (char.professions || []).map((e: any) => {
+          // format via shared not available here; build minimal
+          return e;
+        }) : null;
+      } else if (k === 'specialCard') {
+        out[k] = revealed[k] ? char.specialCardId : null;
+      } else if (k === 'specialCard2') {
+        out[k] = revealed[k] ? char.specialCardId2 : null;
+      } else {
+        out[k] = revealed[k] ? char[k] : null;
+      }
+    }
+    if (revealed.age || revealed.height) out.height = char.height ?? 0;
+    // expose professions array always for ability rendering (masked by revealed flags on client)
+        out.professions = char.professions || [];
+    return out;
+  }
+}
+
+
+      // стаж is per-entry; nothing to delete at character level

@@ -1,0 +1,87 @@
+import { z } from 'zod';
+import type { PlayerView, RoomSettings, LogEntry } from './types';
+
+export const roomCodeSchema = z.string().length(5).regex(/^[A-HJ-NP-Z2-9]+$/i);
+
+export const JoinRoomSchema = z.object({
+  code: z.preprocess((val) => (val === '' ? undefined : val), z.string().length(5).regex(/^[A-HJ-NP-Z2-9]+$/i).optional()),
+  name: z.string().trim().min(2).max(30),
+});
+export type JoinRoomInput = z.infer<typeof JoinRoomSchema>;
+
+export const ReconnectSchema = z.object({ token: z.string().min(1).max(128) });
+export type ReconnectInput = z.infer<typeof ReconnectSchema>;
+
+export const StartGameSchema = z.object({});
+export type StartGameInput = z.infer<typeof StartGameSchema>;
+
+export const RevealSchema = z.object({ keys: z.array(z.string()).min(1).max(13) });
+export type RevealInput = z.infer<typeof RevealSchema>;
+
+export const HideRevealSchema = z.object({ keys: z.array(z.string()).min(1).max(13) });
+export type HideRevealInput = z.infer<typeof HideRevealSchema>;
+
+export const ChatSchema = z.object({ text: z.string().trim().min(1).max(500) });
+export type ChatInput = z.infer<typeof ChatSchema>;
+
+export const VoteSchema = z.object({ targetId: z.string().min(1) });
+export type VoteInput = z.infer<typeof VoteSchema>;
+
+export const ClearVotesSchema = z.object({});
+export type ClearVotesInput = z.infer<typeof ClearVotesSchema>;
+
+export const ManualEliminateSchema = z.object({ playerId: z.string().min(1) });
+export type ManualEliminateInput = z.infer<typeof ManualEliminateSchema>;
+
+export const ManualReturnSchema = z.object({ playerId: z.string().min(1) });
+export type ManualReturnInput = z.infer<typeof ManualReturnSchema>;
+
+export const SaveNoteSchema = z.object({
+  note: z.string().trim().max(500),
+  playerId: z.string().min(1).optional(),
+});
+export type SaveNoteInput = z.infer<typeof SaveNoteSchema>;
+
+export const UpdateSettingsSchema = z.object({
+  settings: z.object({
+    minPlayers: z.number().int().min(4).max(15).optional(),
+    catastropheId: z.string().nullable().optional(),
+  }),
+});
+export type UpdateSettingsInput = z.infer<typeof UpdateSettingsSchema>;
+
+export const HostActionSchema = z.object({ type: z.string().min(1), payload: z.record(z.unknown()) });
+export type HostActionInput = z.infer<typeof HostActionSchema>;
+
+export type ClientToServerEvents = {
+  join: JoinRoomInput;
+  reconnect: ReconnectInput;
+  start_game: StartGameInput;
+  reveal: RevealInput;
+  hide_reveal: HideRevealInput;
+  chat: ChatInput;
+  vote: VoteInput;
+  clear_votes: ClearVotesInput;
+  manual_eliminate: ManualEliminateInput;
+  manual_return: ManualReturnInput;
+  save_note: SaveNoteInput;
+  update_settings: UpdateSettingsInput;
+  host_action: HostActionInput;
+};
+
+export type ServerToClientEvents = {
+  state: { view: PlayerView; myToken: string };
+  error: { message: string; code?: string };
+  vote_cast: { voterId: string; votedFor: string; count: number; total: number };
+  eliminated: { playerId: string; reason: string };
+  returned: { playerId: string };
+  log_entry: LogEntry;
+  note_saved: { playerId: string };
+  settings_updated: RoomSettings;
+  room_closed: { reason: string };
+};
+
+export const DEFAULT_SETTINGS: RoomSettings = {
+  minPlayers: 6,
+  catastropheId: null,
+};
