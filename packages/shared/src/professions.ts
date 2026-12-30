@@ -1,3 +1,4 @@
+import type { Skill, Talent } from './events'
 // Ability tiers and profession model. Profession content is loaded from the base content pack
 // (packages/shared/src/content/packs/base/professions.json) via BASE_PACK.professions.
 import { BASE_PACK } from './packs/index'
@@ -7,11 +8,13 @@ export type AbilityTier = 'amateur' | 'experienced' | 'professional' | 'expert'
 export type ExperienceTierKey = 'novice' | 'trainee' | AbilityTier
 
 export interface ProfessionAbility {
+  effect: Talent
   name: string
   description: string
 }
 
 export interface Profession {
+  skills: Skill[]
   id: string
   name: string
   abilities: Partial<Record<AbilityTier, ProfessionAbility>>

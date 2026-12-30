@@ -1,3 +1,7 @@
+import { rememberShown } from './cardVisibility'
+import { EventEngine, initEvents, eventView, checkFree } from './eventEngine'
+import { defaultOptions, type UpdateSettingsInput } from '@bunker/shared'
+import { CardEngine, dealCards, cancelCards, cardInfo, replaceCard, swapCards } from './cardEngine'
 import type {
   Room,
   Player,
@@ -12,7 +16,6 @@ import type {
   FullCharacterData
 } from '@bunker/shared'
 import {
-  DEFAULT_SETTINGS,
   REVEAL_KEYS,
   seatsFor,
   newRevealedFlags,
@@ -95,7 +98,12 @@ function packFor(room: Room): Pack {
 type CharKey = keyof ReturnType<typeof newRevealedFlags>
 
 export class GameEngine {
-  constructor(private rm: RoomManager) {}
+  readonly events: EventEngine
+  readonly cards: CardEngine
+  constructor(private rm: RoomManager) {
+    this.cards = new CardEngine(rm)
+    this.events = new EventEngine(rm)
+  }
 
   /* ---------------- lifecycle ---------------- */
 
@@ -126,7 +134,7 @@ export class GameEngine {
       if (alive[i].character)
         alive[i].revealed = syncRevealed(alive[i].character as any, alive[i].revealed as any, packFor(room)) as any
       alive[i].voteTarget = null
-      alive[i].cardsUsed = []
+      dealCards(alive[i])
       alive[i].notes = alive[i].notes || ''
       alive[i]._voteWeight = 1
       alive[i]._voteBanned = false
@@ -142,6 +150,7 @@ export class GameEngine {
     room.finalTally = null
     room.votes.clear()
 
+    initEvents(room)
     this.rm.log(room, hostId, 'Игра начата', `Мест в бункере: ${room.seats}`)
   }
 
@@ -176,6 +185,7 @@ export class GameEngine {
     const toReveal = valid.filter((k) => !(player.revealed as any)[k])
     if (toReveal.length === 0) throw new Error('Все эти характеристики уже раскрыты')
     for (const k of toReveal) {
+      rememberShown(player, k)
       ;(player.revealed as any)[k] = true
       if (k === 'age') (player.revealed as any).height = true
     }
@@ -206,16 +216,18 @@ export class GameEngine {
       }
     }
     if (valid.length === 0) throw new Error('Нет таких характеристик')
+    if (valid.some((k) => player.cards?.locked.includes(k))) throw new Error('Эту характеристику пока нельзя скрыть')
     const toHide = valid.filter((k) => (player.revealed as any)[k])
     if (toHide.length === 0) throw new Error('Эти характеристики и так скрыты')
     for (const k of toHide) {
+      rememberShown(player, k)
       ;(player.revealed as any)[k] = false
       if (k === 'age') (player.revealed as any).height = false
     }
     this.rm.log(room, playerId, 'Скрытие характеристик', toHide.join(', '))
   }
 
-  vote(room: Room, voterId: string, targetId: string): void {
+  vote(room: Room, voterId: string, targetId: string, cards: string[] = [], votingId?: string): void {
     const voter = room.players.get(voterId)
     const target = room.players.get(targetId)
     if (!voter || !target) throw new Error('Игрок не найден')
@@ -227,15 +239,17 @@ export class GameEngine {
     if (voter._voteBanned) throw new Error('Голосование для этого игрока запрещено')
     if (target.status !== 'alive') throw new Error('Нельзя голосовать за мёртвого')
     if (voterId === targetId) throw new Error('Нельзя голосовать за себя')
+    if (votingId && votingId !== room.votingId) throw new Error('Голосование изменилось')
+    if (cards.length) this.cards.activate(room, voter, cards, votingId)
     room.votes.set(voterId, targetId)
     voter.voteTarget = targetId
-    this.rm.log(room, voterId, 'Голос', `за ${target.name}`)
+    this.rm.log(room, voterId, 'Голос', 'Выбор принят')
     this.maybeAutoEndVoting(room, voterId)
   }
 
   /* ---------------- host actions ---------------- */
 
-  manualEliminate(room: Room, hostId: string, playerId: string): void {
+  manualEliminate(room: Room, hostId: string, playerId: string, force = false): boolean {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
     if (!room.started) throw new Error('Игра ещё не начата')
     if (room.finished) throw new Error('Игра завершена')
@@ -243,10 +257,16 @@ export class GameEngine {
     if (!p) throw new Error('Игрок не найден')
     if (p.status === 'spectator') throw new Error('Наблюдателя нельзя исключить')
     if (p.status !== 'alive') throw new Error('Игрок уже исключён')
+    if (room.events?.active) throw new Error('Сначала завершите событие')
+    if (this.cards.preventElimination(room, p, force)) return false
+    cancelCards(p)
+    if (p.cards) p.cards.protection = undefined
     p.status = 'eliminated'
-    this.rm.log(room, hostId, 'Исключён', `${p.name} (${playerId})`)
+    this.rm.log(room, hostId, force ? 'Исключён принудительно' : 'Исключён', `${p.name} (${playerId})`)
 
+    this.events.auto(room, 'each')
     this.maybeAutoEndVoting(room, hostId)
+    return true
   }
 
   manualReturn(room: Room, hostId: string, playerId: string): void {
@@ -255,11 +275,13 @@ export class GameEngine {
     if (room.finished) throw new Error('Сначала отмените финал')
     const p = room.players.get(playerId)
     if (!p || p.status !== 'eliminated') throw new Error('Игрок не исключён')
+    if (room.events?.active) throw new Error('Сначала завершите событие')
     p.status = 'alive'
     this.rm.log(room, hostId, 'Возвращение в лагерь', p.name)
   }
 
   finishGame(room: Room, hostId: string): void {
+    if (room.events?.active) throw new Error('Сначала завершите событие')
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
     if (!room.started) throw new Error('Игра ещё не начата')
     if (room.finished) throw new Error('Игра уже завершена')
@@ -281,7 +303,10 @@ export class GameEngine {
 
     for (const p of room.players.values()) {
       const flags = p.revealed as any
-      for (const k of REVEAL_KEYS) flags[k] = true
+      for (const k of REVEAL_KEYS) {
+        rememberShown(p, String(k))
+        flags[k] = true
+      }
       flags.height = true
       if (p.character) {
         for (const e of p.character.professions || []) {
@@ -322,12 +347,16 @@ export class GameEngine {
       p.revealed = newRevealedFlags()
       p.voteTarget = null
       p.cardsUsed = []
+      p.cards = undefined
+      p.hostNotes = undefined
       p.notes = ''
       p._voteWeight = 1
       p._voteBanned = false
       p.status = 'alive'
     }
 
+    room.events = undefined
+    room.votingId = undefined
     room.started = false
     room.finished = false
     room.preFinish = undefined
@@ -378,6 +407,7 @@ export class GameEngine {
   }
 
   startVoting(room: Room, hostId: string): void {
+    if (room.events?.active) throw new Error('Сначала завершите событие')
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
     if (!room.started) throw new Error('Игра ещё не начата')
     if (room.finished) throw new Error('Игра завершена')
@@ -385,6 +415,8 @@ export class GameEngine {
     room.votes.clear()
     for (const p of room.players.values()) p.voteTarget = null
     room.finalTally = null
+    room.votingId = crypto.randomUUID()
+    for (const p of room.players.values()) if (p.cards) p.cards.protection = undefined
     room.voting = true
     this.rm.log(room, hostId, 'Голосование запущено', `Живых: ${this.alivePlayers(room).length}`)
   }
@@ -404,12 +436,13 @@ export class GameEngine {
   }
 
   private finalizeVoting(room: Room): void {
-    room.finalTally = this.computeVoteTally(room)
+    room.finalTally = this.computeVoteTally(room, true)
     room.voting = false
     for (const p of room.players.values()) {
       p._voteWeight = 1
       p._voteBanned = false
     }
+    this.events.auto(room, 'vote')
   }
 
   endVoting(room: Room, hostId: string): void {
@@ -434,6 +467,10 @@ export class GameEngine {
       p._voteWeight = 1
       p._voteBanned = false
     }
+    if (active) {
+      room.votingId = crypto.randomUUID()
+      for (const p of room.players.values()) cancelCards(p)
+    }
     if (hasResults) room.finalTally = null
     this.rm.log(
       room,
@@ -456,6 +493,7 @@ export class GameEngine {
     if (room.finished) throw new Error('Игра завершена')
     const p = room.players.get(playerId)
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден')
+    checkFree(room, p, key)
     const ch = p.character as any
     const pack = packFor(room)
 
@@ -471,7 +509,10 @@ export class GameEngine {
             `Профессия „${getProfessionById(x.professionId, pack)?.name ?? x.professionId}“ уже занята другим игроком`
           )
       }
-      ch.professions = parsed.map((x: any) => makeEntry(x.professionId, x.months))
+      ch.professions = parsed.map((x: any, i: number) => ({
+        ...makeEntry(x.professionId, x.months),
+        entryId: ch.professions[i]?.entryId ?? crypto.randomUUID()
+      }))
       p.revealed = syncRevealed(ch, p.revealed, pack) as any
     } else if (key === 'hobby' || key === 'phobia') {
       const parts = splitList(value).filter(Boolean)
@@ -567,11 +608,11 @@ export class GameEngine {
       const field = key === 'specialCard' ? 'specialCardId' : 'specialCardId2'
       const otherField = key === 'specialCard' ? 'specialCardId2' : 'specialCardId'
       if (ch[otherField] === card.id) throw new Error(`Такая спецкарта уже назначена`)
-      ch[field] = card.id
+      replaceCard(p, key, card.id)
     } else {
       throw new Error(`Характеристика „${key}“ недоступна для редактирования`)
     }
-    this.rm.log(room, hostId, 'Характеристика установлена', `${p.name}: ${key} = '${value}'`)
+    this.rm.log(room, hostId, 'Характеристика установлена', `${p.name}: ${key}`)
   }
 
   addCharacteristicValue(
@@ -587,6 +628,7 @@ export class GameEngine {
     if (room.finished) throw new Error('Игра завершена')
     const p = room.players.get(playerId)
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден')
+    checkFree(room, p, key)
     if (!isMultiKey(key)) throw new Error(`Характеристика „${key}“ одиночная, используйте установку значения`)
     const ch = p.character as any
     const pack = packFor(room)
@@ -599,7 +641,7 @@ export class GameEngine {
         if (!pick) throw new Error('Профессии в комнате закончились')
         ch.professions = [...(ch.professions || []), makeEntry(pick.id, randomExperienceMonths())]
         p.revealed = syncRevealed(ch, p.revealed, pack) as any
-        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key}`)
         return
       }
       if (key === 'hobby') {
@@ -617,7 +659,7 @@ export class GameEngine {
         const parts = splitList(cur)
         parts.push(`${pick.name} (${randomHobbyLevel()})`)
         ch.hobby = joinList(parts)
-        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key}`)
         return
       }
       if (key === 'bigInventory') {
@@ -633,7 +675,7 @@ export class GameEngine {
         const parts = splitList(cur)
         parts.push(pick.name)
         ch.bigInventory = joinList(parts)
-        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key}`)
         return
       }
       entry = randomCharacteristicValue(key)
@@ -680,7 +722,7 @@ export class GameEngine {
     } else {
       throw new Error(`Характеристика „${key}“ недоступна для добавления`)
     }
-    this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${entry}'`)
+    this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key}`)
   }
 
   voteX2(room: Room, hostId: string, voterId: string): void {
@@ -723,6 +765,7 @@ export class GameEngine {
     if (room.finished) throw new Error('Игра завершена')
     const p = room.players.get(playerId)
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден')
+    checkFree(room, p, key)
     const ch = p.character as any
     const pack = packFor(room)
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
@@ -819,9 +862,9 @@ export class GameEngine {
         const parts = String(existing)
           .split(', ')
           .filter((v: string) => v !== valueToRemove)
-        ch[key] = parts.length > 0 ? parts.join(', ') : null
+        ch[key] = parts.join(', ')
       }
-      this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`)
+      this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key}`)
       return
     }
     if (key === 'степень болезни') {
@@ -851,7 +894,7 @@ export class GameEngine {
         .filter((v: string) => v !== valueToRemove)
       ch[key] = parts.length > 0 ? parts.join(', ') : null
     }
-    this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`)
+    this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key}`)
   }
 
   randomizeCharacteristic(
@@ -866,6 +909,7 @@ export class GameEngine {
     if (room.finished) throw new Error('Игра завершена')
     const p = room.players.get(playerId)
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден')
+    checkFree(room, p, key)
     const ch = p.character
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
     const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex)
@@ -927,7 +971,11 @@ export class GameEngine {
     } else if (isMultiKey(key)) {
       this.randomizeMultiCharacteristic(room, p, ch as any, key)
     } else {
-      randomizeCharacteristic(ch, key, pack)
+      if (key === 'specialCard' || key === 'specialCard2') {
+        const pool = pack.specialCards.filter((c) => c.id !== ch.specialCardId && c.id !== ch.specialCardId2)
+        if (!pool.length) throw new Error('Нет свободных карт')
+        replaceCard(p, key, randomPick(pool).id)
+      } else randomizeCharacteristic(ch, key, pack)
     }
     p.revealed = syncRevealed(ch, p.revealed, pack)
     this.rm.log(room, hostId, 'Рандомизация характеристики', `${p.name}: ${key}`)
@@ -1009,6 +1057,8 @@ export class GameEngine {
     const a = room.players.get(playerIdA)
     const b = room.players.get(playerIdB)
     if (!a || !b || !a.character || !b.character) throw new Error('Игроки или персонажи не найдены')
+    checkFree(room, a, key)
+    checkFree(room, b, key)
     const ta = a.character
     const tb = b.character
     const reassembleHealth = (diagnoses: string, bodyBuild: string | null): string =>
@@ -1063,14 +1113,8 @@ export class GameEngine {
       const hb = parseHealthString(typeof tb.health === 'string' ? tb.health : '')
       ta.health = reassembleHealth(ha.diagnoses, hb.bodyBuild)
       tb.health = reassembleHealth(hb.diagnoses, ha.bodyBuild)
-    } else if (key === 'specialCard') {
-      const tmp = ta.specialCardId
-      ta.specialCardId = tb.specialCardId
-      tb.specialCardId = tmp
-    } else if (key === 'specialCard2') {
-      const tmp = ta.specialCardId2
-      ta.specialCardId2 = tb.specialCardId2
-      tb.specialCardId2 = tmp
+    } else if (key === 'specialCard' || key === 'specialCard2') {
+      swapCards(a, b, key)
     } else if (key === 'степень болезни') {
       const ea = splitList(parseHealthString(typeof ta.health === 'string' ? ta.health : '').diagnoses)
       const eb = splitList(parseHealthString(typeof tb.health === 'string' ? tb.health : '').diagnoses)
@@ -1106,6 +1150,7 @@ export class GameEngine {
       ta.phobia = joinList(fa)
       tb.phobia = joinList(fb)
     } else {
+      if (!REVEAL_KEYS.includes(key)) throw new Error('Неизвестная характеристика')
       const tmp = Reflect.get(ta, key)
       Reflect.set(ta, key, Reflect.get(tb, key))
       Reflect.set(tb, key, tmp)
@@ -1130,7 +1175,7 @@ export class GameEngine {
       room.votes.set(voterId, targetId)
       voter.voteTarget = targetId
     }
-    this.rm.log(room, hostId, 'Голос установлен ведущим', `${voter.name} → ${targetId ?? '—'}`)
+    this.rm.log(room, hostId, 'Голос установлен ведущим', `${voter.name} · выбор изменён`)
   }
 
   editBunker(room: Room, hostId: string, field: string, value: string): void {
@@ -1157,21 +1202,23 @@ export class GameEngine {
     const targetId = targetPlayerId && actor.isHost ? targetPlayerId : actorId
     const p = room.players.get(targetId)
     if (!p) throw new Error('Игрок не найден')
-    p.notes = note
+    if (actor !== p) {
+      actor.hostNotes ??= {}
+      actor.hostNotes[p.id] = note
+    } else p.notes = note
     p.lastSeen = Date.now()
   }
 
-  updateSettings(
-    room: Room,
-    hostId: string,
-    settings: Partial<typeof DEFAULT_SETTINGS> & { catastropheId?: string | null; packId?: string }
-  ): void {
+  updateSettings(room: Room, hostId: string, settings: UpdateSettingsInput['settings']): void {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
+    const nextPack = settings.packId === undefined ? undefined : getPack(settings.packId)
+    if (room.started && (settings.events || settings.packId !== undefined || settings.catastropheId !== undefined))
+      throw new Error('Настройки событий меняются в лобби')
+    if (settings.events) room.settings.events = { ...defaultOptions, ...room.settings.events, ...settings.events }
     if (settings.minPlayers != null) room.settings.minPlayers = settings.minPlayers
-    if (settings.packId !== undefined) {
-      const pack = getPack(settings.packId)
-      if (!pack) throw new Error('Пак не найден')
-      room.settings.packId = settings.packId
+    if (nextPack) {
+      const pack = nextPack
+      room.settings.packId = pack.id
       if (room.settings.catastropheId != null && !pack.catastrophes.some((c) => c.id === room.settings.catastropheId)) {
         this.rm.log(
           room,
@@ -1221,7 +1268,10 @@ export class GameEngine {
     return this.alivePlayers(room).filter((p) => !p._voteBanned)
   }
 
-  computeVoteTally(room: Room): {
+  computeVoteTally(
+    room: Room,
+    finalize = false
+  ): {
     candidates: string[]
     counts: Record<string, number>
     details: string
@@ -1238,10 +1288,11 @@ export class GameEngine {
       if (!tp || tp.status !== 'alive') continue
       const vp = room.players.get(voter)!
       if (vp._voteBanned) continue
-      const weight = vp._voteWeight ?? 1
+      const weight = this.cards.weight(vp)
       counts[target] = (counts[target] ?? 0) + weight
     }
 
+    if (finalize) this.cards.finishVoting(room, counts)
     const positive = Object.entries(counts).filter(([, c]) => c > 0)
     const max = positive.length ? Math.max(...positive.map(([, c]) => c)) : 0
     const candidates = positive.filter(([, c]) => c === max).map(([id]) => id)
@@ -1283,8 +1334,9 @@ export class GameEngine {
         character: this.maskCharacter(p.character, p.revealed, false, packFor(room)),
         revealed: p.revealed,
         cardsUsed: p.cardsUsed,
-        notes: p.notes,
-        voteTarget: p.voteTarget,
+        cardInfo: cardInfo(room, p, me),
+        notes: me.isHost ? (me.hostNotes?.[pid] ?? '') : '',
+        voteTarget: room.voting ? null : p.voteTarget,
         _voteWeight: p._voteWeight,
         _voteBanned: p._voteBanned
       })
@@ -1292,7 +1344,11 @@ export class GameEngine {
 
     return {
       code: room.code,
+      events: eventView(room, me),
+      votingId: room.voting ? room.votingId : undefined,
       me: {
+        cardInfo: cardInfo(room, me, me),
+        cardHistory: me.cards?.history ?? [],
         id: me.id,
         name: me.name,
         token: me.token,
@@ -1319,8 +1375,8 @@ export class GameEngine {
       votesCount: tally.voted,
       voters: Array.from(room.votes.keys()),
       myVote: me.voteTarget,
-      voteCounts: tally.counts,
-      pendingElimination: tally.candidates,
+      voteCounts: room.voting ? {} : tally.counts,
+      pendingElimination: room.voting ? [] : tally.candidates,
       eligibleVoters: tally.eligible,
       votedCount: tally.voted,
       log: this.rm.getLog(room),
@@ -1332,6 +1388,7 @@ export class GameEngine {
 
   getFullCharacters(room: Room, hostId: string): FullCharacterData[] {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
+    if (!room.finished) throw new Error('Полные карты доступны только после финала')
     const out: FullCharacterData[] = []
     for (const p of room.players.values()) {
       if (!p.character) continue

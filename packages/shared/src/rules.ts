@@ -716,7 +716,7 @@ export function characterTextValue(char: Character, key: string, pack: Pack = BA
       const list = (char as any).profession || char.professions || []
       return list
         .map((e: any) => {
-          const prof = getProfessionById(e.professionId)
+          const prof = getProfessionById(e.professionId, pack)
           return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
         })
         .join(', ')

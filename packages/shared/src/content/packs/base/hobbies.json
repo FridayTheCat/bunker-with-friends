@@ -2,491 +2,589 @@
   {
     "id": "ohota",
     "name": "Охота",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "r-balka",
     "name": "Рыбалка",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "podlednaya-r-balka",
     "name": "Подлёдная рыбалка",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "strelba",
     "name": "Стрельба",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "strelba-iz-luka",
     "name": "Стрельба из лука",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "metanie-nozhey",
     "name": "Метание ножей",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "edinoborstva",
     "name": "Единоборства",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "boks",
     "name": "Бокс",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "fehtovanie",
     "name": "Фехтование",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "sambo",
     "name": "Самбо",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "parkur",
     "name": "Паркур",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "skalolazanie",
     "name": "Скалолазание",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "alpinizm",
     "name": "Альпинизм",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "speleologiya",
     "name": "Спелеология",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "orientirovanie",
     "name": "Ориентирование",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "v-zhivanie",
     "name": "Выживание",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "bushkraft",
     "name": "Бушкрафт",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "turizm",
     "name": "Туризм",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "kayaking",
     "name": "Каякинг",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "plavanie",
     "name": "Плавание",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "dayving",
     "name": "Дайвинг",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "beg",
     "name": "Бег",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "marafon",
     "name": "Марафон",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "yoga",
     "name": "Йога",
-    "description": ""
+    "description": "",
+    "skill": "psych"
   },
   {
     "id": "meditatsiya",
     "name": "Медитация",
-    "description": ""
+    "description": "",
+    "skill": "psych"
   },
   {
     "id": "sadovodstvo",
     "name": "Садоводство",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "ogorodnichestvo",
     "name": "Огородничество",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "gribovodstvo",
     "name": "Грибоводство",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "pchelovodstvo",
     "name": "Пчеловодство",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "travnichestvo",
     "name": "Травничество",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "s-rovarenie",
     "name": "Сыроварение",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "pivovarenie",
     "name": "Пивоварение",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "samogonovarenie",
     "name": "Самогоноварение",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "konservirovanie",
     "name": "Консервирование",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "kulinariya",
     "name": "Кулинария",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "v-pechka",
     "name": "Выпечка",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "fermentatsiya",
     "name": "Ферментация",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "shite",
     "name": "Шитьё",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "vyazanie",
     "name": "Вязание",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "v-shivka",
     "name": "Вышивка",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "stolyarnoe-delo",
     "name": "Столярное дело",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "rezba-po-derevu",
     "name": "Резьба по дереву",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "goncharnoe-delo",
     "name": "Гончарное дело",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "kuznechnoe-delo",
     "name": "Кузнечное дело",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "remont-tehniki",
     "name": "Ремонт техники",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "elektronika",
     "name": "Электроника",
-    "description": ""
+    "description": "",
+    "skill": "tech"
   },
   {
     "id": "radiolyubitelstvo",
     "name": "Радиолюбительство",
-    "description": ""
+    "description": "",
+    "skill": "tech"
   },
   {
     "id": "payka-elektroniki",
     "name": "Пайка электроники",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "d-pechat",
     "name": "3D-печать",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "avtomobili",
     "name": "Автомобили",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "mototsikl",
     "name": "Мотоциклы",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "velosport",
     "name": "Велоспорт",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "shahmat",
     "name": "Шахматы",
-    "description": ""
+    "description": "",
+    "skill": "lead"
   },
   {
     "id": "go",
     "name": "Го",
-    "description": ""
+    "description": "",
+    "skill": "lead"
   },
   {
     "id": "poker",
     "name": "Покер",
-    "description": ""
+    "description": "",
+    "skill": "lead"
   },
   {
     "id": "nastoln-e-igr",
     "name": "Настольные игры",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "videoigr",
     "name": "Видеоигры",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "spidranning",
     "name": "Спидраннинг",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "gitara",
     "name": "Гитара",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "skripka",
     "name": "Скрипка",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "baraban",
     "name": "Барабаны",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "penie",
     "name": "Пение",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "bitboks",
     "name": "Битбокс",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "risovanie",
     "name": "Рисование",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "kalligrafiya",
     "name": "Каллиграфия",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "pisatelstvo",
     "name": "Писательство",
-    "description": ""
+    "description": "",
+    "skill": "talk"
   },
   {
     "id": "poeziya",
     "name": "Поэзия",
-    "description": ""
+    "description": "",
+    "skill": "talk"
   },
   {
     "id": "fotografiya",
     "name": "Фотография",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "astronomiya-nablyudeniya",
     "name": "Астрономия-наблюдения",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "kollektsionirovanie-nozhey",
     "name": "Коллекционирование ножей",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "kollektsionirovanie-monet",
     "name": "Коллекционирование монет",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "kollektsionirovanie-semyan",
     "name": "Коллекционирование семян",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "massazh",
     "name": "Массаж",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "pervaya-pomosch",
     "name": "Первая помощь",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "donorstvo",
     "name": "Донорство",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "volonterstvo",
     "name": "Волонтёрство",
-    "description": ""
+    "description": "",
+    "skill": "talk"
   },
   {
     "id": "poisk-lyudey",
     "name": "Поиск людей",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "kinologiya",
     "name": "Кинология",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "dressirovka",
     "name": "Дрессировка",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "sokolnichestvo",
     "name": "Сокольничество",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "golubevodstvo",
     "name": "Голубеводство",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "krolikovodstvo",
     "name": "Кролиководство",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "akvariumistika",
     "name": "Аквариумистика",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "terrariumistika",
     "name": "Террариумистика",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "m-lovarenie",
     "name": "Мыловарение",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "svechnoe-delo",
     "name": "Свечное дело",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "kozhevennoe-delo",
     "name": "Кожевенное дело",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "pletenie-setey",
     "name": "Плетение сетей",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "makrame",
     "name": "Макраме",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "prakticheskaya-strelba",
     "name": "Практическая стрельба",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "straykbol",
     "name": "Страйкбол",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "rekonstruktsiya",
     "name": "Реконструкция",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "kospley",
     "name": "Косплей",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "tants",
     "name": "Танцы",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "zhonglirovanie",
     "name": "Жонглирование",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "fokus",
     "name": "Фокусы",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "mnemonika",
     "name": "Мнемоника",
-    "description": ""
+    "description": "",
+    "skill": "teach"
   },
   {
     "id": "skorochtenie",
     "name": "Скорочтение",
-    "description": ""
+    "description": "",
+    "skill": "teach"
   }
 ]

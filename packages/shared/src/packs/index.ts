@@ -1,3 +1,5 @@
+import baseEvents from '../content/packs/base/events.json'
+import miniEvents from '../content/packs/mini/events.json'
 import { packSchema, type Pack } from './schema'
 import { validatePack } from './validate'
 
@@ -34,6 +36,7 @@ import miniBunker from '../content/packs/mini/bunker.json'
 export const BASE_PACK_ID = 'base'
 
 export const BASE_PACK: Pack = {
+  events: baseEvents as Pack['events'],
   id: basePackJson.id,
   version: basePackJson.version,
   name: basePackJson.name,
@@ -58,6 +61,7 @@ export const BASE_PACK: Pack = {
 } as Pack
 
 const miniPack: Pack = {
+  events: miniEvents as Pack['events'],
   id: miniPackJson.id,
   version: miniPackJson.version,
   name: miniPackJson.name,

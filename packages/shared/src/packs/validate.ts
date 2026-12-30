@@ -107,6 +107,14 @@ export function validatePack(pack: unknown): ValidationError[] {
 
   // preferredContents: catastrophe id must exist, content names must exist
   const catIds = new Set(p.catastrophes.map((c) => c.id))
+  const ids = new Set(p.bunker.contents.map((e) => e.id))
+  for (const id of findDuplicates(p.events ?? [])) errors.push({ section: 'events', id, message: 'duplicate event' })
+  for (const e of p.events ?? []) {
+    if (e.requires && !ids.has(e.requires)) errors.push({ section: 'events', id: e.id, message: 'unknown equipment' })
+    if (e.themes.some((t) => !catIds.has(t)))
+      errors.push({ section: 'events', id: e.id, message: 'unknown catastrophe' })
+    if (e.category === 'choice' && !e.routes) errors.push({ section: 'events', id: e.id, message: 'missing routes' })
+  }
   const contentNames = new Set(p.bunker.contents.map((c) => c.name))
   for (const [catId, contentNamesList] of Object.entries(p.bunker.preferredContents)) {
     if (!catIds.has(catId)) {

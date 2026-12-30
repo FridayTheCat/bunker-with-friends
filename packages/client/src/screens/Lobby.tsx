@@ -1,3 +1,4 @@
+import { EventSettings } from '../components/Events'
 import { useEffect, useState } from 'react'
 import type { PlayerView } from '@bunker/shared'
 import { seatsFor } from '@bunker/shared'
@@ -163,6 +164,7 @@ function LobbyView({ view }: { view: PlayerView }) {
               <div className="rounded border border-slate-800 p-3 text-xs text-slate-400">
                 Таймеры отключены. Раскрытие доступно в любой момент; голосование запускает и завершает ведущий.
               </div>
+              <EventSettings view={view} />
               {allAlive.length > online.length && (
                 <div className="rounded border border-alarm-900/50 bg-alarm-900/10 p-3 text-xs text-alarm-400">
                   {allAlive.length - online.length} игрока(ов) оффлайн — получат карты и смогут войти позже

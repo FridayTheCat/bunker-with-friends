@@ -155,442 +155,530 @@
     {
       "id": "zapas-tushenki-na-dva-goda",
       "name": "Запас тушёнки на два года",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "gidroponnaya-ustanovka",
       "name": "Гидропонная установка",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "dizel-generator-i-chet-resta-litrov-topliva",
       "name": "Дизель-генератор и четыреста литров топлива",
-      "description": ""
+      "description": "",
+      "skill": "electric"
     },
     {
       "id": "medblok-s-operatsionnoy",
       "name": "Медблок с операционной",
-      "description": ""
+      "description": "",
+      "skill": "medicine"
     },
     {
       "id": "artezianskaya-skvazhina",
       "name": "Артезианская скважина",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "biblioteka-dve-t-syachi-knig",
       "name": "Библиотека две тысячи книг",
-      "description": ""
+      "description": "",
+      "skill": "teach"
     },
     {
       "id": "oruzheynaya-s-ogranichenn-m-dostupom",
       "name": "Оружейная с ограниченным доступом",
-      "description": ""
+      "description": "",
+      "skill": "security"
     },
     {
       "id": "semennoy-fond-tridtsati-kultur",
       "name": "Семенной фонд тридцати культур",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "masterskaya-s-instrumentami",
       "name": "Мастерская с инструментами",
-      "description": ""
+      "description": "",
+      "skill": "mechanics"
     },
     {
       "id": "radiouzel-dalnego-deystviya",
       "name": "Радиоузел дальнего действия",
-      "description": ""
+      "description": "",
+      "skill": "tech"
     },
     {
       "id": "sklad-antiseptikov",
       "name": "Склад антисептиков",
-      "description": ""
+      "description": "",
+      "skill": "medicine"
     },
     {
       "id": "holodilnaya-kamera",
       "name": "Холодильная камера",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "shveynaya-i-obuvnaya-masterskaya",
       "name": "Швейная и обувная мастерская",
-      "description": ""
+      "description": "",
+      "skill": "craft"
     },
     {
       "id": "sportzal-s-velogeneratorami",
       "name": "Спортзал с велогенераторами",
-      "description": ""
+      "description": "",
+      "skill": "electric"
     },
     {
       "id": "kuhnya-s-pohodn-mi-plitami",
       "name": "Кухня с походными плитами",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "sklad-krup",
       "name": "Склад крупы",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "vodyanoy-filtr-prom-shlenn-y",
       "name": "Водяной фильтр промышленный",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "zapas-batareek",
       "name": "Запас батареек",
-      "description": ""
+      "description": "",
+      "skill": "electric"
     },
     {
       "id": "aptechki-yaschik",
       "name": "Аптечки ящик",
-      "description": ""
+      "description": "",
+      "skill": "medicine"
     },
     {
       "id": "kislorodn-e-ballon",
       "name": "Кислородные баллоны",
-      "description": ""
+      "description": "",
+      "skill": "medicine"
     },
     {
       "id": "defibrillyator",
       "name": "Дефибриллятор",
-      "description": ""
+      "description": "",
+      "skill": "medicine"
     },
     {
       "id": "stomatologicheskoe-kreslo",
       "name": "Стоматологическое кресло",
-      "description": ""
+      "description": "",
+      "skill": "medicine"
     },
     {
       "id": "veterinarn-y-nabor",
       "name": "Ветеринарный набор",
-      "description": ""
+      "description": "",
+      "skill": "medicine"
     },
     {
       "id": "semena-v-germopaketah",
       "name": "Семена в гермопакетах",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "komposter",
       "name": "Компостер",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "gribnaya-ferma",
       "name": "Грибная ферма",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "kletka-s-krolikami",
       "name": "Клетка с кроликами",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "perenoska-s-kurami",
       "name": "Переноска с курами",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "uli-dva",
       "name": "Ульи два",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "r-bolovn-e-seti",
       "name": "Рыболовные сети",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "ohotnichi-ruzhya-tri",
       "name": "Охотничьи ружья три",
-      "description": ""
+      "description": "",
+      "skill": "security"
     },
     {
       "id": "patron-yaschik",
       "name": "Патроны ящик",
-      "description": ""
+      "description": "",
+      "skill": "security"
     },
     {
       "id": "teplovizor",
       "name": "Тепловизор",
-      "description": ""
+      "description": "",
+      "skill": "security"
     },
     {
       "id": "pribor-nochnogo-videniya",
       "name": "Прибор ночного видения",
-      "description": ""
+      "description": "",
+      "skill": "security"
     },
     {
       "id": "dozimetr-pyat",
       "name": "Дозиметры пять",
-      "description": ""
+      "description": "",
+      "skill": "science"
     },
     {
       "id": "gazoanalizator",
       "name": "Газоанализаторы",
-      "description": ""
+      "description": "",
+      "skill": "science"
     },
     {
       "id": "protivogaz-desyat",
       "name": "Противогазы десять",
-      "description": ""
+      "description": "",
+      "skill": "security"
     },
     {
       "id": "spaln-e-mesta-dvadtsat",
       "name": "Спальные места двадцать",
-      "description": ""
+      "description": "",
+      "skill": "supply"
     },
     {
       "id": "dush-pohodn-y",
       "name": "Душ походный",
-      "description": ""
+      "description": "",
+      "skill": "build"
     },
     {
       "id": "biotualet",
       "name": "Биотуалет",
-      "description": ""
+      "description": "",
+      "skill": "build"
     },
     {
       "id": "portativnaya-stiralnaya-mashinka",
       "name": "Портативная стиральная машинка",
-      "description": ""
+      "description": "",
+      "skill": "mechanics"
     },
     {
       "id": "obogrevatel-maslyan-y",
       "name": "Обогреватель масляный",
-      "description": ""
+      "description": "",
+      "skill": "electric"
     },
     {
       "id": "burzhuyka-i-truba",
       "name": "Буржуйка и труба",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "drova-vyazanka",
       "name": "Дрова вязанка",
-      "description": ""
+      "description": "",
+      "skill": "supply"
     },
     {
       "id": "ugol-meshok",
       "name": "Уголь мешок",
-      "description": ""
+      "description": "",
+      "skill": "supply"
     },
     {
       "id": "gazov-e-ballon",
       "name": "Газовые баллоны",
-      "description": ""
+      "description": "",
+      "skill": "supply"
     },
     {
       "id": "samogonn-y-apparat",
       "name": "Самогонный аппарат",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "s-rovarnya-mini",
       "name": "Сыроварня мини",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "melnitsa-ruchnaya",
       "name": "Мельница ручная",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "hlebopechka",
       "name": "Хлебопечка",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "kofemashina",
       "name": "Кофемашина",
-      "description": ""
+      "description": "",
+      "skill": "morale"
     },
     {
       "id": "proektor-i-ekran",
       "name": "Проектор и экран",
-      "description": ""
+      "description": "",
+      "skill": "morale"
     },
     {
       "id": "zhestkiy-disk-s-filmami",
       "name": "Жёсткий диск с фильмами",
-      "description": ""
+      "description": "",
+      "skill": "morale"
     },
     {
       "id": "nastoln-e-igr-yaschik",
       "name": "Настольные игры ящик",
-      "description": ""
+      "description": "",
+      "skill": "morale"
     },
     {
       "id": "gitara-i-strun",
       "name": "Гитара и струны",
-      "description": ""
+      "description": "",
+      "skill": "morale"
     },
     {
       "id": "akkordeon",
       "name": "Аккордеон",
-      "description": ""
+      "description": "",
+      "skill": "morale"
     },
     {
       "id": "trenazher-velogenerator",
       "name": "Тренажёр-велогенератор",
-      "description": ""
+      "description": "",
+      "skill": "electric"
     },
     {
       "id": "metalloiskatel",
       "name": "Металлоискатель",
-      "description": ""
+      "description": "",
+      "skill": "detect"
     },
     {
       "id": "meteostantsiya",
       "name": "Метеостанция",
-      "description": ""
+      "description": "",
+      "skill": "science"
     },
     {
       "id": "mikroskop-laboratorn-y",
       "name": "Микроскоп лабораторный",
-      "description": ""
+      "description": "",
+      "skill": "science"
     },
     {
       "id": "avtoklav",
       "name": "Автоклав",
-      "description": ""
+      "description": "",
+      "skill": "science"
     },
     {
       "id": "nabor-reaktivov",
       "name": "Набор реактивов",
-      "description": ""
+      "description": "",
+      "skill": "science"
     },
     {
       "id": "solnechn-e-paneli",
       "name": "Солнечные панели",
-      "description": ""
+      "description": "",
+      "skill": "electric"
     },
     {
       "id": "invertor-i-akkumulyator",
       "name": "Инвертор и аккумуляторы",
-      "description": ""
+      "description": "",
+      "skill": "electric"
     },
     {
       "id": "vetryak-skladnoy",
       "name": "Ветряк складной",
-      "description": ""
+      "description": "",
+      "skill": "electric"
     },
     {
       "id": "kanistr-s-vodoy",
       "name": "Канистры с водой",
-      "description": ""
+      "description": "",
+      "skill": "supply"
     },
     {
       "id": "bochka-dizelya",
       "name": "Бочка дизеля",
-      "description": ""
+      "description": "",
+      "skill": "supply"
     },
     {
       "id": "motoblok",
       "name": "Мотоблок",
-      "description": ""
+      "description": "",
+      "skill": "mechanics"
     },
     {
       "id": "tsepnaya-pila",
       "name": "Цепная пила",
-      "description": ""
+      "description": "",
+      "skill": "build"
     },
     {
       "id": "svarochn-y-apparat",
       "name": "Сварочный аппарат",
-      "description": ""
+      "description": "",
+      "skill": "mechanics"
     },
     {
       "id": "verstak-s-tiskami",
       "name": "Верстак с тисками",
-      "description": ""
+      "description": "",
+      "skill": "craft"
     },
     {
       "id": "shveynaya-mashinka",
       "name": "Швейная машинка",
-      "description": ""
+      "description": "",
+      "skill": "craft"
     },
     {
       "id": "goncharn-y-krug",
       "name": "Гончарный круг",
-      "description": ""
+      "description": "",
+      "skill": "craft"
     },
     {
       "id": "tkatskiy-stanok",
       "name": "Ткацкий станок",
-      "description": ""
+      "description": "",
+      "skill": "craft"
     },
     {
       "id": "inkubator-dlya-yaits",
       "name": "Инкубатор для яиц",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     },
     {
       "id": "sushilka-dlya-ovoschey",
       "name": "Сушилка для овощей",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "koptilnya",
       "name": "Коптильня",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "moroziln-y-lar",
       "name": "Морозильный ларь",
-      "description": ""
+      "description": "",
+      "skill": "food"
     },
     {
       "id": "palatki-chet-re",
       "name": "Палатки четыре",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "spaln-e-meshki-desyat",
       "name": "Спальные мешки десять",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "naduvnaya-lodka",
       "name": "Надувная лодка",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "vesla-i-zhilet",
       "name": "Вёсла и жилеты",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "sputnikov-y-telefon",
       "name": "Спутниковый телефон",
-      "description": ""
+      "description": "",
+      "skill": "talk"
     },
     {
       "id": "antenna-i-machta",
       "name": "Антенна и мачта",
-      "description": ""
+      "description": "",
+      "skill": "tech"
     },
     {
       "id": "noutbuk-s-oflayn-kartami",
       "name": "Ноутбук с офлайн-картами",
-      "description": ""
+      "description": "",
+      "skill": "survival"
     },
     {
       "id": "server-s-oflayn-vikipediey",
       "name": "Сервер с офлайн-википедией",
-      "description": ""
+      "description": "",
+      "skill": "teach"
     },
     {
       "id": "dron-s-kameroy",
       "name": "Дрон с камерой",
-      "description": ""
+      "description": "",
+      "skill": "detect"
     },
     {
       "id": "teplitsa-plenochnaya",
       "name": "Теплица плёночная",
-      "description": ""
+      "description": "",
+      "skill": "farm"
     }
   ],
   "features": [
@@ -866,31 +954,135 @@
     }
   ],
   "preferredContents": {
-    "nuclear_winter": ["Дозиметры пять", "Противогазы десять", "Артезианская скважина"],
-    "pandemic": ["Медблок с операционной", "Склад антисептиков", "Кислородные баллоны"],
-    "solar_flare": ["Запас батареек", "Инвертор и аккумуляторы", "Ветряк складной"],
-    "volcanic_winter": ["Противогазы десять", "Газоанализаторы", "Теплица плёночная"],
-    "asteroid": ["Метеостанция", "Дозиметры пять", "Артезианская скважина"],
-    "emp": ["Запас батареек", "Инвертор и аккумуляторы", "Ветряк складной"],
-    "chemical": ["Газоанализаторы", "Противогазы десять", "Водяной фильтр промышленный"],
-    "bioweapon": ["Микроскоп лабораторный", "Автоклав", "Склад антисептиков"],
-    "flood": ["Надувная лодка", "Вёсла и жилеты", "Рыболовные сети"],
-    "ice_age": ["Буржуйка и труба", "Уголь мешок", "Обогреватель масляный"],
-    "radiation": ["Дозиметры пять", "Противогазы десять", "Водяной фильтр промышленный"],
-    "anomaly": ["Метеостанция", "Дозиметры пять", "Спутниковый телефон"],
-    "nanoswarm": ["Инвертор и аккумуляторы", "Микроскоп лабораторный", "Теплица плёночная"],
-    "cordyceps": ["Микроскоп лабораторный", "Автоклав", "Грибная ферма"],
-    "gravity_anomaly": ["Метеостанция", "Дрон с камерой", "Верстак с тисками"],
-    "ai_revolt": ["Дрон с камерой", "Сервер с офлайн-википедией", "Металлоискатель"],
-    "prion_zombies": ["Охотничьи ружья три", "Патроны ящик", "Медблок с операционной"],
-    "eternal_night": ["Запас батареек", "Инвертор и аккумуляторы", "Спортзал с велогенераторами"],
-    "acid_rain": ["Водяной фильтр промышленный", "Противогазы десять", "Теплица плёночная"],
-    "rat_plague": ["Склад крупы", "Холодильная камера", "Биотуалет"],
-    "magnetic_flip": ["Метеостанция", "Дозиметры пять", "Ноутбук с офлайн-картами"],
-    "moon_dust": ["Противогазы десять", "Газоанализаторы", "Водяной фильтр промышленный"],
-    "silence_plague": ["Жёсткий диск с фильмами", "Настольные игры ящик", "Гитара и струны"],
-    "solar_second_wave": ["Запас батареек", "Инвертор и аккумуляторы", "Ветряк складной"],
-    "ocean_anomaly": ["Водяной фильтр промышленный", "Рыболовные сети", "Метеостанция"],
-    "crop_blight": ["Семенной фонд тридцати культур", "Семена в гермопакетах", "Гидропонная установка"]
+    "nuclear_winter": [
+      "Дозиметры пять",
+      "Противогазы десять",
+      "Артезианская скважина"
+    ],
+    "pandemic": [
+      "Медблок с операционной",
+      "Склад антисептиков",
+      "Кислородные баллоны"
+    ],
+    "solar_flare": [
+      "Запас батареек",
+      "Инвертор и аккумуляторы",
+      "Ветряк складной"
+    ],
+    "volcanic_winter": [
+      "Противогазы десять",
+      "Газоанализаторы",
+      "Теплица плёночная"
+    ],
+    "asteroid": [
+      "Метеостанция",
+      "Дозиметры пять",
+      "Артезианская скважина"
+    ],
+    "emp": [
+      "Запас батареек",
+      "Инвертор и аккумуляторы",
+      "Ветряк складной"
+    ],
+    "chemical": [
+      "Газоанализаторы",
+      "Противогазы десять",
+      "Водяной фильтр промышленный"
+    ],
+    "bioweapon": [
+      "Микроскоп лабораторный",
+      "Автоклав",
+      "Склад антисептиков"
+    ],
+    "flood": [
+      "Надувная лодка",
+      "Вёсла и жилеты",
+      "Рыболовные сети"
+    ],
+    "ice_age": [
+      "Буржуйка и труба",
+      "Уголь мешок",
+      "Обогреватель масляный"
+    ],
+    "radiation": [
+      "Дозиметры пять",
+      "Противогазы десять",
+      "Водяной фильтр промышленный"
+    ],
+    "anomaly": [
+      "Метеостанция",
+      "Дозиметры пять",
+      "Спутниковый телефон"
+    ],
+    "nanoswarm": [
+      "Инвертор и аккумуляторы",
+      "Микроскоп лабораторный",
+      "Теплица плёночная"
+    ],
+    "cordyceps": [
+      "Микроскоп лабораторный",
+      "Автоклав",
+      "Грибная ферма"
+    ],
+    "gravity_anomaly": [
+      "Метеостанция",
+      "Дрон с камерой",
+      "Верстак с тисками"
+    ],
+    "ai_revolt": [
+      "Дрон с камерой",
+      "Сервер с офлайн-википедией",
+      "Металлоискатель"
+    ],
+    "prion_zombies": [
+      "Охотничьи ружья три",
+      "Патроны ящик",
+      "Медблок с операционной"
+    ],
+    "eternal_night": [
+      "Запас батареек",
+      "Инвертор и аккумуляторы",
+      "Спортзал с велогенераторами"
+    ],
+    "acid_rain": [
+      "Водяной фильтр промышленный",
+      "Противогазы десять",
+      "Теплица плёночная"
+    ],
+    "rat_plague": [
+      "Склад крупы",
+      "Холодильная камера",
+      "Биотуалет"
+    ],
+    "magnetic_flip": [
+      "Метеостанция",
+      "Дозиметры пять",
+      "Ноутбук с офлайн-картами"
+    ],
+    "moon_dust": [
+      "Противогазы десять",
+      "Газоанализаторы",
+      "Водяной фильтр промышленный"
+    ],
+    "silence_plague": [
+      "Жёсткий диск с фильмами",
+      "Настольные игры ящик",
+      "Гитара и струны"
+    ],
+    "solar_second_wave": [
+      "Запас батареек",
+      "Инвертор и аккумуляторы",
+      "Ветряк складной"
+    ],
+    "ocean_anomaly": [
+      "Водяной фильтр промышленный",
+      "Рыболовные сети",
+      "Метеостанция"
+    ],
+    "crop_blight": [
+      "Семенной фонд тридцати культур",
+      "Семена в гермопакетах",
+      "Гидропонная установка"
+    ]
   }
 }

@@ -1,6 +1,6 @@
 const { io } = require('socket.io-client')
 
-const URL = 'http://localhost:4000'
+const URL = process.env.BUNKER_TEST_URL || 'http://localhost:4000'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function connect() {
@@ -107,10 +107,26 @@ async function runCase(name, fn) {
   }
 }
 
+// Random generation may reserve a named test profession on a different player.
+async function freeProfessions(room, player, ids) {
+  for (const socket of room.sockets.keys()) {
+    if (socket === player) continue
+    const me = view(room, socket).me
+    for (const entry of me.character.professions) {
+      if (!ids.includes(entry.professionId)) continue
+      await call(room.host, 'host_action', {
+        type: 'remove_characteristic_value',
+        payload: { playerId: me.id, key: 'profession', value: me.character.professions.indexOf(entry) }
+      })
+    }
+  }
+}
+
 async function case1(room) {
   const host = room.host
   const p1 = Array.from(room.sockets.keys())[1]
   const ids = { p1: id(room, p1) }
+  await freeProfessions(room, p1, ['hirurg', 'terapevt', 'medsestra'])
 
   await callRaw(host, 'host_action', {
     type: 'set_characteristic',
@@ -179,6 +195,7 @@ async function case2(room) {
   const p1 = Array.from(room.sockets.keys())[1] // A
   const p2 = Array.from(room.sockets.keys())[2] // B
   const ids = { p1: id(room, p1), p2: id(room, p2) }
+  await freeProfessions(room, p1, ['hirurg', 'terapevt'])
 
   // Явная подготовка: убираем начальные профессии, задаём детерминированные профессии с опытом >12 месяцев
   await callRaw(host, 'host_action', {
@@ -304,6 +321,7 @@ async function case5(room) {
   const p1 = Array.from(room.sockets.keys())[1]
   const ids = { p1: id(room, p1) }
 
+  await freeProfessions(room, p1, ['hirurg'])
   await callRaw(host, 'host_action', {
     type: 'add_characteristic',
     payload: { playerId: ids.p1, key: 'profession', random: true }
@@ -598,7 +616,7 @@ async function case10(room) {
     if (alive.length <= v.seats) break
     const target = v.players.find((pl) => pl.status === 'alive' && pl.id !== v.me.id && pl.id !== ids.p1)
     assert(target, 'живой оппонент для исключения')
-    await callRaw(host, 'manual_eliminate', { playerId: target.id })
+    await callRaw(host, 'manual_eliminate', { playerId: target.id, force: true })
     await sleep(300)
     await waitForView(
       room,
@@ -727,7 +745,7 @@ async function case10(room) {
     'Игра завершена'
   )
   await assertFail(
-    callRaw(host, 'manual_eliminate', { playerId: ids.p1 }),
+    callRaw(host, 'manual_eliminate', { playerId: ids.p1, force: true }),
     'ручное исключение во время финала',
     'Игра завершена'
   )
@@ -1319,6 +1337,7 @@ async function case31(room) {
   const ids = { p1: id(room, p1), p2: id(room, p2) }
   const shared = require('@bunker/shared')
 
+  await freeProfessions(room, p1, ['hirurg'])
   // одинаковую profession можно добавить другому игроку текстом
   await callRaw(host, 'host_action', {
     type: 'set_characteristic',

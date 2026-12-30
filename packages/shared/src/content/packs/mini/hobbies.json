@@ -2,81 +2,97 @@
   {
     "id": "ohota",
     "name": "Mini Охота",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "r-balka",
     "name": "Mini Рыбалка",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "podlednaya-r-balka",
     "name": "Mini Подлёдная рыбалка",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "strelba",
     "name": "Mini Стрельба",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "strelba-iz-luka",
     "name": "Mini Стрельба из лука",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "metanie-nozhey",
     "name": "Mini Метание ножей",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "edinoborstva",
     "name": "Mini Единоборства",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "boks",
     "name": "Mini Бокс",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "fehtovanie",
     "name": "Mini Фехтование",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "sambo",
     "name": "Mini Самбо",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "parkur",
     "name": "Mini Паркур",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "skalolazanie",
     "name": "Mini Скалолазание",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "alpinizm",
     "name": "Mini Альпинизм",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "speleologiya",
     "name": "Mini Спелеология",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "orientirovanie",
     "name": "Mini Ориентирование",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "v-zhivanie",
     "name": "Mini Выживание",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   }
 ]

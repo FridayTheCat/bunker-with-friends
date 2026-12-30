@@ -31,7 +31,7 @@ const miniPack = {
 }
 shared.registerPack(miniPack)
 
-const URL = 'http://localhost:4000'
+const URL = process.env.BUNKER_TEST_URL || 'http://localhost:4000'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function connect() {
@@ -269,7 +269,7 @@ async function toFinish(room) {
     const victim =
       v.players.find((p) => p.status === 'alive' && !p.isHost) || v.players.find((p) => p.status === 'alive')
     if (!victim) break
-    await call(room.host, 'manual_eliminate', { playerId: victim.id })
+    await call(room.host, 'manual_eliminate', { playerId: victim.id, force: true })
     await sleep(100)
   }
   if (hostView(room).finished) return
@@ -351,7 +351,12 @@ async function main() {
   await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
   await waitForView(room, host, (v) => v.voting === true && v.votedCount === 0, 'voting started')
   await call(p2, 'vote', { targetId: ids.p3 })
-  await waitForView(room, host, (v) => (v.voteCounts[ids.p3] ?? 0) > 0, 'vote counted while active')
+  await waitForView(
+    room,
+    host,
+    (v) => v.votedCount > 0 && !Object.keys(v.voteCounts).length,
+    'vote counted while active'
+  )
   console.log('  ok: voting starts on host command and accepts votes')
 
   // 3. host ends voting; votes locked, can start a new round
@@ -360,7 +365,7 @@ async function main() {
   await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
   await waitForView(room, host, (v) => v.voting === true && v.votedCount === 0, 'new voting round started and cleared')
   await call(p3, 'vote', { targetId: ids.p4 })
-  await waitForView(room, host, (v) => (v.voteCounts[ids.p4] ?? 0) > 0, 'vote in new round')
+  await waitForView(room, host, (v) => v.votedCount > 0 && !Object.keys(v.voteCounts).length, 'vote in new round')
   console.log('  ok: host ends voting and starts a new round')
 
   // 4. host can reset votes inside active voting
@@ -368,11 +373,11 @@ async function main() {
   await waitForView(
     room,
     host,
-    (v) => v.voting === true && Object.values(v.voteCounts).every((c) => c === 0),
+    (v) => v.voting === true && v.votedCount === 0 && Object.values(v.voteCounts).every((c) => c === 0),
     'votes reset inside active voting'
   )
   await call(p4, 'vote', { targetId: ids.p5 })
-  await waitForView(room, host, (v) => (v.voteCounts[ids.p5] ?? 0) > 0, 'vote after reset')
+  await waitForView(room, host, (v) => v.votedCount > 0 && !Object.keys(v.voteCounts).length, 'vote after reset')
   console.log('  ok: host resets votes while voting is active')
 
   // 6. old phase action rejected
@@ -384,13 +389,13 @@ async function main() {
   console.log('  ok: old phase actions rejected')
 
   // 7. Исключение до мест не завершает игру; finish_game/undo_finish и блокировки во время финала
-  await call(host, 'manual_eliminate', { playerId: ids.p1 })
+  await call(host, 'manual_eliminate', { playerId: ids.p1, force: true })
   await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p1)?.status === 'eliminated', 'p1 eliminated')
-  await call(host, 'manual_eliminate', { playerId: ids.p2 })
+  await call(host, 'manual_eliminate', { playerId: ids.p2, force: true })
   await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p2)?.status === 'eliminated', 'p2 eliminated')
-  await call(host, 'manual_eliminate', { playerId: ids.p3 })
+  await call(host, 'manual_eliminate', { playerId: ids.p3, force: true })
   await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p3)?.status === 'eliminated', 'p3 eliminated')
-  await call(host, 'manual_eliminate', { playerId: ids.p4 })
+  await call(host, 'manual_eliminate', { playerId: ids.p4, force: true })
   await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p4)?.status === 'eliminated', 'p4 eliminated')
   await callRaw(host, 'host_action', { type: 'end_voting', payload: {} })
   await waitForView(room, host, (v) => v.voting === false, ' голосование завершено перед проверкой финала')
@@ -595,6 +600,18 @@ async function main() {
 
   // НОВЫЕ КЕЙСЫ: раскрытая profession из полного списка, обменvisibility, сброс бана, числовые поля бункера
 
+  // Acknowledgements and state broadcasts on different sockets can arrive in either order.
+  const waitForProfessionMask = (socket, count) =>
+    waitForView(
+      room,
+      socket,
+      (v) => {
+        const shown = v.players.find((pl) => pl.id === ids.p1)?.character?.profession
+        return count === null ? shown === null : shown?.length === count
+      },
+      'P1 profession mask on ' + (socket === host ? 'host' : 'P2') + ' count ' + count
+    )
+
   // НОВОЕ: раскрытая профессия видна другим по полному списку, даже без раскрытых способностей
   {
     // P1: две профессии, entry0 Новичок (нет способности), entry1 Профессионал (есть способность)
@@ -658,6 +675,7 @@ async function main() {
     const p1Name = shared.getProfessionById(p1Profs[1].professionId).name
 
     // маска хоста: profession содержит обе записи, текст содержит оба названия
+    await Promise.all([waitForProfessionMask(host, 2), waitForProfessionMask(p2, 2)])
     const hMask = view(room, host).players.find((pl) => pl.id === ids.p1).character
     assert(hMask && hMask.profession && hMask.profession.length === 2, 'host mask profession has 2 entries')
     assert(
@@ -687,6 +705,7 @@ async function main() {
     // при НЕраскрытом ключе profession значения нет: profession === null, текст пуст
     await call(p1, 'hide_reveal', { keys: ['profession'] })
     await waitForView(room, p1, (v) => v.me.revealed.profession === false, 'p1 profession key hidden')
+    await waitForProfessionMask(host, null)
     const hMask2 = view(room, host).players.find((pl) => pl.id === ids.p1).character
     assert(hMask2.profession === null, 'host mask profession is null when key hidden')
     assert(profText(hMask2) === '', 'host mask profession text empty when key hidden')
@@ -717,6 +736,7 @@ async function main() {
     await waitForView(room, p1, (v) => v.me.revealed.profession === true, 'p1 profession revealed')
     assert(view(room, p2).me.revealed.profession !== true, 'p2 profession not revealed')
 
+    await waitForProfessionMask(host, 2)
     const beforeMaskP1 = view(room, host).players.find((pl) => pl.id === ids.p1).character
     const beforeMaskP2 = view(room, host).players.find((pl) => pl.id === ids.p2).character
     assert(
@@ -741,6 +761,7 @@ async function main() {
     )
 
     // флаг раскрытия остаётся у игрока: P1 видит свою (теперь одну) профессию, P2 не видит свои (теперь две)
+    await waitForProfessionMask(host, 1)
     const afterMaskP1 = view(room, host).players.find((pl) => pl.id === ids.p1).character
     const afterMaskP2 = view(room, host).players.find((pl) => pl.id === ids.p2).character
     assert(
@@ -776,7 +797,12 @@ async function main() {
     )
     assert(view(room, p1).me._voteBanned === false && view(room, p1).me._voteWeight === 1, 'p1 sees own reset')
     await call(p1, 'vote', { targetId: ids.p5 })
-    await waitForView(room, host, (v) => (v.voteCounts[ids.p5] ?? 0) > 0, 'p1 vote counted after reset')
+    await waitForView(
+      room,
+      host,
+      (v) => v.votedCount > 0 && !Object.keys(v.voteCounts).length,
+      'p1 vote counted after reset'
+    )
     console.log('  ok: vote_reset unbans player and they can vote again')
   }
 
@@ -1269,11 +1295,7 @@ async function main() {
     assert(hostView(room).seats === shared.seatsFor(aliveCount(room)), 'места до старта от всех alive включая оффлайн')
     await call(host, 'start_game', {})
     await waitForView(room, host, (v) => v.started === true, 'старт с оффлайн')
-    const fullChars = (await call(host, 'get_full_characters', {})).characters
-    assert(
-      fullChars.find((c) => c.id === offId),
-      'оффлайн-игрок получил персонажа'
-    )
+    await assertFail(callRaw(host, 'get_full_characters', {}), 'до финала полные карты недоступны', 'после финала')
     const offRecon = connect()
     watch(offRecon, room.states)
     await call(offRecon, 'reconnect', { token: offToken })
@@ -1378,10 +1400,13 @@ async function main() {
       assert(miniInv.size < baseInv.size, 'mini инвентаря меньше base')
       await startGame(room)
       await waitForView(room, host, (v) => v.started === true, 'старт с mini')
-      const fullChars = (await call(host, 'get_full_characters', {})).characters
       const hv = hostView(room)
-      const aliveIds = new Set([hv.me.id, ...hv.players.filter((p) => p.status === 'alive').map((p) => p.id)])
-      const checked = fullChars.filter((c) => aliveIds.has(c.id))
+      const checked = [hv.me]
+      for (const player of hv.players.filter((p) => p.status === 'alive')) {
+        const ownSocket = await socketForPlayer(room, player.id)
+        await waitForView(room, ownSocket, (v) => v.started && !!v.me.character, 'own character ready')
+        checked.push(view(room, ownSocket).me)
+      }
       assert(checked.length >= 2, 'есть персонажи для проверки mini')
       for (const c of checked) {
         const ch = c.character
@@ -1453,9 +1478,8 @@ async function main() {
       const guestSocket = await socketForPlayer(room, observerId)
       const targetSocket = await socketForPlayer(room, targetId)
 
-      const fullChars = (await call(host, 'get_full_characters', {})).characters
-      const full = fullChars.find((c) => c.id === targetId)
-      assert(full, 'цель найдена в get_full_characters')
+      const full = view(room, targetSocket).me
+      assert(full.id === targetId, 'цель видит свою карту')
       assert(typeof full.character.hobby === 'string' && full.character.hobby !== '', 'hobby есть в полном view')
       assert(
         typeof full.character.bigInventory === 'string' && full.character.bigInventory !== '',

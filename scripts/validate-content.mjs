@@ -11,6 +11,7 @@ const { validatePack } = require('@bunker/shared')
 const PACKS_DIR = join(process.cwd(), 'packages', 'shared', 'src', 'content', 'packs')
 
 const SECTION_FILES = [
+  'events',
   'professions',
   'specialCards',
   'catastrophes',

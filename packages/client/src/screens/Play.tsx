@@ -1,6 +1,8 @@
+import { Events, TalentAction } from '../components/Events'
+import { CardAction, VoteCards, CardFeed } from '../components/SpecialCards'
 import { useEffect, useState } from 'react'
 import type { PlayerView, RevealedFlags } from '@bunker/shared'
-import { characterTextValue, SPECIAL_CARDS, experienceLabel, PROFESSIONS, getProfessionAbility } from '@bunker/shared'
+import { characterTextValue, getPack, experienceLabel, getProfessionAbility } from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
 import { useSocket } from '../hooks/useSocket'
 import { HostPanel } from './Host'
@@ -58,20 +60,27 @@ const colWidths: Record<string, string> = {
   gender: 'w-[90px]'
 }
 
-const getCard = (id: string | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
-
-const charValue = (ch: any, key: keyof RevealedFlags) => (ch ? characterTextValue(ch, key as string) : '—')
-
 function PlayView({ view }: { view: PlayerView }) {
+  const activePack = getPack(view.settings.packId)
+  const getCard = (id: string | undefined) => activePack.specialCards.find((c) => c.id === id)
+  const charValue = (ch: any, key: keyof RevealedFlags) =>
+    ch ? characterTextValue(ch, key as string, activePack) : '—'
   const socket = useSocket()
   const [error, setError] = useState('')
   const [hostOpen, setHostOpen] = useState(false)
   const me = view.me
   const ch = me.character
+  const [note, setNote] = useState<string | null>(null)
+  const [ballot, setBallot] = useState<{ id?: string; cards: string[] }>({ cards: [] })
+  const selected =
+    ballot.id === view.votingId
+      ? ballot.cards.filter((id) => me.cardInfo?.offers.some((c) => c.instanceId === id && !c.reason))
+      : []
+  const locked = (k: keyof RevealedFlags) => me.cardInfo?.locked.includes(String(k))
   const aliveOthers = view.players.filter((p) => p.status === 'alive')
   const nonEmptyProfKeys = (ch?.professions || [])
     .filter((e: any) => {
-      const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)
+      const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths, activePack)
       return ability !== null
     })
     .map((e: any) => 'professionAbility:' + e.entryId)
@@ -94,7 +103,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const valueFor = (p: (typeof allPlayers)[number], key: keyof RevealedFlags) => {
     if (!p.character || !p.revealed[key]) return ''
-    return charValue(p.character, key)
+    return charValue(p.character, key) || (key === 'backpack' ? 'Пусто' : '—')
   }
 
   const toggleReveal = (key: keyof RevealedFlags) => {
@@ -114,7 +123,7 @@ function PlayView({ view }: { view: PlayerView }) {
   const hideAllRevealed = () => {
     setError('')
     if (!canReveal) return
-    const toHide = tableKeys.filter((k) => me.revealed[k])
+    const toHide = tableKeys.filter((k) => me.revealed[k] && !locked(k))
     if (toHide.length === 0) return
     socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
       if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия характеристик')
@@ -127,7 +136,7 @@ function PlayView({ view }: { view: PlayerView }) {
     const hidden = tableKeys.filter((k) => {
       if (me.revealed[k]) return false
       if (k === 'professionAbility') {
-        const val = ch ? characterTextValue(ch, k) : ''
+        const val = ch ? characterTextValue(ch, k, activePack) : ''
         return val.length > 0
       }
       return true
@@ -151,7 +160,7 @@ function PlayView({ view }: { view: PlayerView }) {
   const hideAllRevealedSpecial = () => {
     setError('')
     if (!canReveal || specialKeys.length === 0) return
-    const toHide = specialKeys.filter((k) => me.revealed[k])
+    const toHide = specialKeys.filter((k) => me.revealed[k] && !locked(k))
     if (toHide.length === 0) return
     socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
       if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия')
@@ -171,7 +180,7 @@ function PlayView({ view }: { view: PlayerView }) {
   const hideAllAbilities = () => {
     setError('')
     if (!canReveal || abilityKeys.length === 0) return
-    const toHide = abilityKeys.filter((k) => me.revealed[k])
+    const toHide = abilityKeys.filter((k) => me.revealed[k] && !locked(k))
     if (toHide.length === 0) return
     socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
       if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия')
@@ -195,7 +204,8 @@ function PlayView({ view }: { view: PlayerView }) {
   const handleVote = (targetId: string) => {
     setError('')
     if (!canVote) return
-    socket.emit('vote', { targetId }, (res: any) => {
+    socket.emit('vote', { targetId, cards: selected, votingId: view.votingId }, (res: any) => {
+      if (res?.ok) setBallot({ cards: [] })
       if (!res?.ok) setError(res?.error ?? 'Ошибка голоса')
     })
   }
@@ -223,6 +233,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   return (
     <div className="min-h-screen p-2 md:p-4 bg-[#0b0f14]">
+      <CardFeed view={view} />
       <header className="panel px-4 py-3 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-3">
         <div className="flex items-center gap-2">
           <span className="text-acid-500 mono font-bold">BUNKER</span>
@@ -302,7 +313,8 @@ function PlayView({ view }: { view: PlayerView }) {
           </section>
         )}
 
-        {view.started && !view.finished && (
+        <Events view={view} />
+        {view.started && !view.finished && !view.events?.active && (
           <section className="panel p-4">
             <div className="flex items-center justify-between gap-3 mb-2">
               <h2 className="text-xs font-bold text-slate-400 uppercase">Голосование</h2>
@@ -330,6 +342,9 @@ function PlayView({ view }: { view: PlayerView }) {
             {!view.voting && view.votedCount > 0 && (
               <>
                 <p className="text-xs text-slate-400 mb-3">Голосование завершено. Текущие итоги:</p>
+                {!view.pendingElimination.length && (
+                  <p className="text-xs text-slate-300">Все голоса сняты. Кандидатов на исключение нет.</p>
+                )}
                 {view.pendingElimination.length > 0 && (
                   <div className="mb-3 rounded border border-acid-500/30 bg-acid-500/10 p-2 text-xs text-acid-300">
                     Лидер{view.pendingElimination.length > 1 ? 'ы' : ''}:{' '}
@@ -384,6 +399,9 @@ function PlayView({ view }: { view: PlayerView }) {
                   </div>
                 )}
                 <div className="space-y-2">
+                  {canVote && (
+                    <VoteCards view={view} ids={selected} change={(cards) => setBallot({ id: view.votingId, cards })} />
+                  )}
                   {aliveOthers.map((p) => (
                     <button
                       key={p.id}
@@ -490,7 +508,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   Раскрыть всё
                 </button>
               )}
-              {canReveal && tableKeys.some((k) => me.revealed[k]) && (
+              {canReveal && tableKeys.some((k) => me.revealed[k] && !locked(k)) && (
                 <button
                   onClick={hideAllRevealed}
                   className="px-2 py-0.5 text-[11px] border border-slate-600 rounded text-slate-300 hover:border-acid-500"
@@ -505,7 +523,7 @@ function PlayView({ view }: { view: PlayerView }) {
               {tableKeys.map((k) => {
                 const shown = isRevealed(k)
                 const isProfAbility = k === 'professionAbility'
-                const profAbilityVal = isProfAbility && ch ? characterTextValue(ch, k) : ''
+                const profAbilityVal = isProfAbility && ch ? characterTextValue(ch, k, activePack) : ''
                 const disabledReveal = isProfAbility && profAbilityVal.length === 0
                 const displayVal =
                   isProfAbility && profAbilityVal.length === 0
@@ -517,14 +535,16 @@ function PlayView({ view }: { view: PlayerView }) {
                     className="flex items-start gap-2 rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2"
                   >
                     <span className="w-24 shrink-0 text-[11px] text-slate-500 mono">{labels[k]}:</span>
-                    <span className="flex-1 text-sm text-slate-200 break-words">{displayVal}</span>
+                    <span className="flex-1 text-sm text-slate-200 break-words">
+                      {displayVal || (k === 'backpack' ? 'Пусто' : '—')}
+                    </span>
                     {canReveal && (
                       <button
-                        disabled={disabledReveal}
+                        disabled={disabledReveal || locked(k)}
                         className="shrink-0 px-2 py-0.5 text-xs border border-slate-600 rounded text-slate-300 hover:border-acid-500 disabled:opacity-40 disabled:cursor-not-allowed"
                         onClick={() => toggleReveal(k)}
                       >
-                        {shown ? 'скрыть' : 'раскрыть'}
+                        {locked(k) ? 'до итогов' : shown ? 'скрыть' : 'раскрыть'}
                       </button>
                     )}
                   </div>
@@ -557,7 +577,7 @@ function PlayView({ view }: { view: PlayerView }) {
                     Раскрыть всё
                   </button>
                 )}
-                {canReveal && abilityKeys.some((k) => me.revealed[k]) && (
+                {canReveal && abilityKeys.some((k) => me.revealed[k] && !locked(k)) && (
                   <button
                     onClick={hideAllAbilities}
                     className="px-2 py-0.5 text-[11px] border border-slate-600 rounded text-slate-300 hover:border-acid-500"
@@ -576,7 +596,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   <div key={k} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-orange-400 text-sm font-bold">{specialLabels[k]}</span>
-                      {canReveal && (
+                      {canReveal && !locked(k) && (
                         <button
                           className="px-2 py-0.5 text-xs border border-slate-600 rounded text-slate-300 hover:border-acid-500"
                           onClick={() => toggleReveal(k)}
@@ -589,18 +609,38 @@ function PlayView({ view }: { view: PlayerView }) {
                       <div className="space-y-1">
                         <div className="text-sm font-semibold text-orange-400">{card.name}</div>
                         <div className="text-xs text-slate-300 break-words">{card.description}</div>
+                        {me.cardInfo?.offers
+                          .filter((o) => o.slot === k)
+                          .map((o) => (
+                            <CardAction key={o.instanceId} view={view} offer={o} />
+                          ))}
                       </div>
                     )}
                   </div>
                 )
               })}
+              {!!me.cardHistory.length && (
+                <div className="rounded border border-slate-700 p-3 text-xs space-y-2">
+                  <h3 className="font-bold uppercase text-slate-400">Мои действия</h3>
+                  {me.cardHistory
+                    .slice()
+                    .reverse()
+                    .map((item, i) => (
+                      <p key={i} className={item.private ? 'text-acid-400' : 'text-slate-300'}>
+                        {new Date(item.time).toLocaleTimeString()} · {item.name} {item.private ? '· только вам ' : ''}·{' '}
+                        {item.details}
+                      </p>
+                    ))}
+                </div>
+              )}
               {(me.character?.professions || []).map((entry: any) => {
                 const key = 'professionAbility:' + entry.entryId
                 const shown = !!me.revealed[key as any]
-                const prof = (PROFESSIONS as any)?.find?.((p: any) => p.id === entry.professionId)
+                const prof = activePack.professions.find((p: any) => p.id === entry.professionId)
                 const profName = prof?.name ?? entry.professionId
                 const tierLabel = experienceLabel(entry.experienceMonths)
-                const ability = entry.ability ?? getProfessionAbility(entry.professionId, entry.experienceMonths)
+                const ability =
+                  entry.ability ?? getProfessionAbility(entry.professionId, entry.experienceMonths, activePack)
                 const isEmpty = ability === null
                 return (
                   <div key={key} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
@@ -629,6 +669,11 @@ function PlayView({ view }: { view: PlayerView }) {
                       <div className="space-y-1">
                         <div className="text-sm font-semibold text-orange-400">{ability.name}</div>
                         <div className="text-xs text-slate-300 break-words">{ability.description}</div>
+                        {view.events?.talents
+                          .filter((t) => t.entryId === entry.entryId)
+                          .map((t) => (
+                            <TalentAction view={view} key={t.entryId + (t.effect ?? '')} talent={t} />
+                          ))}
                       </div>
                     )}
                   </div>
@@ -681,6 +726,7 @@ function PlayView({ view }: { view: PlayerView }) {
                         </span>
                         {p.isHost && <span className="ml-1 text-[10px] text-slate-400">(ведущий)</span>}
                         {p.offline && <span className="ml-1 text-[10px] text-slate-500">· оффлайн</span>}
+                        {p.cardInfo?.protection && <span className="ml-1 text-[10px] text-acid-400">· защита</span>}
                         {voteEffect && (
                           <span
                             className={`ml-1 px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}
@@ -796,7 +842,7 @@ function PlayView({ view }: { view: PlayerView }) {
                         {card1 ? (
                           <div className="space-y-0.5">
                             <div className={`text-xs font-bold ${excluded ? 'text-slate-600' : 'text-orange-400'}`}>
-                              {card1.name}
+                              {card1.name} {p.cardsUsed.includes(card1.id) && ' · использована'}
                             </div>
                             <div
                               className={`text-[10px] ${excluded ? 'text-slate-500' : 'text-slate-300'} break-words`}
@@ -814,7 +860,7 @@ function PlayView({ view }: { view: PlayerView }) {
                         {card2 ? (
                           <div className="space-y-0.5">
                             <div className={`text-xs font-bold ${excluded ? 'text-slate-600' : 'text-orange-400'}`}>
-                              {card2.name}
+                              {card2.name} {p.cardsUsed.includes(card2.id) && ' · использована'}
                             </div>
                             <div
                               className={`text-[10px] ${excluded ? 'text-slate-500' : 'text-slate-300'} break-words`}
@@ -832,8 +878,9 @@ function PlayView({ view }: { view: PlayerView }) {
                         {(p.character?.professions || [])
                           .filter((e: any) => p.revealed?.['professionAbility:' + e.entryId])
                           .map((e: any) => {
-                            const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
-                            const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)
+                            const prof = activePack.professions.find((x: any) => x.id === e.professionId)
+                            const ability =
+                              e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths, activePack)
                             if (!ability) {
                               const tierLabel = experienceLabel(e.experienceMonths)
                               return (
@@ -882,8 +929,13 @@ function PlayView({ view }: { view: PlayerView }) {
           <h2 className="text-xs font-bold text-slate-400 uppercase mb-3">Ваши заметки</h2>
           <textarea
             className="w-full h-24 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 focus:outline-none focus:border-acid-500 text-xs"
-            value={me.notes}
-            onChange={(e) => socket.emit('save_note', { note: e.target.value })}
+            value={note ?? me.notes}
+            maxLength={500}
+            onChange={(e) => {
+              setNote(e.target.value)
+              socket.emit('save_note', { note: e.target.value })
+            }}
+            onBlur={() => setNote(null)}
           />
         </section>
       </main>

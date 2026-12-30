@@ -1,3 +1,5 @@
+import type { EventOptions, EventState, EventView } from './events'
+import type { PlayerCards, CardInfo, CardRecord } from './cards'
 export type Gender = 'm' | 'f'
 
 export type PlayerStatus = 'alive' | 'eliminated' | 'offline' | 'spectator'
@@ -74,6 +76,8 @@ export interface RevealedFlags {
 }
 
 export interface Player {
+  cards?: PlayerCards
+  hostNotes?: Record<string, string>
   id: string
   name: string
   token: string
@@ -112,6 +116,7 @@ export interface Bunker {
 }
 
 export interface RoomSettings {
+  events?: EventOptions
   minPlayers: number
   catastropheId: string | null
   packId: string
@@ -141,6 +146,8 @@ export interface VoteTally {
 }
 
 export interface Room {
+  events?: EventState
+  votingId?: string
   code: string
   hostToken: string
   players: Map<string, Player>
@@ -167,6 +174,8 @@ export interface Room {
 }
 
 export interface PlayerViewSelf {
+  cardHistory: CardRecord[]
+  cardInfo?: CardInfo
   id: string
   name: string
   token: string
@@ -184,6 +193,7 @@ export interface PlayerViewSelf {
 }
 
 export interface PlayerViewOther {
+  cardInfo?: CardInfo
   id: string
   name: string
   isHost: boolean
@@ -199,6 +209,8 @@ export interface PlayerViewOther {
 }
 
 export interface PlayerView {
+  events?: EventView
+  votingId?: string
   code: string
   me: PlayerViewSelf
   players: PlayerViewOther[]

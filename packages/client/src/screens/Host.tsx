@@ -1,10 +1,13 @@
+import { Events } from '../components/Events'
+import { CardsAdmin } from '../components/SpecialCards'
 import { useState, useEffect } from 'react'
 import type { PlayerView, PlayerViewOther, RevealedFlags } from '@bunker/shared'
 import {
   characterTextValue,
   experienceLabel,
   parseHealthString,
-  PROFESSIONS,
+  getPack,
+  type Pack,
   SPECIAL_CARDS,
   getProfessionAbility,
   HEALTHY_TEXT,
@@ -24,7 +27,7 @@ import CompositeSelect from '../components/CompositeSelect'
 import PromptsTab from '../components/PromptsTab'
 import { useSocket } from '../hooks/useSocket'
 
-type HostTab = 'players' | 'vote' | 'edit' | 'log' | 'prompts'
+type HostTab = 'events' | 'cards' | 'players' | 'vote' | 'edit' | 'log' | 'prompts'
 
 const mainKeys: (keyof RevealedFlags)[] = [
   'gender',
@@ -85,7 +88,7 @@ const editKeys: string[] = editGroups.flatMap((g) => g.keys)
 const addRemoveKeys: string[] = ['profession', 'health', 'phobia', 'trait', 'hobby', 'bigInventory', 'backpack', 'fact']
 const attributeKeys: string[] = ['стаж', 'степень болезни', 'степень фобии']
 
-const charValue = (ch: any, key: string) => (ch ? characterTextValue(ch, key) : '—')
+const charValue = (ch: any, key: string, pack: Pack) => (ch ? characterTextValue(ch, key, pack) : '—')
 const revealedMainCount = (flags: RevealedFlags) => mainKeys.filter((k) => flags[k]).length
 const entryCountFor = (key: string, p: PlayerViewOther) => {
   const ch = p.character
@@ -135,7 +138,6 @@ const isAttributeKey = (key: string): boolean => attributeKeys.includes(key)
 const TIERS = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
 
 const characteristicPools: Record<string, string[]> = {
-  profession: PROFESSIONS.map((p) => p.name),
   health: [...DIAGNOSES],
   phobia: [...PHOBIAS],
   hobby: [...HOBBIES],
@@ -149,9 +151,9 @@ const characteristicPools: Record<string, string[]> = {
 
 const compositeKeys: Set<string> = new Set(['profession', 'health', 'phobia', 'hobby'])
 
-const compositeParts: Record<string, { label: string; options: string[] }[]> = {
+const compositeParts = (pack: Pack): Record<string, { label: string; options: string[] }[]> => ({
   profession: [
-    { label: 'Профессия', options: [...PROFESSIONS.map((p) => p.name)] },
+    { label: 'Профессия', options: pack.professions.map((p) => p.name) },
     { label: 'Стаж', options: TIERS }
   ],
   health: [
@@ -166,7 +168,7 @@ const compositeParts: Record<string, { label: string; options: string[] }[]> = {
     { label: 'Хобби', options: [...HOBBIES] },
     { label: 'Уровень', options: [...HOBBY_LEVELS] }
   ]
-}
+})
 
 const plainInput = (value: string, onChange: (v: string) => void, placeholder: string) => (
   <input
@@ -178,6 +180,7 @@ const plainInput = (value: string, onChange: (v: string) => void, placeholder: s
 )
 
 const renderValueField = (
+  pack: Pack,
   key: string,
   value: string,
   onChange: (v: string) => void,
@@ -186,7 +189,7 @@ const renderValueField = (
   setPart: (key: string, label: string, v: string) => void
 ) => {
   if (compositeKeys.has(key)) {
-    const parts = compositeParts[key].map((p) => ({
+    const parts = compositeParts(pack)[key].map((p) => ({
       label: p.label,
       options: p.options,
       value: partValues[`${key}::${p.label}`] ?? '',
@@ -203,7 +206,7 @@ const renderValueField = (
 
 const getCard = (id: string | null | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
 
-const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
+const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean, pack: Pack) => {
   const ch = p.character
   if (!ch) return null
   const excluded = p.status === 'eliminated'
@@ -234,13 +237,13 @@ const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
   const profEls = (ch.professions || []).map((e: any) => {
     const shown = isMe || !!p.revealed['professionAbility:' + e.entryId]
     if (!shown) return null
-    const ability = isMe ? (e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)) : e.ability
+    const ability = isMe ? (e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths, pack)) : e.ability
     const isEmpty = !ability || ability.name === ''
     let signature: string | null = null
     if (e.professionName && e.tierLabel) {
       signature = `${e.professionName} (${e.tierLabel})`
     } else if (e.professionId) {
-      const prof = PROFESSIONS.find((x) => x.id === e.professionId)
+      const prof = pack.professions.find((x) => x.id === e.professionId)
       const tierLabel = e.experienceMonths != null ? experienceLabel(e.experienceMonths) : '—'
       signature = prof ? `${prof.name} (${tierLabel})` : `${e.professionId} (${tierLabel})`
     }
@@ -312,6 +315,7 @@ export default function Host() {
 }
 
 export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
+  const activePack = getPack(view.settings.packId)
   const socket = useSocket()
   const [tab, setTab] = useState<HostTab>('players')
   const [error, setError] = useState('')
@@ -431,9 +435,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   }
 
   const valueFor = (p: (typeof players)[number], key: keyof RevealedFlags) => {
-    if (p.id === me.id) return charValue(p.character, key as string)
+    if (p.id === me.id) return charValue(p.character, key as string, activePack)
     if (!p.character || !p.revealed[key]) return ''
-    return charValue(p.character, key as string)
+    return charValue(p.character, key as string, activePack)
   }
 
   return (
@@ -468,6 +472,18 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
             onClick={() => setTab('edit')}
           >
             Редактирование
+          </button>
+          <button
+            className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+            onClick={() => setTab('cards')}
+          >
+            Спецкарты
+          </button>
+          <button
+            className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
+            onClick={() => setTab('events')}
+          >
+            События
           </button>
           <button
             className="px-3 py-1.5 text-xs border border-slate-600 rounded text-slate-200 hover:border-acid-500"
@@ -537,7 +553,10 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     <p className="mt-1 text-[10px] text-slate-500">
                       Раскрыто: {revealedMainCount(p.revealed)}/{mainKeys.length}
                     </p>
-                    {renderPlayerAbilities(p, p.id === me.id)}
+                    {renderPlayerAbilities(p, p.id === me.id, activePack)}
+                    {p.cardInfo?.protection && (
+                      <p className="text-xs text-acid-400">Защита от исключения до нового голосования</p>
+                    )}
                     <div className="mt-3 pt-2 border-t border-slate-800/50 flex flex-wrap gap-2">
                       {p.status === 'alive' ? (
                         <button
@@ -560,7 +579,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       )}
                     </div>
                     <div className="mt-3">
-                      <label className="text-[10px] text-slate-500 block mb-1">Заметка</label>
+                      <label className="text-[10px] text-slate-500 block mb-1">Личная заметка ведущего</label>
                       <textarea
                         className="w-full h-16 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 focus:outline-none focus:border-acid-500 text-[11px]"
                         value={noteDrafts[p.id] ?? p.notes}
@@ -636,7 +655,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                   <>
                     <button
                       className={`w-full py-2 text-xs border rounded ${alive.length > view.seats ? 'border-slate-700 text-slate-500 disabled:opacity-50' : 'border-acid-500/50 text-acid-400 hover:bg-acid-500/20'}`}
-                      disabled={alive.length > view.seats || view.finished}
+                      disabled={alive.length > view.seats || view.finished || !!view.events?.active}
                       title={alive.length > view.seats ? 'Финал доступен, когда живых не больше мест' : undefined}
                       onClick={() => hostOnly(() => emit('finish_game', {}))}
                     >
@@ -938,7 +957,15 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     </option>
                   ))}
                 </select>
-                {renderValueField(addTextKey, addTextValue, setAddTextValue, 'текст', addPartValues, setAddPart)}
+                {renderValueField(
+                  activePack,
+                  addTextKey,
+                  addTextValue,
+                  setAddTextValue,
+                  'текст',
+                  addPartValues,
+                  setAddPart
+                )}
                 <button
                   className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
                   disabled={!addTextTarget}
@@ -1001,7 +1028,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     </optgroup>
                   ))}
                 </select>
-                {renderValueField(setKey, setValue, setSetValue, 'значение', setPartValues, setSetPart)}
+                {renderValueField(activePack, setKey, setValue, setSetValue, 'значение', setPartValues, setSetPart)}
                 {attributeKeys.includes(setKey) && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-400">Применить к:</span>
@@ -1222,7 +1249,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                         const entries = (isSelf ? p.character.professions : (p.character as any).profession) || []
                         const val = entries
                           .map((e: any) => {
-                            const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
+                            const prof = activePack.professions.find((x: any) => x.id === e.professionId)
                             return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
                           })
                           .join(', ')
@@ -1384,6 +1411,8 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
         </div>
       )}
 
+      {tab === 'events' && <Events view={view} admin />}
+      {tab === 'cards' && <CardsAdmin view={view} />}
       {tab === 'prompts' && <PromptsTab view={view} socket={socket} />}
     </div>
   )

@@ -1,3 +1,4 @@
+import { optionsSchema, defaultOptions, type EventCommand } from './events'
 import { z } from 'zod'
 import type { PlayerView, RoomSettings, LogEntry } from './types'
 
@@ -34,13 +35,31 @@ export type HideRevealInput = z.infer<typeof HideRevealSchema>
 export const ChatSchema = z.object({ text: z.string().trim().min(1).max(500) })
 export type ChatInput = z.infer<typeof ChatSchema>
 
-export const VoteSchema = z.object({ targetId: z.string().min(1) })
+const id = z.string().min(1).max(100)
+export const UseCardSchema = z
+  .object({
+    instanceId: id,
+    targetId: id.optional(),
+    key: id.optional(),
+    entryId: id.optional(),
+    votingId: id.optional()
+  })
+  .strict()
+export type UseCardInput = z.infer<typeof UseCardSchema>
+export const HostCardSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('block'), playerId: id, blocked: z.boolean() }),
+  z.object({ action: z.literal('restore'), playerId: id, instanceId: id }),
+  z.object({ action: z.literal('cancel'), playerId: id }),
+  z.object({ action: z.literal('use'), playerId: id, card: UseCardSchema })
+])
+export type HostCardInput = z.infer<typeof HostCardSchema>
+export const VoteSchema = z.object({ targetId: id, cards: z.array(id).max(2).optional(), votingId: id.optional() })
 export type VoteInput = z.infer<typeof VoteSchema>
 
 export const ClearVotesSchema = z.object({})
 export type ClearVotesInput = z.infer<typeof ClearVotesSchema>
 
-export const ManualEliminateSchema = z.object({ playerId: z.string().min(1) })
+export const ManualEliminateSchema = z.object({ playerId: id, force: z.boolean().optional() })
 export type ManualEliminateInput = z.infer<typeof ManualEliminateSchema>
 
 export const ManualReturnSchema = z.object({ playerId: z.string().min(1) })
@@ -56,6 +75,7 @@ export const UpdateSettingsSchema = z.object({
   settings: z.object({
     minPlayers: z.number().int().min(4).max(15).optional(),
     catastropheId: z.string().nullable().optional(),
+    events: optionsSchema.partial().optional(),
     packId: z.string().optional()
   })
 })
@@ -99,6 +119,9 @@ export type ClientToServerEvents = {
   reveal: RevealInput
   hide_reveal: HideRevealInput
   chat: ChatInput
+  event_action: EventCommand
+  use_card: UseCardInput
+  host_card: HostCardInput
   vote: VoteInput
   clear_votes: ClearVotesInput
   manual_eliminate: ManualEliminateInput
@@ -112,7 +135,7 @@ export type ClientToServerEvents = {
 export type ServerToClientEvents = {
   state: { view: PlayerView; myToken: string }
   error: { message: string; code?: string }
-  vote_cast: { voterId: string; votedFor: string; count: number; total: number }
+  vote_cast: { voterId: string; count: number; total: number }
   eliminated: { playerId: string; reason: string }
   returned: { playerId: string }
   log_entry: LogEntry
@@ -123,6 +146,7 @@ export type ServerToClientEvents = {
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {
+  events: defaultOptions,
   minPlayers: 6,
   catastropheId: null,
   packId: 'base'

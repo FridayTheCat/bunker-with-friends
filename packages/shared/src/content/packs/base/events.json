@@ -1,0 +1,2251 @@
+[
+  {
+    "id": "vent",
+    "name": "Авария вентиляции",
+    "story": "В жилом крыле душно. Резервный контур остановился.",
+    "category": "technical",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "mechanics",
+      "electric",
+      "tech"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "seatLoss",
+        "hurtTwo"
+      ],
+      [
+        "hurt"
+      ],
+      [
+        "none"
+      ],
+      [
+        "protect"
+      ]
+    ]
+  },
+  {
+    "id": "power",
+    "name": "Генератор заглох",
+    "story": "В машинном зале тихо. Питание осталось только у аварийных ламп.",
+    "category": "technical",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "electric",
+      "mechanics",
+      "tech"
+    ],
+    "requires": "dizel-generator-i-chet-resta-litrov-topliva",
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "damage",
+        "timeLoss"
+      ],
+      [
+        "damage"
+      ],
+      [
+        "none"
+      ],
+      [
+        "objectShield"
+      ]
+    ]
+  },
+  {
+    "id": "pipe",
+    "name": "Течь в коллекторе",
+    "story": "Вода подбирается к нижним стеллажам.",
+    "category": "technical",
+    "kind": "negative",
+    "difficulty": 2,
+    "skills": [
+      "build",
+      "mechanics",
+      "craft"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "scarce"
+      ],
+      [
+        "timeLoss"
+      ],
+      [
+        "none"
+      ],
+      [
+        "timeGain"
+      ]
+    ]
+  },
+  {
+    "id": "circuit",
+    "name": "Короткое замыкание",
+    "story": "Искры летят прямо на кабели связи.",
+    "category": "technical",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "electric",
+      "tech",
+      "craft"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "damage",
+        "fear"
+      ],
+      [
+        "timeLoss"
+      ],
+      [
+        "none"
+      ],
+      [
+        "fix"
+      ]
+    ]
+  },
+  {
+    "id": "hatch",
+    "name": "Заклинило шлюз",
+    "story": "Поворотный механизм застыл между двумя положениями.",
+    "category": "technical",
+    "kind": "negative",
+    "difficulty": 6,
+    "skills": [
+      "mechanics",
+      "build",
+      "security"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "seatLoss",
+        "damage"
+      ],
+      [
+        "damage"
+      ],
+      [
+        "none"
+      ],
+      [
+        "seatShield"
+      ]
+    ]
+  },
+  {
+    "id": "server",
+    "name": "Перезагрузка архива",
+    "story": "Контроллеры стерли таблицы дежурств. Нужен резервный план.",
+    "category": "technical",
+    "kind": "negative",
+    "difficulty": 2,
+    "skills": [
+      "tech",
+      "lead",
+      "supply"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "timeLoss",
+        "fear"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ]
+    ]
+  },
+  {
+    "id": "pump",
+    "name": "Насос гонит воздух",
+    "story": "Скважина работает с перебоями. В очереди за водой начинается спор.",
+    "category": "technical",
+    "kind": "mixed",
+    "difficulty": 4,
+    "skills": [
+      "mechanics",
+      "electric",
+      "science"
+    ],
+    "requires": "artezianskaya-skvazhina",
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "timeLoss",
+        "panic"
+      ],
+      [
+        "timeLoss"
+      ],
+      [
+        "none"
+      ],
+      [
+        "objectShield"
+      ]
+    ]
+  },
+  {
+    "id": "ice",
+    "name": "Отказ холодильной камеры",
+    "story": "Продукты начинают оттаивать. На двери собирается конденсат.",
+    "category": "technical",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "food",
+      "electric",
+      "mechanics"
+    ],
+    "requires": "holodilnaya-kamera",
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "scarce",
+        "damage"
+      ],
+      [
+        "scarce"
+      ],
+      [
+        "none"
+      ],
+      [
+        "more"
+      ]
+    ]
+  },
+  {
+    "id": "escape",
+    "name": "Сбой аварийного выхода",
+    "story": "Заблокированы обе створки. На панели горит код ошибки.",
+    "category": "technical",
+    "kind": "negative",
+    "difficulty": 8,
+    "skills": [
+      "tech",
+      "mechanics",
+      "build"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "seatLoss",
+        "damage"
+      ],
+      [
+        "damage"
+      ],
+      [
+        "none"
+      ],
+      [
+        "seatShield"
+      ]
+    ]
+  },
+  {
+    "id": "short",
+    "name": "Слабый заряд",
+    "story": "По ночам гаснет свет. Часть аккумуляторов ещё можно спасти.",
+    "category": "technical",
+    "kind": "mixed",
+    "difficulty": 2,
+    "skills": [
+      "electric",
+      "tech",
+      "supply"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "nanoswarm",
+      "ai_revolt",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "timeLoss"
+      ],
+      [
+        "none"
+      ],
+      [
+        "timeGain"
+      ],
+      [
+        "objectShield"
+      ]
+    ]
+  },
+  {
+    "id": "fall",
+    "name": "Падение с лестницы",
+    "story": "При переноске ящиков один из участников сорвался со ступени.",
+    "category": "medical",
+    "kind": "negative",
+    "difficulty": 2,
+    "skills": [
+      "medicine",
+      "survival",
+      "lead"
+    ],
+    "themes": [
+      "pandemic",
+      "chemical",
+      "bioweapon",
+      "radiation",
+      "cordyceps",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "hurt"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "heal"
+      ]
+    ]
+  },
+  {
+    "id": "shift",
+    "name": "Смена без отдыха",
+    "story": "Вахтенные перестали высыпаться и путают графики.",
+    "category": "medical",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "medicine",
+      "lead",
+      "psych"
+    ],
+    "themes": [
+      "pandemic",
+      "chemical",
+      "bioweapon",
+      "radiation",
+      "cordyceps",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "hurtTwo"
+      ],
+      [
+        "hurt"
+      ],
+      [
+        "none"
+      ],
+      [
+        "calm"
+      ]
+    ]
+  },
+  {
+    "id": "dust",
+    "name": "Пыль в лазарете",
+    "story": "После обвала люди жалуются на самочувствие. Нужна помощь.",
+    "category": "medical",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "medicine",
+      "build",
+      "supply"
+    ],
+    "themes": [
+      "pandemic",
+      "chemical",
+      "bioweapon",
+      "radiation",
+      "cordyceps",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "hurtTwo"
+      ],
+      [
+        "hurt"
+      ],
+      [
+        "none"
+      ],
+      [
+        "heal"
+      ]
+    ]
+  },
+  {
+    "id": "cold",
+    "name": "Холодные койки",
+    "story": "В спальном отсеке сыро и холодно. Люди мёрзнут даже днём.",
+    "category": "medical",
+    "kind": "mixed",
+    "difficulty": 4,
+    "skills": [
+      "medicine",
+      "craft",
+      "survival"
+    ],
+    "themes": [
+      "pandemic",
+      "chemical",
+      "bioweapon",
+      "radiation",
+      "cordyceps",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "hurtTwo"
+      ],
+      [
+        "hurt"
+      ],
+      [
+        "none"
+      ],
+      [
+        "seatShield"
+      ]
+    ]
+  },
+  {
+    "id": "clinic",
+    "name": "Инвентаризация аптечек",
+    "story": "В суматохе перепутали ящики с медицинскими запасами.",
+    "category": "medical",
+    "kind": "mixed",
+    "difficulty": 2,
+    "skills": [
+      "medicine",
+      "supply",
+      "detect"
+    ],
+    "themes": [
+      "pandemic",
+      "chemical",
+      "bioweapon",
+      "radiation",
+      "cordyceps",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "hurt"
+      ],
+      [
+        "none"
+      ],
+      [
+        "heal"
+      ],
+      [
+        "heal",
+        "find"
+      ]
+    ]
+  },
+  {
+    "id": "heat",
+    "name": "Жар в котельной",
+    "story": "Рабочая смена просит подмену. Температура продолжает расти.",
+    "category": "medical",
+    "kind": "negative",
+    "difficulty": 6,
+    "skills": [
+      "medicine",
+      "electric",
+      "mechanics"
+    ],
+    "themes": [
+      "pandemic",
+      "chemical",
+      "bioweapon",
+      "radiation",
+      "cordyceps",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "hurtTwo",
+        "timeLoss"
+      ],
+      [
+        "hurt"
+      ],
+      [
+        "none"
+      ],
+      [
+        "timeGain"
+      ]
+    ]
+  },
+  {
+    "id": "sleep",
+    "name": "Сбился ритм",
+    "story": "Группа потеряла счёт дням. В коридорах постоянно горит свет.",
+    "category": "medical",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "medicine",
+      "psych",
+      "science"
+    ],
+    "themes": [
+      "pandemic",
+      "chemical",
+      "bioweapon",
+      "radiation",
+      "cordyceps",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "hurt",
+        "fear"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "relief"
+      ]
+    ]
+  },
+  {
+    "id": "crush",
+    "name": "Травмы в галерее",
+    "story": "Часть группы вернулась из заваленного прохода с травмами.",
+    "category": "medical",
+    "kind": "negative",
+    "difficulty": 8,
+    "skills": [
+      "medicine",
+      "survival",
+      "lead"
+    ],
+    "themes": [
+      "pandemic",
+      "chemical",
+      "bioweapon",
+      "radiation",
+      "cordyceps",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "hurtTwo",
+        "panic"
+      ],
+      [
+        "hurtTwo"
+      ],
+      [
+        "none"
+      ],
+      [
+        "heal",
+        "heal"
+      ]
+    ]
+  },
+  {
+    "id": "rot",
+    "name": "Порча продовольствия",
+    "story": "Вскрытая партия продуктов испортилась. Нужно спасти остальное.",
+    "category": "food",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "food",
+      "supply",
+      "farm"
+    ],
+    "themes": [
+      "ice_age",
+      "rat_plague",
+      "ocean_anomaly",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "scarce"
+      ],
+      [
+        "breakFood"
+      ],
+      [
+        "none"
+      ],
+      [
+        "more"
+      ]
+    ]
+  },
+  {
+    "id": "fungus",
+    "name": "Затопило грибную ферму",
+    "story": "Вода подбирается к стеллажам. Уцелела только верхняя полка.",
+    "category": "food",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "farm",
+      "food",
+      "build"
+    ],
+    "requires": "gribnaya-ferma",
+    "themes": [
+      "ice_age",
+      "rat_plague",
+      "ocean_anomaly",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "damage",
+        "scarce"
+      ],
+      [
+        "scarce"
+      ],
+      [
+        "none"
+      ],
+      [
+        "more"
+      ]
+    ]
+  },
+  {
+    "id": "sprouts",
+    "name": "Первые всходы",
+    "story": "В ящике у батареи пробились ростки. Может получиться урожай.",
+    "category": "food",
+    "kind": "positive",
+    "difficulty": 2,
+    "skills": [
+      "farm",
+      "science",
+      "food"
+    ],
+    "themes": [
+      "ice_age",
+      "rat_plague",
+      "ocean_anomaly",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "more"
+      ],
+      [
+        "more",
+        "foodShield"
+      ]
+    ]
+  },
+  {
+    "id": "pests",
+    "name": "Следы в кладовой",
+    "story": "На полу крупа и обрывки упаковки. Кто-то пробрался в запасы.",
+    "category": "food",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "security",
+      "detect",
+      "food"
+    ],
+    "themes": [
+      "ice_age",
+      "rat_plague",
+      "ocean_anomaly",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "scarce"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "foodShield"
+      ]
+    ]
+  },
+  {
+    "id": "hydro",
+    "name": "Остановка гидропоники",
+    "story": "В лотках больше нет воды, листья увядают.",
+    "category": "food",
+    "kind": "negative",
+    "difficulty": 6,
+    "skills": [
+      "farm",
+      "science",
+      "mechanics"
+    ],
+    "requires": "gidroponnaya-ustanovka",
+    "themes": [
+      "ice_age",
+      "rat_plague",
+      "ocean_anomaly",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "damage",
+        "scarce"
+      ],
+      [
+        "damage"
+      ],
+      [
+        "none"
+      ],
+      [
+        "more"
+      ]
+    ]
+  },
+  {
+    "id": "quota",
+    "name": "Спор о пайках",
+    "story": "Записи не сходятся с остатками, группа требует пересчёта.",
+    "category": "food",
+    "kind": "mixed",
+    "difficulty": 4,
+    "skills": [
+      "supply",
+      "lead",
+      "talk"
+    ],
+    "themes": [
+      "ice_age",
+      "rat_plague",
+      "ocean_anomaly",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "scarce",
+        "fear"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "foodShield"
+      ]
+    ]
+  },
+  {
+    "id": "stores",
+    "name": "Забытые припасы",
+    "story": "За фальшстеной слышен звон банок. Стеллажи едва держатся.",
+    "category": "food",
+    "kind": "positive",
+    "difficulty": 4,
+    "skills": [
+      "food",
+      "build",
+      "supply"
+    ],
+    "themes": [
+      "ice_age",
+      "rat_plague",
+      "ocean_anomaly",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "find"
+      ],
+      [
+        "more"
+      ],
+      [
+        "more",
+        "find"
+      ]
+    ]
+  },
+  {
+    "id": "panic",
+    "name": "Массовая паника",
+    "story": "За дверью послышался стук. Люди бросились к выходу.",
+    "category": "mental",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "psych",
+      "morale",
+      "talk"
+    ],
+    "themes": [
+      "anomaly",
+      "eternal_night",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "panic"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "calm"
+      ]
+    ]
+  },
+  {
+    "id": "quarrel",
+    "name": "Раскол группы",
+    "story": "Две смены перестали разговаривать. Никто не принимает дежурство.",
+    "category": "mental",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "talk",
+      "lead",
+      "psych"
+    ],
+    "themes": [
+      "anomaly",
+      "eternal_night",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "panic",
+        "timeLoss"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "relief"
+      ]
+    ]
+  },
+  {
+    "id": "echo",
+    "name": "Голоса в стене",
+    "story": "Странное эхо по ночам пугает жильцов.",
+    "category": "mental",
+    "kind": "mixed",
+    "difficulty": 2,
+    "skills": [
+      "psych",
+      "science",
+      "morale"
+    ],
+    "themes": [
+      "anomaly",
+      "eternal_night",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "calm"
+      ],
+      [
+        "relief"
+      ]
+    ]
+  },
+  {
+    "id": "letters",
+    "name": "Письма из дома",
+    "story": "Найдена почта эвакуированных. Люди вспоминают прошлое.",
+    "category": "mental",
+    "kind": "mixed",
+    "difficulty": 2,
+    "skills": [
+      "morale",
+      "talk",
+      "teach"
+    ],
+    "themes": [
+      "anomaly",
+      "eternal_night",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "calm"
+      ],
+      [
+        "relief"
+      ]
+    ]
+  },
+  {
+    "id": "classes",
+    "name": "Занятия для смены",
+    "story": "Отряд просит организовать занятия, чтобы отвлечься от ожидания.",
+    "category": "mental",
+    "kind": "positive",
+    "difficulty": 2,
+    "skills": [
+      "teach",
+      "morale",
+      "lead"
+    ],
+    "themes": [
+      "anomaly",
+      "eternal_night",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "calm"
+      ],
+      [
+        "relief"
+      ],
+      [
+        "relief",
+        "hint"
+      ]
+    ]
+  },
+  {
+    "id": "fear",
+    "name": "Слухи о выходе",
+    "story": "Кто-то утверждает, что убежище скоро закроется навсегда.",
+    "category": "mental",
+    "kind": "negative",
+    "difficulty": 6,
+    "skills": [
+      "talk",
+      "psych",
+      "detect"
+    ],
+    "themes": [
+      "anomaly",
+      "eternal_night",
+      "silence_plague"
+    ],
+    "outcomes": [
+      [
+        "panic",
+        "hurt"
+      ],
+      [
+        "panic"
+      ],
+      [
+        "none"
+      ],
+      [
+        "relief"
+      ]
+    ]
+  },
+  {
+    "id": "raid",
+    "name": "Налёт на склад",
+    "story": "Кто-то пытается открыть внешнюю дверь склада.",
+    "category": "attack",
+    "kind": "negative",
+    "difficulty": 6,
+    "skills": [
+      "security",
+      "survival",
+      "lead"
+    ],
+    "themes": [
+      "ai_revolt",
+      "prion_zombies",
+      "rat_plague"
+    ],
+    "outcomes": [
+      [
+        "scarce",
+        "damage"
+      ],
+      [
+        "scarce"
+      ],
+      [
+        "none"
+      ],
+      [
+        "find"
+      ]
+    ]
+  },
+  {
+    "id": "crowd",
+    "name": "Толпа у входа",
+    "story": "Снаружи требуют впустить всех сразу. Внутри спорят о порядке.",
+    "category": "attack",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "talk",
+      "security",
+      "lead"
+    ],
+    "themes": [
+      "ai_revolt",
+      "prion_zombies",
+      "rat_plague"
+    ],
+    "outcomes": [
+      [
+        "damage",
+        "panic"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "objectShield"
+      ]
+    ]
+  },
+  {
+    "id": "footprints",
+    "name": "Чужие следы",
+    "story": "Дежурный заметил следы за границей периметра.",
+    "category": "attack",
+    "kind": "mixed",
+    "difficulty": 2,
+    "skills": [
+      "detect",
+      "security",
+      "survival"
+    ],
+    "themes": [
+      "ai_revolt",
+      "prion_zombies",
+      "rat_plague"
+    ],
+    "outcomes": [
+      [
+        "damage"
+      ],
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ]
+    ]
+  },
+  {
+    "id": "blackmail",
+    "name": "Ультиматум",
+    "story": "Незнакомцы требуют отдать часть припасов.",
+    "category": "attack",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "talk",
+      "security",
+      "psych"
+    ],
+    "themes": [
+      "ai_revolt",
+      "prion_zombies",
+      "rat_plague"
+    ],
+    "outcomes": [
+      [
+        "scarce",
+        "fear"
+      ],
+      [
+        "scarce"
+      ],
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ]
+    ]
+  },
+  {
+    "id": "decoy",
+    "name": "Ложная тревога",
+    "story": "На двух постах одновременно заметили движение.",
+    "category": "attack",
+    "kind": "mixed",
+    "difficulty": 4,
+    "skills": [
+      "tech",
+      "security",
+      "detect"
+    ],
+    "themes": [
+      "ai_revolt",
+      "prion_zombies",
+      "rat_plague"
+    ],
+    "outcomes": [
+      [
+        "damage",
+        "timeLoss"
+      ],
+      [
+        "timeLoss"
+      ],
+      [
+        "none"
+      ],
+      [
+        "objectShield"
+      ]
+    ]
+  },
+  {
+    "id": "siege",
+    "name": "Блокада",
+    "story": "Внешние выходы перекрыты, группа отрезана от склада.",
+    "category": "attack",
+    "kind": "negative",
+    "difficulty": 8,
+    "skills": [
+      "security",
+      "survival",
+      "talk"
+    ],
+    "themes": [
+      "ai_revolt",
+      "prion_zombies",
+      "rat_plague"
+    ],
+    "outcomes": [
+      [
+        "seatLoss",
+        "scarce"
+      ],
+      [
+        "scarce"
+      ],
+      [
+        "none"
+      ],
+      [
+        "cache"
+      ]
+    ]
+  },
+  {
+    "id": "cavein",
+    "name": "Обрушение жилого сектора",
+    "story": "Опоры просели, часть коек оказалась под завалом.",
+    "category": "nature",
+    "kind": "negative",
+    "difficulty": 6,
+    "skills": [
+      "build",
+      "mechanics",
+      "survival"
+    ],
+    "themes": [
+      "nuclear_winter",
+      "volcanic_winter",
+      "asteroid",
+      "flood",
+      "ice_age",
+      "gravity_anomaly",
+      "acid_rain",
+      "moon_dust"
+    ],
+    "outcomes": [
+      [
+        "seatLoss"
+      ],
+      [
+        "damage"
+      ],
+      [
+        "none"
+      ],
+      [
+        "seatGain"
+      ]
+    ]
+  },
+  {
+    "id": "flood",
+    "name": "Подземный поток",
+    "story": "Через швы проступает вода. Под угрозой нижний уровень.",
+    "category": "nature",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "build",
+      "survival",
+      "mechanics"
+    ],
+    "themes": [
+      "nuclear_winter",
+      "volcanic_winter",
+      "asteroid",
+      "flood",
+      "ice_age",
+      "gravity_anomaly",
+      "acid_rain",
+      "moon_dust"
+    ],
+    "outcomes": [
+      [
+        "damage",
+        "scarce"
+      ],
+      [
+        "damage"
+      ],
+      [
+        "none"
+      ],
+      [
+        "objectShield"
+      ]
+    ]
+  },
+  {
+    "id": "frost",
+    "name": "Резкое похолодание",
+    "story": "По внутренней стороне стен ползёт иней.",
+    "category": "nature",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "build",
+      "craft",
+      "electric"
+    ],
+    "themes": [
+      "nuclear_winter",
+      "volcanic_winter",
+      "asteroid",
+      "flood",
+      "ice_age",
+      "gravity_anomaly",
+      "acid_rain",
+      "moon_dust"
+    ],
+    "outcomes": [
+      [
+        "hurt",
+        "timeLoss"
+      ],
+      [
+        "timeLoss"
+      ],
+      [
+        "none"
+      ],
+      [
+        "timeGain"
+      ]
+    ]
+  },
+  {
+    "id": "quake",
+    "name": "Повторные толчки",
+    "story": "С потолка сыплется бетон, приборы показывают новый толчок.",
+    "category": "nature",
+    "kind": "negative",
+    "difficulty": 8,
+    "skills": [
+      "science",
+      "build",
+      "lead"
+    ],
+    "themes": [
+      "nuclear_winter",
+      "volcanic_winter",
+      "asteroid",
+      "flood",
+      "ice_age",
+      "gravity_anomaly",
+      "acid_rain",
+      "moon_dust"
+    ],
+    "outcomes": [
+      [
+        "seatLoss",
+        "damage"
+      ],
+      [
+        "damage"
+      ],
+      [
+        "none"
+      ],
+      [
+        "seatShield"
+      ]
+    ]
+  },
+  {
+    "id": "ash",
+    "name": "Пепел у воздухозаборника",
+    "story": "Плотное облако закрыло наружные решётки.",
+    "category": "nature",
+    "kind": "negative",
+    "difficulty": 4,
+    "skills": [
+      "science",
+      "mechanics",
+      "survival"
+    ],
+    "themes": [
+      "nuclear_winter",
+      "volcanic_winter",
+      "asteroid",
+      "flood",
+      "ice_age",
+      "gravity_anomaly",
+      "acid_rain",
+      "moon_dust"
+    ],
+    "outcomes": [
+      [
+        "hurtTwo"
+      ],
+      [
+        "hurt"
+      ],
+      [
+        "none"
+      ],
+      [
+        "protect"
+      ]
+    ]
+  },
+  {
+    "id": "vault",
+    "name": "Закрытый склад",
+    "story": "На плане этой комнаты нет. Решите, как открыть дверь.",
+    "category": "discovery",
+    "kind": "special",
+    "difficulty": 4,
+    "skills": [
+      "tech",
+      "mechanics",
+      "detect"
+    ],
+    "themes": [
+      "cordyceps",
+      "eternal_night",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "find"
+      ],
+      [
+        "cache"
+      ]
+    ],
+    "routes": [
+      {
+        "name": "Открыть электроникой",
+        "skills": [
+          "electric",
+          "tech"
+        ],
+        "result": [
+          "cache"
+        ]
+      },
+      {
+        "name": "Разобрать дверь",
+        "skills": [
+          "mechanics",
+          "build"
+        ],
+        "result": [
+          "find"
+        ]
+      },
+      {
+        "name": "Изучить архив",
+        "skills": [
+          "detect",
+          "teach"
+        ],
+        "result": [
+          "find",
+          "hint"
+        ]
+      },
+      {
+        "name": "Оставить закрытым",
+        "skills": [],
+        "result": [
+          "none"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "annex",
+    "name": "Соседний отсек",
+    "story": "За перегородкой обнаружилась пустая комната.",
+    "category": "discovery",
+    "kind": "positive",
+    "difficulty": 6,
+    "skills": [
+      "build",
+      "craft",
+      "mechanics"
+    ],
+    "themes": [
+      "cordyceps",
+      "eternal_night",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "find"
+      ],
+      [
+        "seatGain"
+      ],
+      [
+        "seatGain",
+        "find"
+      ]
+    ]
+  },
+  {
+    "id": "van",
+    "name": "Фургон снабжения",
+    "story": "В заброшенном гараже остался запертый фургон.",
+    "category": "discovery",
+    "kind": "positive",
+    "difficulty": 4,
+    "skills": [
+      "mechanics",
+      "supply",
+      "survival"
+    ],
+    "themes": [
+      "cordyceps",
+      "eternal_night",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "find"
+      ],
+      [
+        "cache"
+      ]
+    ]
+  },
+  {
+    "id": "library",
+    "name": "Тайник библиотекаря",
+    "story": "В каталоге сохранились пометки о резервном хранилище.",
+    "category": "discovery",
+    "kind": "positive",
+    "difficulty": 2,
+    "skills": [
+      "teach",
+      "detect",
+      "tech"
+    ],
+    "themes": [
+      "cordyceps",
+      "eternal_night",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "find"
+      ],
+      [
+        "cache"
+      ]
+    ]
+  },
+  {
+    "id": "roof",
+    "name": "Панели на крыше",
+    "story": "На дальнем скате уцелело несколько солнечных панелей.",
+    "category": "discovery",
+    "kind": "positive",
+    "difficulty": 4,
+    "skills": [
+      "electric",
+      "tech",
+      "build"
+    ],
+    "themes": [
+      "cordyceps",
+      "eternal_night",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "find"
+      ],
+      [
+        "timeGain"
+      ],
+      [
+        "timeGain",
+        "objectShield"
+      ]
+    ]
+  },
+  {
+    "id": "seed",
+    "name": "Подарок ботаника",
+    "story": "В кармане старого халата нашлись семена и дневник.",
+    "category": "discovery",
+    "kind": "positive",
+    "difficulty": 2,
+    "skills": [
+      "farm",
+      "science",
+      "teach"
+    ],
+    "themes": [
+      "cordyceps",
+      "eternal_night",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "more"
+      ],
+      [
+        "more",
+        "foodShield"
+      ]
+    ]
+  },
+  {
+    "id": "ward",
+    "name": "Запечатанное отделение",
+    "story": "Уцелел кабинет дежурного врача. Внутри что-то есть.",
+    "category": "discovery",
+    "kind": "positive",
+    "difficulty": 4,
+    "skills": [
+      "medicine",
+      "detect",
+      "supply"
+    ],
+    "themes": [
+      "cordyceps",
+      "eternal_night",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "find"
+      ],
+      [
+        "heal"
+      ],
+      [
+        "heal",
+        "cache"
+      ]
+    ]
+  },
+  {
+    "id": "tools",
+    "name": "Ящик мастера",
+    "story": "В мастерской нашлись запчасти без маркировки.",
+    "category": "discovery",
+    "kind": "positive",
+    "difficulty": 2,
+    "skills": [
+      "craft",
+      "mechanics",
+      "tech"
+    ],
+    "themes": [
+      "cordyceps",
+      "eternal_night",
+      "crop_blight"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "fix"
+      ],
+      [
+        "fix",
+        "find"
+      ]
+    ]
+  },
+  {
+    "id": "radio",
+    "name": "Неизвестный радиосигнал",
+    "story": "Голос в эфире называет координаты. Часть сообщения потеряна.",
+    "category": "intel",
+    "kind": "mixed",
+    "difficulty": 4,
+    "skills": [
+      "tech",
+      "talk",
+      "science"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "cache"
+      ],
+      [
+        "signal",
+        "cache"
+      ]
+    ]
+  },
+  {
+    "id": "map",
+    "name": "Карта тоннелей",
+    "story": "Схема на стене расходится с фактическим планом.",
+    "category": "intel",
+    "kind": "positive",
+    "difficulty": 4,
+    "skills": [
+      "detect",
+      "build",
+      "teach"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "timeGain"
+      ],
+      [
+        "seatGain"
+      ]
+    ]
+  },
+  {
+    "id": "forecast",
+    "name": "Сводка с поверхности",
+    "story": "Старая метеостанция передаёт серию цифр.",
+    "category": "intel",
+    "kind": "positive",
+    "difficulty": 2,
+    "skills": [
+      "science",
+      "tech",
+      "detect"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "timeGain"
+      ],
+      [
+        "timeGain",
+        "hint"
+      ]
+    ]
+  },
+  {
+    "id": "dispatch",
+    "name": "Код диспетчера",
+    "story": "Найден журнал смены с обозначениями соседних складов.",
+    "category": "intel",
+    "kind": "mixed",
+    "difficulty": 4,
+    "skills": [
+      "supply",
+      "detect",
+      "talk"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "find"
+      ],
+      [
+        "cache"
+      ]
+    ]
+  },
+  {
+    "id": "station",
+    "name": "Ответ станции",
+    "story": "Станция на холме готова передать маршрут к складу.",
+    "category": "intel",
+    "kind": "mixed",
+    "difficulty": 6,
+    "skills": [
+      "tech",
+      "talk",
+      "survival"
+    ],
+    "themes": [
+      "solar_flare",
+      "emp",
+      "magnetic_flip",
+      "solar_second_wave"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "cache"
+      ],
+      [
+        "cache",
+        "timeGain"
+      ]
+    ]
+  },
+  {
+    "id": "stranger",
+    "name": "Незнакомец у входа",
+    "story": "Незнакомец представляется врачом. Открыть дверь или помочь снаружи?",
+    "category": "choice",
+    "kind": "special",
+    "difficulty": 4,
+    "skills": [
+      "talk",
+      "medicine",
+      "detect"
+    ],
+    "themes": [
+      "anomaly",
+      "prion_zombies",
+      "ocean_anomaly"
+    ],
+    "outcomes": [
+      [
+        "fear"
+      ],
+      [
+        "none"
+      ],
+      [
+        "heal"
+      ],
+      [
+        "heal",
+        "find"
+      ]
+    ],
+    "routes": [
+      {
+        "name": "Впустить",
+        "skills": [
+          "talk",
+          "medicine"
+        ],
+        "result": [
+          "heal"
+        ]
+      },
+      {
+        "name": "Проверить личность",
+        "skills": [
+          "detect",
+          "psych"
+        ],
+        "result": [
+          "hint",
+          "find"
+        ]
+      },
+      {
+        "name": "Оставить еду за дверью",
+        "skills": [],
+        "result": [
+          "scarce",
+          "calm"
+        ]
+      },
+      {
+        "name": "Не открывать",
+        "skills": [],
+        "result": [
+          "none"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "last",
+    "name": "Последнее лекарство",
+    "story": "Остался один набор. Решите, как распорядиться им.",
+    "category": "choice",
+    "kind": "special",
+    "difficulty": 2,
+    "skills": [
+      "medicine",
+      "science",
+      "supply"
+    ],
+    "themes": [
+      "anomaly",
+      "prion_zombies",
+      "ocean_anomaly"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "none"
+      ],
+      [
+        "heal"
+      ],
+      [
+        "heal",
+        "heal"
+      ]
+    ],
+    "routes": [
+      {
+        "name": "Отдать выбранному игроку",
+        "skills": [],
+        "result": [
+          "heal"
+        ]
+      },
+      {
+        "name": "Разделить набор",
+        "skills": [
+          "medicine",
+          "science"
+        ],
+        "result": [
+          "heal",
+          "heal"
+        ]
+      },
+      {
+        "name": "Сохранить набор",
+        "skills": [],
+        "result": [
+          "find"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "exiles",
+    "name": "Сигнал исключённых",
+    "story": "Снаружи просят принять одного человека обратно.",
+    "category": "choice",
+    "kind": "special",
+    "difficulty": 4,
+    "skills": [
+      "talk",
+      "lead",
+      "survival"
+    ],
+    "themes": [
+      "anomaly",
+      "prion_zombies",
+      "ocean_anomaly"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "none"
+      ],
+      [
+        "return"
+      ],
+      [
+        "return",
+        "find"
+      ]
+    ],
+    "routes": [
+      {
+        "name": "Вернуть одного",
+        "skills": [],
+        "result": [
+          "return"
+        ]
+      },
+      {
+        "name": "Обменять паёк на сведения",
+        "skills": [],
+        "result": [
+          "scarce",
+          "hint"
+        ]
+      },
+      {
+        "name": "Помочь с расширением",
+        "skills": [
+          "build",
+          "talk"
+        ],
+        "result": [
+          "seatGain"
+        ]
+      },
+      {
+        "name": "Не вмешиваться",
+        "skills": [],
+        "result": [
+          "none"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ration",
+    "name": "Общая кухня",
+    "story": "Соседи просят продукты в обмен на помощь.",
+    "category": "choice",
+    "kind": "special",
+    "difficulty": 2,
+    "skills": [
+      "food",
+      "talk",
+      "supply"
+    ],
+    "themes": [
+      "anomaly",
+      "prion_zombies",
+      "ocean_anomaly"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "none"
+      ],
+      [
+        "find"
+      ],
+      [
+        "cache"
+      ]
+    ],
+    "routes": [
+      {
+        "name": "Отдать припасы",
+        "skills": [],
+        "result": [
+          "scarce",
+          "cache"
+        ]
+      },
+      {
+        "name": "Договориться о совместной кухне",
+        "skills": [
+          "food",
+          "talk"
+        ],
+        "result": [
+          "more"
+        ]
+      },
+      {
+        "name": "Оставить всё себе",
+        "skills": [],
+        "result": [
+          "none"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "light",
+    "name": "Свет в окне",
+    "story": "Группа просит оставить сигнальный свет за счёт автономности.",
+    "category": "choice",
+    "kind": "special",
+    "difficulty": 2,
+    "skills": [
+      "electric",
+      "security",
+      "talk"
+    ],
+    "themes": [
+      "anomaly",
+      "prion_zombies",
+      "ocean_anomaly"
+    ],
+    "outcomes": [
+      [
+        "none"
+      ],
+      [
+        "none"
+      ],
+      [
+        "hint"
+      ],
+      [
+        "cache"
+      ]
+    ],
+    "routes": [
+      {
+        "name": "Зажечь маяк",
+        "skills": [],
+        "result": [
+          "timeLoss",
+          "hint"
+        ]
+      },
+      {
+        "name": "Найти независимый источник",
+        "skills": [
+          "electric",
+          "tech"
+        ],
+        "result": [
+          "cache"
+        ]
+      },
+      {
+        "name": "Погасить огни",
+        "skills": [],
+        "result": [
+          "none"
+        ]
+      }
+    ]
+  }
+]

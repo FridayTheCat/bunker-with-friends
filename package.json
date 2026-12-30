@@ -16,6 +16,8 @@
     "format:check": "prettier --check .",
     "check": "node scripts/check.mjs",
     "content:validate": "node scripts/validate-content.mjs",
+    "test:events": "node --test tests/events.test.js",
+    "test:cards": "node --test tests/cards.test.js",
     "test:smoke": "node tests/bunker-migration-smoke.js",
     "test:socket": "node tests/bunker-round2-test.js",
     "test:browser": "node tests/bunker-round2-browser.js"

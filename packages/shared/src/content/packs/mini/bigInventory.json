@@ -2,81 +2,102 @@
   {
     "id": "dizel-generator",
     "name": "Mini Дизель-генератор",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "benzogenerator",
     "name": "Mini Бензогенератор",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "solnechn-e-paneli",
     "name": "Mini Солнечные панели",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "invertor-i-akkumulyator",
     "name": "Mini Инвертор и аккумуляторы",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "vetryak-skladnoy",
     "name": "Mini Ветряк складной",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "motoblok",
     "name": "Mini Мотоблок",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "tsepnaya-pila",
     "name": "Mini Цепная пила",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "svarochn-y-apparat",
     "name": "Mini Сварочный аппарат",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "kompressor",
     "name": "Mini Компрессор",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "nasos-vodyanoy",
     "name": "Mini Насос водяной",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "filtr-vod-prom-shlenn-y",
     "name": "Mini Фильтр воды промышленный",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "kanistr-s-vodoy",
     "name": "Mini Канистры с водой",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "bochka-dizelya",
     "name": "Mini Бочка дизеля",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "yaschik-tushenki",
     "name": "Mini Ящик тушёнки",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "meshok-krup",
     "name": "Mini Мешок крупы",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "meshok-semyan",
     "name": "Mini Мешок семян",
-    "description": ""
+    "description": "",
+    "skill": "farm",
+    "consumable": true
   }
 ]

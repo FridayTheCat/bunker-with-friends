@@ -5,11 +5,11 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
-const SERVER = 'http://localhost:4000'
-const CLIENT = process.argv[2] || 'http://localhost:4000'
+const SERVER = process.env.BUNKER_TEST_URL || 'http://localhost:4000'
+const CLIENT = process.argv[2] || SERVER
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const CDP_PORT = 9336
-const PROFILE = path.join(os.tmpdir(), 'bunker-cdp-profile-round2')
+const PROFILE = fs.mkdtempSync(path.join(os.tmpdir(), 'bunker-cdp-round2-'))
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -66,14 +66,12 @@ async function main() {
   await call(host, 'start_game', {})
   await waitFor('started', () => hostStates.get(host)?.started === true && hostStates.get(host)?.finished === false)
 
-  fs.rmSync(PROFILE, { recursive: true, force: true })
   const edge = spawn(
     EDGE,
     [
-      '--headless=old',
+      '--headless=new',
       `--remote-debugging-port=${CDP_PORT}`,
       `--user-data-dir=${PROFILE}`,
-      '--no-sandbox',
       '--disable-gpu',
       '--no-first-run',
       '--no-default-browser-check',
@@ -82,6 +80,9 @@ async function main() {
     { stdio: 'ignore' }
   )
 
+  process.once('exit', () => {
+    if (!edge.killed) edge.kill()
+  })
   const page = await waitFor('page target', async () => {
     const list = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`).then((r) => r.json())
     return list.find((t) => t.type === 'page' && t.url.includes(`/play/${code}`))
@@ -114,7 +115,13 @@ async function main() {
     return r.result?.result?.value
   }
 
+  ws.onclose = () => {
+    for (const done of pending.values()) done({ error: { message: 'Browser closed' } })
+  }
   await send('Runtime.enable')
+  await waitFor('игровая страница загружена', () =>
+    evalJs("document.readyState==='complete' && location.pathname.startsWith('/play/') && !!window.localStorage")
+  )
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
 
   const bodyText = () => evalJs('document.body.innerText')
@@ -281,9 +288,74 @@ async function main() {
   assert(new RegExp(`комната ${code}`).test(text), 'room code missing in header')
   assert(/BrowserHost/.test(text), 'player name missing in header')
   assert(/Голосование не запущено/.test(text), 'host should see inactive voting')
+  // Deterministic hand for interaction tests. Active effects are cleared before the remaining cases.
+  const hostId = hostStates.get(host).me.id
+  // Contributions are confirmed by the server, visible to other seats and reversible before resolution.
+  await call(host, 'host_action', {
+    type: 'set_characteristic',
+    payload: { playerId: hostId, key: 'backpack', value: 'Изолента' }
+  })
+  await openHostDrawer()
+  await clickButton('События')
+  await waitFor('deck controls', () => evalJs(`!!document.querySelector('[aria-label="Событие из колоды"]')`))
+  await evalJs(
+    `(()=>{const el=document.querySelector('[aria-label="Событие из колоды"]');el.value='vent';el.dispatchEvent(new Event('change',{bubbles:true}))})()`
+  )
+  await waitFor('manual event selected', async () => (await bodyText()).includes('Запустить событие'))
+  await clickButton('Запустить событие')
+  await waitFor('ventilation crisis', () => hostStates.get(host).events.active?.event.id === 'vent')
+  await clickButton('Закрыть')
+  await waitFor('gear offer', async () => (await bodyText()).includes('Изолента · +1'))
+  assert((await clickButton('Изолента · +1 · расходуется')) === 'clicked', 'предложить изоленту')
+  await clickButton('Предложить помощь')
+  await waitFor('public pledge', () =>
+    guestStates.get(guests[0].socket).events.active?.entries.some((x) => x.label === 'Изолента')
+  )
+  await clickButton('Отозвать всю помощь')
+  await waitFor('pledge withdrawn', () => !hostStates.get(host).events.active?.pledge)
+  await call(host, 'event_action', { type: 'cancel', eventId: hostStates.get(host).events.active.id })
+  await waitFor('voting restored', async () => (await bodyText()).includes('Начать голосование'))
+  assert(hostStates.get(host).me.character.backpack === 'Изолента', 'предмет сохранён')
+  console.log('  ok: панель событий, выбор предмета, вклад, отзыв, отмена')
+  const setCard = async (key, value) =>
+    call(host, 'host_action', { type: 'set_characteristic', payload: { playerId: hostId, key, value } })
+  const initial = hostStates.get(host).me.character
+  if (initial.specialCardId2 === 'recon')
+    await setCard('specialCard2', initial.specialCardId === 'theft' ? 'mutation' : 'theft')
+  await setCard('specialCard', 'recon')
+  await setCard('specialCard2', 'swing')
+  await waitFor(
+    'Разведка доступна',
+    async () => (await bodyText()).includes('Разведка') && (await bodyText()).includes('Перевес')
+  )
+  assert((await clickButton('Применить')) === 'clicked', 'применение карты')
+  const choose = async (index, value) =>
+    waitFor('параметр карты ' + index, () =>
+      evalJs(`(()=>{
+    const el=document.querySelectorAll('section select')[${index}]
+    if(!el||!Array.from(el.options).some(o=>o.value===${JSON.stringify(value)}))return false
+    el.value=${JSON.stringify(value)}
+    el.dispatchEvent(new Event('change',{bubbles:true}))
+    return true
+  })()`)
+    )
+  await choose(0, await getId(guests[0]))
+  await choose(1, 'health')
+  await clickButton('Подтвердить')
+  await waitFor('личный результат разведки', async () => (await bodyText()).includes('только вам'))
+  assert(!guestStates.get(guests[0].socket).log.some((e) => e.action === 'Спецкарта'), 'Разведка попала в журнал')
+  console.log('  ok: разведка через интерфейс и личная история')
   assert((await clickButton('Начать голосование')) === 'clicked', 'host start voting button not found')
   await waitFor('host initial active voting', async () => /Голосование активно/.test(await bodyText()), 5000)
 
+  await evalJs(`document.querySelector('fieldset input[type=checkbox]').click()`)
+  assert((await clickButton('BP2')) === 'clicked', 'голос с картой')
+  await waitFor('Перевес активирован', () => hostStates.get(host).me.cardInfo.offers.some((o) => o.status === 'active'))
+  await call(host, 'clear_votes', {})
+  await waitFor('Перевес возвращён', () =>
+    hostStates.get(host).me.cardInfo.offers.some((o) => o.cardId === 'swing' && o.status === 'ready')
+  )
+  console.log('  ok: голос с Перевесом и сброс')
   let table = await guestRowInfo()
   assert(table, 'player table missing')
   assert(table.heads.length === 12, `expected 12 columns, got ${table.heads.length}`)
@@ -370,18 +442,18 @@ async function main() {
   const bp1Id = await getId(guests[0])
   const bp2Id = await getId(guests[1])
   await call(guests[0].socket, 'vote', { targetId: bp2Id })
-  await waitFor('vote before reset', () => (hostStates.get(host)?.voteCounts[bp2Id] ?? 0) > 0)
+  await waitFor('vote before reset', () => hostStates.get(host)?.votedCount > 0)
 
   assert((await clickButton('Сбросить голоса')) === 'clicked', 'host reset votes button not found')
   await waitFor('host voting still active after reset', async () => /Голосование активно/.test(await bodyText()), 5000)
   await waitFor(
     'votes cleared after reset',
-    () => Object.values(hostStates.get(host).voteCounts).every((c) => c === 0),
+    () => hostStates.get(host).votedCount === 0 && Object.values(hostStates.get(host).voteCounts).every((c) => c === 0),
     5000
   )
 
   await call(guests[0].socket, 'vote', { targetId: bp2Id })
-  await waitFor('vote before end', () => (hostStates.get(host)?.voteCounts[bp2Id] ?? 0) > 0)
+  await waitFor('vote before end', () => hostStates.get(host)?.votedCount > 0)
 
   assert((await clickButton('Закончить голосование')) === 'clicked', 'host end voting button not found')
   await waitFor('host voting finished', async () => /Голосование завершено/.test(await bodyText()), 5000)
@@ -410,6 +482,8 @@ async function main() {
     'host panel tabs incomplete'
   )
   console.log('  ok: host drawer has no Финал/Тишина/mute tabs')
+  await clickButton('Спецкарты')
+  await waitFor('вкладка ведущего', async () => /Управление спецкартами/i.test(await bodyText()))
   assert((await clickButton('Закрыть')) === 'clicked', 'host drawer close not found')
   await waitFor('host drawer closed', async () => !/Игроки и карты/i.test(await bodyText()), 3000)
 
@@ -1342,12 +1416,12 @@ async function main() {
   {
     const bp1Id2 = await getId(guests[0])
     const bp2Id2 = await getId(guests[1])
-    await call(host, 'manual_eliminate', { playerId: bp1Id2 })
+    await call(host, 'manual_eliminate', { playerId: bp1Id2, force: true })
     await waitFor(
       'case6 p1 eliminated',
       () => hostStates.get(host)?.players.find((p) => p.name === 'BP1')?.status === 'eliminated'
     )
-    await call(host, 'manual_eliminate', { playerId: bp2Id2 })
+    await call(host, 'manual_eliminate', { playerId: bp2Id2, force: true })
     await waitFor(
       'case6 p2 eliminated',
       () => hostStates.get(host)?.players.find((p) => p.name === 'BP2')?.status === 'eliminated'
@@ -1414,7 +1488,7 @@ async function main() {
       5000
     )
     // вернём игру в завершённое состояние, чтобы последующие проверки хост-панели и гостя прошли
-    await call(host, 'manual_eliminate', { playerId: bp1Id2 })
+    await call(host, 'manual_eliminate', { playerId: bp1Id2, force: true })
     await waitFor(
       'case6 p1 eliminated again',
       () => hostStates.get(host)?.players.find((p) => p.name === 'BP1')?.status === 'eliminated'

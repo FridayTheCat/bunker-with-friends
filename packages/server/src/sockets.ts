@@ -2,6 +2,7 @@ import type { Server, Socket } from 'socket.io'
 import type { Room, Player } from '@bunker/shared'
 import { z } from 'zod'
 import {
+  eventCommand,
   JoinRoomSchema,
   ReconnectSchema,
   StartGameSchema,
@@ -9,6 +10,8 @@ import {
   HideRevealSchema,
   ChatSchema,
   VoteSchema,
+  UseCardSchema,
+  HostCardSchema,
   ClearVotesSchema,
   ManualEliminateSchema,
   ManualReturnSchema,
@@ -37,11 +40,11 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
     socket.emit('error', { message, code })
   }
 
-  const broadcastState = (roomCode: string) => {
+  const broadcastState = (roomCode: string, onlyPlayer?: string) => {
     const room = rm.getRoom(roomCode)
     if (!room) return
     for (const [sid, info] of sockets) {
-      if (info.roomCode !== roomCode) continue
+      if (info.roomCode !== roomCode || (onlyPlayer && info.playerId !== onlyPlayer)) continue
       const sock = io.sockets.sockets.get(sid)
       if (!sock) continue
       const player = room.players.get(info.playerId)
@@ -202,6 +205,25 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       }
     })
 
+    for (const event of ['use_card', 'host_card'] as const) {
+      socket.on(event, (data, cb) => {
+        const cur = requirePlayer(socket)
+        if (!cur) return cb?.({ ok: false, error: 'Нет сессии' })
+        try {
+          if (event === 'use_card') {
+            const privateAction = ge.cards.use(cur.room, cur.player, UseCardSchema.parse(data))
+            broadcastState(cur.room.code, privateAction ? cur.player.id : undefined)
+          } else {
+            ge.cards.manage(cur.room, cur.player, HostCardSchema.parse(data))
+            broadcastState(cur.room.code)
+          }
+          cb?.({ ok: true })
+        } catch (e: any) {
+          cb?.({ ok: false, error: e.message })
+        }
+      })
+    }
+
     socket.on('vote', (data, cb) => {
       const cur = requirePlayer(socket)
       if (!cur) {
@@ -210,13 +232,11 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       }
       try {
         const input = VoteSchema.parse(data)
-        ge.vote(cur.room, cur.player.id, input.targetId)
+        ge.vote(cur.room, cur.player.id, input.targetId, input.cards, input.votingId)
         if (cb) cb({ ok: true })
-        const target = cur.room.players.get(input.targetId)!
         broadcastState(cur.room.code)
         io.to(cur.room.code).emit('vote_cast', {
           voterId: cur.player.id,
-          votedFor: input.targetId,
           count: cur.room.votes.size,
           total: ge.eligibleVoters(cur.room).length
         })
@@ -283,10 +303,11 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       }
       try {
         const input = ManualEliminateSchema.parse(data)
-        ge.manualEliminate(cur.room, cur.player.id, input.playerId)
+        const eliminated = ge.manualEliminate(cur.room, cur.player.id, input.playerId, input.force)
         broadcastState(cur.room.code)
         if (cb) cb({ ok: true })
-        io.to(cur.room.code).emit('eliminated', { playerId: input.playerId, reason: 'Ручное исключение ведущего' })
+        if (eliminated)
+          io.to(cur.room.code).emit('eliminated', { playerId: input.playerId, reason: 'Ручное исключение ведущего' })
       } catch (e: any) {
         if (cb) cb({ ok: false, error: e.message })
         emitError(socket, e.message, 'ELIMINATE_ERROR')
@@ -355,7 +376,7 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
         const input = SaveNoteSchema.parse(data)
         ge.saveNote(cur.room, cur.player.id, input.playerId ?? null, input.note)
         if (cb) cb({ ok: true })
-        io.to(cur.room.code).emit('note_saved', { playerId: cur.player.id })
+        socket.emit('state', { view: ge.getPlayerView(cur.room, cur.player.id), myToken: cur.player.token })
       } catch (e: any) {
         if (cb) cb({ ok: false, error: e.message })
         emitError(socket, e.message, 'NOTE_ERROR')
@@ -395,6 +416,18 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       }
     })
 
+    socket.on('event_action', (data, cb) => {
+      const cur = requirePlayer(socket)
+      if (!cur) return cb?.({ ok: false, error: 'Нет сессии' })
+      try {
+        const command = eventCommand.parse(data)
+        const privateResult = ge.events.act(cur.room, cur.player, command)
+        broadcastState(cur.room.code, privateResult ? cur.player.id : undefined)
+        cb?.({ ok: true })
+      } catch (e: any) {
+        cb?.({ ok: false, error: e.message })
+      }
+    })
     socket.on('host_action', (data, cb) => {
       const cur = requirePlayer(socket)
       if (!cur) {
@@ -416,6 +449,7 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
           const key = String(input.payload.key)
           const entryIndex = input.payload.entryIndex as number | 'all' | undefined
           if (pid === 'all') {
+            if (cur.room.events?.active) throw new Error('Массовое редактирование доступно после события')
             for (const p of cur.room.players.values()) {
               if (p.status === 'alive' && p.character)
                 ge.randomizeCharacteristic(cur.room, cur.player.id, p.id, key, entryIndex)

@@ -1,3 +1,4 @@
+import { challengeSchema, skillSchema, talentSchema } from '../events'
 import { z } from 'zod'
 
 const catEntry = z.object({
@@ -7,17 +8,21 @@ const catEntry = z.object({
 })
 
 const poolEntry = z.object({
+  skill: skillSchema.optional(),
+  consumable: z.boolean().optional(),
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().optional()
 })
 
 const professionAbility = z.object({
+  effect: talentSchema,
   name: z.string().min(1),
   description: z.string().min(1)
 })
 
 const professionEntry = z.object({
+  skills: z.array(skillSchema).min(1).max(3),
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().optional(),
@@ -50,6 +55,7 @@ const catastrophe = z.object({
 const bunkerContent = poolEntry
 
 export const packSchema = z.object({
+  events: z.array(challengeSchema).optional(),
   id: z.string().min(1),
   version: z.number().int().positive(),
   name: z.string().min(1),

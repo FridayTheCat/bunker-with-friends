@@ -107,6 +107,10 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
   const [survivalPrompt, setSurvivalPrompt] = useState('')
 
   useEffect(() => {
+    if (!view.finished) {
+      setFullCharacters([])
+      return
+    }
     socket.emit('get_full_characters', {}, (res: any) => {
       if (res?.ok && Array.isArray(res.characters)) setFullCharacters(res.characters)
     })
@@ -159,104 +163,110 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
         )}
       </div>
 
-      <div className="panel p-4 space-y-3">
-        <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Генерация персонажа</h3>
-        <div className="flex flex-wrap gap-2">
-          {fullCharacters.map((c) => (
-            <button
-              key={c.id}
-              className={`px-3 py-2 rounded border text-xs ${selectedPlayerId === c.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
-              onClick={() => setSelectedPlayerId(c.id)}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-        {selectedPlayerId && (
-          <>
+      {!view.finished ? (
+        <p className="text-sm text-slate-400">Промпты персонажей и отряда станут доступны после финала.</p>
+      ) : (
+        <>
+          <div className="panel p-4 space-y-3">
+            <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Генерация персонажа</h3>
+            <div className="flex flex-wrap gap-2">
+              {fullCharacters.map((c) => (
+                <button
+                  key={c.id}
+                  className={`px-3 py-2 rounded border text-xs ${selectedPlayerId === c.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                  onClick={() => setSelectedPlayerId(c.id)}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+            {selectedPlayerId && (
+              <>
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+                  onClick={() => {
+                    const char = fullCharacters.find((c) => c.id === selectedPlayerId)
+                    if (char) setCharacterPrompt(generateCharacterPrompt(char.character))
+                  }}
+                >
+                  Сгенерировать промпт
+                </button>
+                {characterPrompt && (
+                  <div className="flex gap-2">
+                    <textarea value={characterPrompt} readOnly className={textareaLargeCls} />
+                    <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(characterPrompt)}>
+                      Копировать
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="panel p-4 space-y-3">
+            <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Генерация выживших персонажей</h3>
+            <p className="text-[10px] text-slate-500">Выбраны живые игроки (попадают в бункер)</p>
+            <div className="flex flex-wrap gap-2">
+              {fullCharacters.map((c) => {
+                const isAlive = aliveIds.has(c.id)
+                const isSelected = aliveIds.has(c.id)
+                return (
+                  <div
+                    key={c.id}
+                    className={`px-3 py-2 rounded border text-xs ${isSelected ? 'bg-acid-500/20 border-acid-500' : 'border-slate-800 opacity-50'}`}
+                  >
+                    {c.name} {isAlive && <span className="text-[10px] text-acid-400">(жив)</span>}
+                  </div>
+                )
+              })}
+            </div>
             <button
               className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
               onClick={() => {
-                const char = fullCharacters.find((c) => c.id === selectedPlayerId)
-                if (char) setCharacterPrompt(generateCharacterPrompt(char.character))
+                const chars = fullCharacters.filter((c) => aliveIds.has(c.id) && c.character).map((c) => c.character)
+                setSurvivorsPrompt(generateSurvivorsPrompt(chars, view.bunker, view.catastrophe))
               }}
             >
               Сгенерировать промпт
             </button>
-            {characterPrompt && (
+            {survivorsPrompt && (
               <div className="flex gap-2">
-                <textarea value={characterPrompt} readOnly className={textareaLargeCls} />
-                <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(characterPrompt)}>
+                <textarea value={survivorsPrompt} readOnly className={textareaLargeCls} />
+                <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivorsPrompt)}>
                   Копировать
                 </button>
               </div>
             )}
-          </>
-        )}
-      </div>
+          </div>
 
-      <div className="panel p-4 space-y-3">
-        <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Генерация выживших персонажей</h3>
-        <p className="text-[10px] text-slate-500">Выбраны живые игроки (попадают в бункер)</p>
-        <div className="flex flex-wrap gap-2">
-          {fullCharacters.map((c) => {
-            const isAlive = aliveIds.has(c.id)
-            const isSelected = aliveIds.has(c.id)
-            return (
-              <div
-                key={c.id}
-                className={`px-3 py-2 rounded border text-xs ${isSelected ? 'bg-acid-500/20 border-acid-500' : 'border-slate-800 opacity-50'}`}
-              >
-                {c.name} {isAlive && <span className="text-[10px] text-acid-400">(жив)</span>}
+          <div className="panel p-4 space-y-3">
+            <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Моделирование выживания отряда</h3>
+            <p className="text-[10px] text-slate-500">Живые попадают в бункер, исключённые — нет</p>
+            <button
+              className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+              disabled={fullCharacters.length === 0}
+              onClick={() => {
+                const participants = fullCharacters.map((c) => ({
+                  name: c.name,
+                  status: statusOf(c.id, view.me, view.players),
+                  character: c.character
+                }))
+                setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, participants))
+              }}
+            >
+              Сгенерировать промпт
+            </button>
+            {survivalPrompt && (
+              <div className="flex gap-2">
+                <textarea value={survivalPrompt} readOnly className={textareaLargeCls} />
+                <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivalPrompt)}>
+                  Копировать
+                </button>
               </div>
-            )
-          })}
-        </div>
-        <button
-          className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
-          onClick={() => {
-            const chars = fullCharacters.filter((c) => aliveIds.has(c.id) && c.character).map((c) => c.character)
-            setSurvivorsPrompt(generateSurvivorsPrompt(chars, view.bunker, view.catastrophe))
-          }}
-        >
-          Сгенерировать промпт
-        </button>
-        {survivorsPrompt && (
-          <div className="flex gap-2">
-            <textarea value={survivorsPrompt} readOnly className={textareaLargeCls} />
-            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivorsPrompt)}>
-              Копировать
-            </button>
+            )}
           </div>
-        )}
-      </div>
-
-      <div className="panel p-4 space-y-3">
-        <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Моделирование выживания отряда</h3>
-        <p className="text-[10px] text-slate-500">Живые попадают в бункер, исключённые — нет</p>
-        <button
-          className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
-          disabled={fullCharacters.length === 0}
-          onClick={() => {
-            const participants = fullCharacters.map((c) => ({
-              name: c.name,
-              status: statusOf(c.id, view.me, view.players),
-              character: c.character
-            }))
-            setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, participants))
-          }}
-        >
-          Сгенерировать промпт
-        </button>
-        {survivalPrompt && (
-          <div className="flex gap-2">
-            <textarea value={survivalPrompt} readOnly className={textareaLargeCls} />
-            <button className={copyBtnCls} onClick={() => navigator.clipboard.writeText(survivalPrompt)}>
-              Копировать
-            </button>
-          </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   )
 }

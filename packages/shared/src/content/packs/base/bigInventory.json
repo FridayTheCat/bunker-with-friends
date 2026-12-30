@@ -2,576 +2,702 @@
   {
     "id": "dizel-generator",
     "name": "Дизель-генератор",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "benzogenerator",
     "name": "Бензогенератор",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "solnechn-e-paneli",
     "name": "Солнечные панели",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "invertor-i-akkumulyator",
     "name": "Инвертор и аккумуляторы",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "vetryak-skladnoy",
     "name": "Ветряк складной",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "motoblok",
     "name": "Мотоблок",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "tsepnaya-pila",
     "name": "Цепная пила",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "svarochn-y-apparat",
     "name": "Сварочный аппарат",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "kompressor",
     "name": "Компрессор",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "nasos-vodyanoy",
     "name": "Насос водяной",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "filtr-vod-prom-shlenn-y",
     "name": "Фильтр воды промышленный",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "kanistr-s-vodoy",
     "name": "Канистры с водой",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "bochka-dizelya",
     "name": "Бочка дизеля",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "yaschik-tushenki",
     "name": "Ящик тушёнки",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "meshok-krup",
     "name": "Мешок крупы",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "meshok-semyan",
     "name": "Мешок семян",
-    "description": ""
+    "description": "",
+    "skill": "farm",
+    "consumable": true
   },
   {
     "id": "nabor-instrumentov-mehanika",
     "name": "Набор инструментов механика",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "verstak-s-tiskami",
     "name": "Верстак с тисками",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "shveynaya-mashinka",
     "name": "Швейная машинка",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "goncharn-y-krug",
     "name": "Гончарный круг",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "kuznechn-y-gorn",
     "name": "Кузнечный горн",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "trenoga-i-kotel",
     "name": "Тренога и котёл",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "pohodnaya-kuhnya",
     "name": "Походная кухня",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "koptilnya",
     "name": "Коптильня",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "sushilka-dlya-ovoschey",
     "name": "Сушилка для овощей",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "holodilnik-avtomobiln-y",
     "name": "Холодильник автомобильный",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "moroziln-y-lar",
     "name": "Морозильный ларь",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "palatka-shestimestnaya",
     "name": "Палатка шестиместная",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "spaln-e-meshki-chet-re-shtuki",
     "name": "Спальные мешки четыре штуки",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "naduvnaya-lodka",
     "name": "Надувная лодка",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "vesla-i-zhilet",
     "name": "Вёсла и жилеты",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "r-bolovn-e-seti",
     "name": "Рыболовные сети",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "ohotniche-ruzhe-i-patron",
     "name": "Охотничье ружьё и патроны",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "arbalet-i-bolt",
     "name": "Арбалет и болты",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "luk-i-strel",
     "name": "Лук и стрелы",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "yaschik-patronov",
     "name": "Ящик патронов",
-    "description": ""
+    "description": "",
+    "skill": "security",
+    "consumable": true
   },
   {
     "id": "aptechka-hirurgicheskaya",
     "name": "Аптечка хирургическая",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "defibrillyator",
     "name": "Дефибриллятор",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "kislorodn-y-kontsentrator",
     "name": "Кислородный концентратор",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "nebulayzer",
     "name": "Небулайзер",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "stomatologicheskiy-nabor",
     "name": "Стоматологический набор",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "veterinarn-y-nabor",
     "name": "Ветеринарный набор",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "protivogaz-pyat-shtuk",
     "name": "Противогазы пять штук",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "respirator-yaschik",
     "name": "Респираторы ящик",
-    "description": ""
+    "description": "",
+    "skill": "security",
+    "consumable": true
   },
   {
     "id": "ognetushiteli-tri-shtuki",
     "name": "Огнетушители три штуки",
-    "description": ""
+    "description": "",
+    "skill": "security",
+    "consumable": true
   },
   {
     "id": "teplovizor",
     "name": "Тепловизор",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "pribor-nochnogo-videniya",
     "name": "Прибор ночного видения",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "radiostantsiya-dalnyaya",
     "name": "Радиостанция дальняя",
-    "description": ""
+    "description": "",
+    "skill": "tech"
   },
   {
     "id": "antenna-i-machta",
     "name": "Антенна и мачта",
-    "description": ""
+    "description": "",
+    "skill": "tech"
   },
   {
     "id": "sputnikov-y-telefon",
     "name": "Спутниковый телефон",
-    "description": ""
+    "description": "",
+    "skill": "talk"
   },
   {
     "id": "noutbuk-s-oflayn-kartami",
     "name": "Ноутбук с офлайн-картами",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "server-s-oflayn-vikipediey",
     "name": "Сервер с офлайн-википедией",
-    "description": ""
+    "description": "",
+    "skill": "teach"
   },
   {
     "id": "proektor-i-ekran",
     "name": "Проектор и экран",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "biblioteka-v-zhivalschika",
     "name": "Библиотека выживальщика",
-    "description": ""
+    "description": "",
+    "skill": "teach"
   },
   {
     "id": "zhestkiy-disk-s-filmami",
     "name": "Жёсткий диск с фильмами",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "gitara-i-strun",
     "name": "Гитара и струны",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "akkordeon",
     "name": "Аккордеон",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "trenazher-velogenerator",
     "name": "Тренажёр-велогенератор",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "begovaya-dorozhka",
     "name": "Беговая дорожка",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "bokserskaya-grusha",
     "name": "Боксёрская груша",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "nabor-ganteley",
     "name": "Набор гантелей",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "kovriki-dlya-yogi",
     "name": "Коврики для йоги",
-    "description": ""
+    "description": "",
+    "skill": "psych"
   },
   {
     "id": "nastoln-e-igr-yaschik",
     "name": "Настольные игры ящик",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "tkatskiy-stanok",
     "name": "Ткацкий станок",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "pchelin-e-ulya-dva",
     "name": "Пчелиные улья два",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "inkubator-dlya-yaits",
     "name": "Инкубатор для яиц",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "kletka-s-krolikami",
     "name": "Клетка с кроликами",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "perenoska-s-kurami",
     "name": "Переноска с курами",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "koza-na-privyazi",
     "name": "Коза на привязи",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "sluzhebnaya-sobaka",
     "name": "Служебная собака",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "koshka-v-perenoske",
     "name": "Кошка в переноске",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "semennoy-fond-yaschik",
     "name": "Семенной фонд ящик",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "teplitsa-plenochnaya",
     "name": "Теплица плёночная",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "gidroponnaya-ustanovka",
     "name": "Гидропонная установка",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "komposter",
     "name": "Компостер",
-    "description": ""
+    "description": "",
+    "skill": "farm"
   },
   {
     "id": "biotualet",
     "name": "Биотуалет",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "dush-pohodn-y",
     "name": "Душ походный",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "portativnaya-stiralnaya-mashinka",
     "name": "Портативная стиральная машинка",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "obogrevatel-maslyan-y",
     "name": "Обогреватель масляный",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "teplovaya-pushka",
     "name": "Тепловая пушка",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "burzhuyka-i-truba",
     "name": "Буржуйка и труба",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "ugol-meshok",
     "name": "Уголь мешок",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "drova-vyazanka",
     "name": "Дрова вязанка",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "gazov-e-ballon-dva",
     "name": "Газовые баллоны два",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "samogonn-y-apparat",
     "name": "Самогонный аппарат",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "pivovarnya-domashnyaya",
     "name": "Пивоварня домашняя",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "s-rovarnya-mini",
     "name": "Сыроварня мини",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "melnitsa-ruchnaya",
     "name": "Мельница ручная",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "kruporushka",
     "name": "Крупорушка",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "masloboyka",
     "name": "Маслобойка",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "sokov-zhimalka",
     "name": "Соковыжималка",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "myasorubka-ruchnaya",
     "name": "Мясорубка ручная",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "testomes",
     "name": "Тестомес",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "hlebopechka",
     "name": "Хлебопечка",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "vafelnitsa",
     "name": "Вафельница",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "morozhenitsa",
     "name": "Мороженица",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "kofemashina",
     "name": "Кофемашина",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "nabor-dlya-chaynoy-tseremonii",
     "name": "Набор для чайной церемонии",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "kalyan",
     "name": "Кальян",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "disko-shar",
     "name": "Диско-шар",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "karaoke-sistema",
     "name": "Караоке-система",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "igrovaya-pristavka",
     "name": "Игровая приставка",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "vr-shlem",
     "name": "VR-шлем",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "dron-s-kameroy",
     "name": "Дрон с камерой",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "metalloiskatel",
     "name": "Металлоискатель",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "georadar",
     "name": "Георадар",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "seysmograf-portativn-y",
     "name": "Сейсмограф портативный",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "meteostantsiya",
     "name": "Метеостанция",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "laboratorn-y-mikroskop",
     "name": "Лабораторный микроскоп",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "tsentrifuga",
     "name": "Центрифуга",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "avtoklav",
     "name": "Автоклав",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "suhozharovoy-shkaf",
     "name": "Сухожаровой шкаф",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "nabor-reaktivov",
     "name": "Набор реактивов",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "dozimetr",
     "name": "Дозиметр",
-    "description": ""
+    "description": "",
+    "skill": "science"
   },
   {
     "id": "gazoanalizator",
     "name": "Газоанализатор",
-    "description": ""
+    "description": "",
+    "skill": "science"
   }
 ]
