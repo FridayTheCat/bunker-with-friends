@@ -1,4 +1,4 @@
-import { PROFESSIONS, getProfessionById, getProfessionByName, getProfessionAbility, getExperienceTier, experienceLabel } from '@bunker/shared';
+import { PROFESSIONS, HOBBIES, BIG_INVENTORY, getProfessionById, getProfessionByName, getProfessionAbility, getExperienceTier, experienceLabel } from '@bunker/shared';
 import type { Character, ProfessionEntry, RevealedFlags } from '@bunker/shared';
 
 function norm(s: string): string {
@@ -102,6 +102,15 @@ export function usedProfessionIds(players: any[]): Set<string> {
 
 export function pickFreeProfession(used: Set<string>) {
   const pool = PROFESSIONS.filter((p) => !used.has(p.id));
-  const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : PROFESSIONS[Math.floor(Math.random() * PROFESSIONS.length)];
-  return pick;
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
+export function pickFreeHobby(used: Set<string>) {
+  const pool = HOBBIES.filter((h) => !used.has(h));
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
+export function pickFreeBigInventory(used: Set<string>) {
+  const pool = BIG_INVENTORY.filter((b) => !used.has(b));
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
 }

@@ -484,7 +484,7 @@ export function parsePhobiaText(text: string): { name: string; degree: PhobiaDeg
   return { name, degree }
 }
 
-function splitEntries(s: string): string[] { return String(s ?? '').split(', ').filter(Boolean) }
+function splitEntries(s: string): string[] { return splitList(s) }
 
 export function toPhobiaString(p: string | Phobia): string {
   return typeof p === 'string' ? p : `${p.name} (${p.degree})`
@@ -542,7 +542,7 @@ export function randomizeCharacteristic(char: Character, key: string): void {
       }
       break
     }
-    case 'СЃС‚Р°Р¶': {
+    case 'стаж': {
       char.professions = (char.professions || []).map((e) => ({ ...e, experienceMonths: Math.floor(r() * 180) + 1 }));
       break
     }
@@ -746,6 +746,22 @@ export const REVEAL_KEYS: (keyof RevealedFlags)[] = [
   'phobia','bigInventory','backpack','fact','specialCard','specialCard2'
 ];
 
+export const MULTI_KEYS: string[] = [
+  'profession', 'hobby', 'phobia', 'health', 'trait', 'bigInventory', 'backpack', 'fact'
+];
+
+export function isMultiKey(key: string): boolean {
+  return MULTI_KEYS.includes(key);
+}
+
+export function splitList(s: string): string[] {
+  return String(s ?? '').split(', ').filter(Boolean);
+}
+
+export function joinList(parts: string[]): string {
+  return parts.join(', ');
+}
+
 export function characterTextValue(char: Character, key: string): string {
   const textFields = ['profession','health','bigInventory','backpack','fact','стаж','степень болезни']
   if (textFields.includes(key)) {
@@ -763,7 +779,7 @@ export function characterTextValue(char: Character, key: string): string {
       return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`;
     }).join(', ');
     case 'health': return char.health;
-    case 'СЃС‚Р°Р¶': return char.professions && char.professions.length ? experienceLabel(char.professions[0].experienceMonths) : '—';
+    case 'стаж': return char.professions && char.professions.length ? experienceLabel(char.professions[0].experienceMonths) : '—';
     case 'степень болезни': return char.healthSeverity ?? '—';
     case 'степень фобии': {
       const p = typeof char.phobia === 'string' ? char.phobia : toPhobiaString(char.phobia)
