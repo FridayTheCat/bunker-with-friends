@@ -182,14 +182,6 @@ function LobbyView({ view }: { view: PlayerView }) {
               Закрыть комнату
             </button>
           )}
-          {isHost && (
-            <a
-              href={`/host/${view.code}`}
-              className="px-6 py-3 border border-slate-600 rounded text-slate-200 hover:border-acid-500 self-center"
-            >
-              Панель ведущего
-            </a>
-          )}
           <button
             className="px-6 py-3 bg-acid-500 hover:bg-acid-600 text-black font-bold rounded disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={!isHost || allAlive.length < minPlayers}

@@ -1,0 +1,492 @@
+[
+  {
+    "id": "ohota",
+    "name": "Охота",
+    "description": ""
+  },
+  {
+    "id": "r-balka",
+    "name": "Рыбалка",
+    "description": ""
+  },
+  {
+    "id": "podlednaya-r-balka",
+    "name": "Подлёдная рыбалка",
+    "description": ""
+  },
+  {
+    "id": "strelba",
+    "name": "Стрельба",
+    "description": ""
+  },
+  {
+    "id": "strelba-iz-luka",
+    "name": "Стрельба из лука",
+    "description": ""
+  },
+  {
+    "id": "metanie-nozhey",
+    "name": "Метание ножей",
+    "description": ""
+  },
+  {
+    "id": "edinoborstva",
+    "name": "Единоборства",
+    "description": ""
+  },
+  {
+    "id": "boks",
+    "name": "Бокс",
+    "description": ""
+  },
+  {
+    "id": "fehtovanie",
+    "name": "Фехтование",
+    "description": ""
+  },
+  {
+    "id": "sambo",
+    "name": "Самбо",
+    "description": ""
+  },
+  {
+    "id": "parkur",
+    "name": "Паркур",
+    "description": ""
+  },
+  {
+    "id": "skalolazanie",
+    "name": "Скалолазание",
+    "description": ""
+  },
+  {
+    "id": "alpinizm",
+    "name": "Альпинизм",
+    "description": ""
+  },
+  {
+    "id": "speleologiya",
+    "name": "Спелеология",
+    "description": ""
+  },
+  {
+    "id": "orientirovanie",
+    "name": "Ориентирование",
+    "description": ""
+  },
+  {
+    "id": "v-zhivanie",
+    "name": "Выживание",
+    "description": ""
+  },
+  {
+    "id": "bushkraft",
+    "name": "Бушкрафт",
+    "description": ""
+  },
+  {
+    "id": "turizm",
+    "name": "Туризм",
+    "description": ""
+  },
+  {
+    "id": "kayaking",
+    "name": "Каякинг",
+    "description": ""
+  },
+  {
+    "id": "plavanie",
+    "name": "Плавание",
+    "description": ""
+  },
+  {
+    "id": "dayving",
+    "name": "Дайвинг",
+    "description": ""
+  },
+  {
+    "id": "beg",
+    "name": "Бег",
+    "description": ""
+  },
+  {
+    "id": "marafon",
+    "name": "Марафон",
+    "description": ""
+  },
+  {
+    "id": "yoga",
+    "name": "Йога",
+    "description": ""
+  },
+  {
+    "id": "meditatsiya",
+    "name": "Медитация",
+    "description": ""
+  },
+  {
+    "id": "sadovodstvo",
+    "name": "Садоводство",
+    "description": ""
+  },
+  {
+    "id": "ogorodnichestvo",
+    "name": "Огородничество",
+    "description": ""
+  },
+  {
+    "id": "gribovodstvo",
+    "name": "Грибоводство",
+    "description": ""
+  },
+  {
+    "id": "pchelovodstvo",
+    "name": "Пчеловодство",
+    "description": ""
+  },
+  {
+    "id": "travnichestvo",
+    "name": "Травничество",
+    "description": ""
+  },
+  {
+    "id": "s-rovarenie",
+    "name": "Сыроварение",
+    "description": ""
+  },
+  {
+    "id": "pivovarenie",
+    "name": "Пивоварение",
+    "description": ""
+  },
+  {
+    "id": "samogonovarenie",
+    "name": "Самогоноварение",
+    "description": ""
+  },
+  {
+    "id": "konservirovanie",
+    "name": "Консервирование",
+    "description": ""
+  },
+  {
+    "id": "kulinariya",
+    "name": "Кулинария",
+    "description": ""
+  },
+  {
+    "id": "v-pechka",
+    "name": "Выпечка",
+    "description": ""
+  },
+  {
+    "id": "fermentatsiya",
+    "name": "Ферментация",
+    "description": ""
+  },
+  {
+    "id": "shite",
+    "name": "Шитьё",
+    "description": ""
+  },
+  {
+    "id": "vyazanie",
+    "name": "Вязание",
+    "description": ""
+  },
+  {
+    "id": "v-shivka",
+    "name": "Вышивка",
+    "description": ""
+  },
+  {
+    "id": "stolyarnoe-delo",
+    "name": "Столярное дело",
+    "description": ""
+  },
+  {
+    "id": "rezba-po-derevu",
+    "name": "Резьба по дереву",
+    "description": ""
+  },
+  {
+    "id": "goncharnoe-delo",
+    "name": "Гончарное дело",
+    "description": ""
+  },
+  {
+    "id": "kuznechnoe-delo",
+    "name": "Кузнечное дело",
+    "description": ""
+  },
+  {
+    "id": "remont-tehniki",
+    "name": "Ремонт техники",
+    "description": ""
+  },
+  {
+    "id": "elektronika",
+    "name": "Электроника",
+    "description": ""
+  },
+  {
+    "id": "radiolyubitelstvo",
+    "name": "Радиолюбительство",
+    "description": ""
+  },
+  {
+    "id": "payka-elektroniki",
+    "name": "Пайка электроники",
+    "description": ""
+  },
+  {
+    "id": "d-pechat",
+    "name": "3D-печать",
+    "description": ""
+  },
+  {
+    "id": "avtomobili",
+    "name": "Автомобили",
+    "description": ""
+  },
+  {
+    "id": "mototsikl",
+    "name": "Мотоциклы",
+    "description": ""
+  },
+  {
+    "id": "velosport",
+    "name": "Велоспорт",
+    "description": ""
+  },
+  {
+    "id": "shahmat",
+    "name": "Шахматы",
+    "description": ""
+  },
+  {
+    "id": "go",
+    "name": "Го",
+    "description": ""
+  },
+  {
+    "id": "poker",
+    "name": "Покер",
+    "description": ""
+  },
+  {
+    "id": "nastoln-e-igr",
+    "name": "Настольные игры",
+    "description": ""
+  },
+  {
+    "id": "videoigr",
+    "name": "Видеоигры",
+    "description": ""
+  },
+  {
+    "id": "spidranning",
+    "name": "Спидраннинг",
+    "description": ""
+  },
+  {
+    "id": "gitara",
+    "name": "Гитара",
+    "description": ""
+  },
+  {
+    "id": "skripka",
+    "name": "Скрипка",
+    "description": ""
+  },
+  {
+    "id": "baraban",
+    "name": "Барабаны",
+    "description": ""
+  },
+  {
+    "id": "penie",
+    "name": "Пение",
+    "description": ""
+  },
+  {
+    "id": "bitboks",
+    "name": "Битбокс",
+    "description": ""
+  },
+  {
+    "id": "risovanie",
+    "name": "Рисование",
+    "description": ""
+  },
+  {
+    "id": "kalligrafiya",
+    "name": "Каллиграфия",
+    "description": ""
+  },
+  {
+    "id": "pisatelstvo",
+    "name": "Писательство",
+    "description": ""
+  },
+  {
+    "id": "poeziya",
+    "name": "Поэзия",
+    "description": ""
+  },
+  {
+    "id": "fotografiya",
+    "name": "Фотография",
+    "description": ""
+  },
+  {
+    "id": "astronomiya-nablyudeniya",
+    "name": "Астрономия-наблюдения",
+    "description": ""
+  },
+  {
+    "id": "kollektsionirovanie-nozhey",
+    "name": "Коллекционирование ножей",
+    "description": ""
+  },
+  {
+    "id": "kollektsionirovanie-monet",
+    "name": "Коллекционирование монет",
+    "description": ""
+  },
+  {
+    "id": "kollektsionirovanie-semyan",
+    "name": "Коллекционирование семян",
+    "description": ""
+  },
+  {
+    "id": "massazh",
+    "name": "Массаж",
+    "description": ""
+  },
+  {
+    "id": "pervaya-pomosch",
+    "name": "Первая помощь",
+    "description": ""
+  },
+  {
+    "id": "donorstvo",
+    "name": "Донорство",
+    "description": ""
+  },
+  {
+    "id": "volonterstvo",
+    "name": "Волонтёрство",
+    "description": ""
+  },
+  {
+    "id": "poisk-lyudey",
+    "name": "Поиск людей",
+    "description": ""
+  },
+  {
+    "id": "kinologiya",
+    "name": "Кинология",
+    "description": ""
+  },
+  {
+    "id": "dressirovka",
+    "name": "Дрессировка",
+    "description": ""
+  },
+  {
+    "id": "sokolnichestvo",
+    "name": "Сокольничество",
+    "description": ""
+  },
+  {
+    "id": "golubevodstvo",
+    "name": "Голубеводство",
+    "description": ""
+  },
+  {
+    "id": "krolikovodstvo",
+    "name": "Кролиководство",
+    "description": ""
+  },
+  {
+    "id": "akvariumistika",
+    "name": "Аквариумистика",
+    "description": ""
+  },
+  {
+    "id": "terrariumistika",
+    "name": "Террариумистика",
+    "description": ""
+  },
+  {
+    "id": "m-lovarenie",
+    "name": "Мыловарение",
+    "description": ""
+  },
+  {
+    "id": "svechnoe-delo",
+    "name": "Свечное дело",
+    "description": ""
+  },
+  {
+    "id": "kozhevennoe-delo",
+    "name": "Кожевенное дело",
+    "description": ""
+  },
+  {
+    "id": "pletenie-setey",
+    "name": "Плетение сетей",
+    "description": ""
+  },
+  {
+    "id": "makrame",
+    "name": "Макраме",
+    "description": ""
+  },
+  {
+    "id": "prakticheskaya-strelba",
+    "name": "Практическая стрельба",
+    "description": ""
+  },
+  {
+    "id": "straykbol",
+    "name": "Страйкбол",
+    "description": ""
+  },
+  {
+    "id": "rekonstruktsiya",
+    "name": "Реконструкция",
+    "description": ""
+  },
+  {
+    "id": "kospley",
+    "name": "Косплей",
+    "description": ""
+  },
+  {
+    "id": "tants",
+    "name": "Танцы",
+    "description": ""
+  },
+  {
+    "id": "zhonglirovanie",
+    "name": "Жонглирование",
+    "description": ""
+  },
+  {
+    "id": "fokus",
+    "name": "Фокусы",
+    "description": ""
+  },
+  {
+    "id": "mnemonika",
+    "name": "Мнемоника",
+    "description": ""
+  },
+  {
+    "id": "skorochtenie",
+    "name": "Скорочтение",
+    "description": ""
+  }
+]

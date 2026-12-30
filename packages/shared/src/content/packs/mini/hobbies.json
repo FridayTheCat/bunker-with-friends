@@ -1,0 +1,82 @@
+[
+  {
+    "id": "ohota",
+    "name": "Mini Охота",
+    "description": ""
+  },
+  {
+    "id": "r-balka",
+    "name": "Mini Рыбалка",
+    "description": ""
+  },
+  {
+    "id": "podlednaya-r-balka",
+    "name": "Mini Подлёдная рыбалка",
+    "description": ""
+  },
+  {
+    "id": "strelba",
+    "name": "Mini Стрельба",
+    "description": ""
+  },
+  {
+    "id": "strelba-iz-luka",
+    "name": "Mini Стрельба из лука",
+    "description": ""
+  },
+  {
+    "id": "metanie-nozhey",
+    "name": "Mini Метание ножей",
+    "description": ""
+  },
+  {
+    "id": "edinoborstva",
+    "name": "Mini Единоборства",
+    "description": ""
+  },
+  {
+    "id": "boks",
+    "name": "Mini Бокс",
+    "description": ""
+  },
+  {
+    "id": "fehtovanie",
+    "name": "Mini Фехтование",
+    "description": ""
+  },
+  {
+    "id": "sambo",
+    "name": "Mini Самбо",
+    "description": ""
+  },
+  {
+    "id": "parkur",
+    "name": "Mini Паркур",
+    "description": ""
+  },
+  {
+    "id": "skalolazanie",
+    "name": "Mini Скалолазание",
+    "description": ""
+  },
+  {
+    "id": "alpinizm",
+    "name": "Mini Альпинизм",
+    "description": ""
+  },
+  {
+    "id": "speleologiya",
+    "name": "Mini Спелеология",
+    "description": ""
+  },
+  {
+    "id": "orientirovanie",
+    "name": "Mini Ориентирование",
+    "description": ""
+  },
+  {
+    "id": "v-zhivanie",
+    "name": "Mini Выживание",
+    "description": ""
+  }
+]

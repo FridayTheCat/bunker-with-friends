@@ -1,0 +1,22 @@
+[
+  {
+    "id": "geteroseksual",
+    "name": "Гетеросексуал",
+    "description": ""
+  },
+  {
+    "id": "gomoseksual",
+    "name": "Гомосексуал",
+    "description": ""
+  },
+  {
+    "id": "biseksual",
+    "name": "Бисексуал",
+    "description": ""
+  },
+  {
+    "id": "aseksual",
+    "name": "Асексуал",
+    "description": ""
+  }
+]

@@ -875,6 +875,58 @@ async function main() {
     console.log('  ok: case Y3 своя карта: 2 профессии, удаление профессии работает')
   }
 
+  // ---------- Case W: vote_ban не скрывает кнопки раскрытия в «Ваш персонаж» ----------
+  {
+    const bp1Socket = guests[0].socket
+    const bp1Id = await getId(guests[0])
+    assert(bp1Id, 'case W: BP1 найден')
+    // даём BP1 непустое хобби, чтобы кейс не зависел от пустой клетки
+    await call(host, 'host_action', {
+      type: 'add_characteristic',
+      payload: { playerId: bp1Id, key: 'hobby', random: true }
+    })
+    await waitFor(
+      'case W hobby не пуст',
+      () => {
+        const v = guestStates.get(bp1Socket)
+        return Boolean(
+          v && v.me && v.me.character && typeof v.me.character.hobby === 'string' && v.me.character.hobby !== ''
+        )
+      },
+      5000
+    )
+    // голосование активно с предыдущего круга — накладываем бан на BP1
+    await call(host, 'host_action', { type: 'vote_ban', payload: { voterId: bp1Id } })
+    await waitFor(
+      'case W bp1 banned',
+      () => {
+        const v = hostStates.get(host)
+        const p = v && v.players.find((pl) => pl.id === bp1Id)
+        return Boolean(p && p._voteBanned === true)
+      },
+      5000
+    )
+    await setSession('BP1', guests[0].token, false)
+    await sleep(1200)
+    await waitFor('case W bp1 render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+    // кнопка «скрыть» хобби видна и работает несмотря на бан голосования
+    assert((await clickCharButton('Хобби:', 'скрыть')) === 'clicked', 'case W: кнопка скрыть хобби видна')
+    await waitFor('case W hobby hidden flag', () => guestStates.get(bp1Socket)?.me?.revealed?.hobby === false, 5000)
+    // кнопка «раскрыть» хобби видна и работает несмотря на бан голосования
+    await waitFor(
+      'case W кнопка раскрыть появилась',
+      async () => (await clickCharButton('Хобби:', 'раскрыть')) === 'clicked',
+      5000
+    )
+    await waitFor('case W hobby revealed flag', () => guestStates.get(bp1Socket)?.me?.revealed?.hobby === true, 5000)
+    // чистим бан и завершаем голосование, чтобы не ломать следующие кейсы
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await call(host, 'host_action', { type: 'vote_reset', payload: { voterId: bp1Id } })
+    await call(host, 'host_action', { type: 'end_voting', payload: {} })
+    console.log('  ok: case W vote_ban не скрывает кнопки раскрытия в «Ваш персонаж»')
+  }
+
   // ---------- Case X: хост-панель — мини-блок «Возможности» в карточках игроков ----------
   {
     const bp1Socket = guests[0].socket
@@ -1206,8 +1258,8 @@ async function main() {
           rb &&
           a.specialCardId === bp2Card0 &&
           b.specialCardId === bp1Card0 &&
-          ra.specialCard === false &&
-          rb.specialCard === true
+          ra.specialCard === true &&
+          rb.specialCard === false
         )
       },
       5000
@@ -1251,8 +1303,8 @@ async function main() {
     const r1 = guestStates.get(bp1Socket).me.revealed
     const r2 = guestStates.get(bp2Socket).me.revealed
     assert(
-      r1.profession === false && r2.profession === true,
-      'caseZ: флаг профессии перешёл к принявшему, у отдавшего скрыт'
+      r1.profession === true && r2.profession === false,
+      'caseZ: флаг профессии остаётся у своего игрока (у отдавшего раскрыт, у принимающего скрыт)'
     )
     assert(
       r2['professionAbility:' + bp1c0.professions[0].entryId] === true,
@@ -1282,7 +1334,7 @@ async function main() {
     await assertAlive()
 
     console.log(
-      '  ok: case Z редактирование — нет краша на тайлах, рандомизация/установка/обмен применяются, флаги раскрытия путешествуют со значениями'
+      '  ok: case Z редактирование — нет краша на тайлах, рандомизация/установка/обмен применяются, флаги раскрытия остаются у игроков'
     )
   }
 

@@ -1,0 +1,192 @@
+[
+  {
+    "id": "odnazhd-spas-zhizn-neznakomtsu",
+    "name": "Однажды спас жизнь незнакомцу",
+    "description": ""
+  },
+  {
+    "id": "imeet-voditelskie-prava-kategorii-b",
+    "name": "Имеет водительские права категории B",
+    "description": ""
+  },
+  {
+    "id": "umeet-okaz-vat-pervuyu-pomosch",
+    "name": "Умеет оказывать первую помощь",
+    "description": ""
+  },
+  {
+    "id": "svobodno-govorit-na-angliyskom",
+    "name": "Свободно говорит на английском",
+    "description": ""
+  },
+  {
+    "id": "umeet-strelyat-iz-ognestrelnogo-oruzhiya",
+    "name": "Умеет стрелять из огнестрельного оружия",
+    "description": ""
+  },
+  {
+    "id": "zanimaetsya-skalolazaniem",
+    "name": "Занимается скалолазанием",
+    "description": ""
+  },
+  {
+    "id": "umeet-gotovit-na-kostre",
+    "name": "Умеет готовить на костре",
+    "description": ""
+  },
+  {
+    "id": "znaet-osnov-navigatsii-po-zvezdam",
+    "name": "Знает основы навигации по звёздам",
+    "description": ""
+  },
+  {
+    "id": "igraet-v-shahmat-na-razryad",
+    "name": "Играет в шахматы на разряд",
+    "description": ""
+  },
+  {
+    "id": "est-domashnee-zhivotnoe",
+    "name": "Есть домашнее животное",
+    "description": ""
+  },
+  {
+    "id": "rodilsya-v-drugom-gorode",
+    "name": "Родился в другом городе",
+    "description": ""
+  },
+  {
+    "id": "zakonchil-muz-kalnuyu-shkolu",
+    "name": "Закончил музыкальную школу",
+    "description": ""
+  },
+  {
+    "id": "umeet-shit-i-chinit-odezhdu",
+    "name": "Умеет шить и чинить одежду",
+    "description": ""
+  },
+  {
+    "id": "znaet-preparat-ot-prostud",
+    "name": "Знает препараты от простуды",
+    "description": ""
+  },
+  {
+    "id": "b-vshiy-skaut",
+    "name": "Бывший скаут",
+    "description": ""
+  },
+  {
+    "id": "lyubit-chitat-detektiv",
+    "name": "Любит читать детективы",
+    "description": ""
+  },
+  {
+    "id": "imeet-tatuirovku",
+    "name": "Имеет татуировку",
+    "description": ""
+  },
+  {
+    "id": "kurit",
+    "name": "Курит",
+    "description": ""
+  },
+  {
+    "id": "ne-pet-alkogol",
+    "name": "Не пьёт алкоголь",
+    "description": ""
+  },
+  {
+    "id": "zanimaetsya-kalligrafiey",
+    "name": "Занимается каллиграфией",
+    "description": ""
+  },
+  {
+    "id": "umeet-vyazat",
+    "name": "Умеет вязать",
+    "description": ""
+  },
+  {
+    "id": "znaet-redkie-retsept",
+    "name": "Знает редкие рецепты",
+    "description": ""
+  },
+  {
+    "id": "est-meditsinskaya-knizhka",
+    "name": "Есть медицинская книжка",
+    "description": ""
+  },
+  {
+    "id": "b-l-v-pohodah",
+    "name": "Был в походах",
+    "description": ""
+  },
+  {
+    "id": "umeet-razvodit-ogon-bez-spichek",
+    "name": "Умеет разводить огонь без спичек",
+    "description": ""
+  },
+  {
+    "id": "znaet-priem-samooboron",
+    "name": "Знает приёмы самообороны",
+    "description": ""
+  },
+  {
+    "id": "umeet-vesti-peregovor",
+    "name": "Умеет вести переговоры",
+    "description": ""
+  },
+  {
+    "id": "imeet-nav-ki-slesarya",
+    "name": "Имеет навыки слесаря",
+    "description": ""
+  },
+  {
+    "id": "znaet-tochnoe-mesto-skr-togo-zapasa",
+    "name": "Знает точное место скрытого запаса",
+    "description": ""
+  },
+  {
+    "id": "umeet-chitat-kartu-i-kompas",
+    "name": "Умеет читать карту и компас",
+    "description": ""
+  },
+  {
+    "id": "imeet-op-t-rabot-s-radio",
+    "name": "Имеет опыт работы с радио",
+    "description": ""
+  },
+  {
+    "id": "umeet-gotovit-konserv",
+    "name": "Умеет готовить консервы",
+    "description": ""
+  },
+  {
+    "id": "znaet-lechebn-e-trav",
+    "name": "Знает лечебные травы",
+    "description": ""
+  },
+  {
+    "id": "est-nav-ki-plotnika",
+    "name": "Есть навыки плотника",
+    "description": ""
+  },
+  {
+    "id": "umeet-vodit-vnedorozhnik",
+    "name": "Умеет водить внедорожник",
+    "description": ""
+  },
+  {
+    "id": "znaet-kod-dostupa-k-skladu",
+    "name": "Знает коды доступа к складу",
+    "description": ""
+  },
+  {
+    "id": "imeet-op-t-stroyotryada",
+    "name": "Имеет опыт стройотряда",
+    "description": ""
+  },
+  {
+    "id": "lyubit-golovolomki",
+    "name": "Любит головоломки",
+    "description": ""
+  }
+]

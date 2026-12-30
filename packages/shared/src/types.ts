@@ -114,6 +114,7 @@ export interface Bunker {
 export interface RoomSettings {
   minPlayers: number
   catastropheId: string | null
+  packId: string
 }
 
 export interface LogEntry {
