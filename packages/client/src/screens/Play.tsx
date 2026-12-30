@@ -86,8 +86,10 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const hideAllRevealed = () => {
     setError('')
-    if (!canAct || revealedKeys.length === 0) return
-    socket.emit('hide_reveal', { keys: revealedKeys }, (res: any) => {
+    if (!canAct) return
+    const toHide = tableKeys.filter((k) => me.revealed[k])
+    if (toHide.length === 0) return
+    socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
       if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия характеристик')
     })
   }
@@ -228,7 +230,12 @@ function PlayView({ view }: { view: PlayerView }) {
         </div>
       )}
 
-      <main className="mx-2 md:mx-0 space-y-4">
+        <main className="mx-2 md:mx-0 space-y-4">
+          {me.status === 'spectator' && (
+            <section className="panel p-4 rounded border border-alarm-500/30 bg-alarm-500/10">
+              <p className="text-sm text-alarm-400">Вы наблюдатель. Игра уже идёт; вы не получаете персонажа и не участвуете в голосовании.</p>
+            </section>
+          )}
         {!view.started && (
           <section className="panel p-6 text-center">
             <h2 className="text-base font-bold text-slate-200 mb-2">Игра ещё не начата</h2>
@@ -297,7 +304,7 @@ function PlayView({ view }: { view: PlayerView }) {
                 </p>
                 {!canAct && (
                   <div className="mb-3 rounded border border-slate-700 bg-slate-800/30 p-2 text-xs text-slate-400">
-                    {me._voteBanned ? 'Вам запрещено голосовать в данном голосовании.' : me.status !== 'alive' ? 'Вы исключены и не можете голосовать.' : 'Голосование не активно.'}
+                    {me._voteBanned ? 'Вам запрещено голосовать в данном голосовании.' : me.status === 'spectator' ? 'Вы наблюдатель и не голосуете.' : me.status !== 'alive' ? 'Вы исключены и не можете голосовать.' : 'Голосование не активно.'}
                   </div>
                 )}
                 <div className="space-y-2">
@@ -367,7 +374,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   Раскрыть всё
                 </button>
               )}
-              {canAct && revealedKeys.length > 0 && tableKeys.some((k) => me.revealed[k]) && (
+              {canAct && tableKeys.some((k) => me.revealed[k]) && (
                 <button onClick={hideAllRevealed} className="px-2 py-0.5 text-[11px] border border-slate-600 rounded text-slate-300 hover:border-acid-500">
                   Скрыть всё
                 </button>
@@ -517,6 +524,7 @@ function PlayView({ view }: { view: PlayerView }) {
                   const isMe = p.id === me.id
                   const isSpeaker = p.id === view.currentSpeakerId && !view.finished
                   const excluded = p.status === 'eliminated'
+                  const spectating = p.status === 'spectator'
                   const voteEffect = p._voteBanned ? 'запрет' : p._voteWeight === 2 ? 'x2' : null
                   return (
                     <tr key={p.id} className={`border-t border-slate-800/50 align-top ${excluded ? 'bg-slate-900/20' : isMe ? 'bg-acid-500/10' : isSpeaker && !p.isHost ? 'bg-acid-500/5' : ''}`}>
@@ -527,9 +535,9 @@ function PlayView({ view }: { view: PlayerView }) {
                         {p.isHost && <span className="ml-1 text-[10px] text-slate-400">(ведущий)</span>}
                         {p.offline && <span className="ml-1 text-[10px] text-slate-500">· оффлайн</span>}
                         {voteEffect && <span className={`ml-1 px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}>{voteEffect}</span>}
-                        <span className={`mt-1 flex items-center gap-1 text-[10px] ${excluded ? 'text-slate-400' : 'text-acid-400'}`}>
-                          <span className={`px-1.5 py-0.5 rounded border ${excluded ? 'border-slate-500/50 bg-slate-800/50' : 'border-acid-500/30 bg-acid-500/10'}`}>
-                            {excluded ? 'исключён' : 'жив'}
+                        <span className={`mt-1 flex items-center gap-1 text-[10px] ${spectating || excluded ? 'text-slate-400' : 'text-acid-400'}`}>
+                          <span className={`px-1.5 py-0.5 rounded border ${spectating || excluded ? 'border-slate-500/50 bg-slate-800/50' : 'border-acid-500/30 bg-acid-500/10'}`}>
+                            {spectating ? 'наблюдатель' : excluded ? 'исключён' : 'жив'}
                           </span>
                         </span>
                       </td>
@@ -573,6 +581,7 @@ function PlayView({ view }: { view: PlayerView }) {
               <tbody>
                 {allPlayers.map((p) => {
                   const excluded = p.status === 'eliminated'
+                  const spectating = p.status === 'spectator'
                   const isMe = p.id === me.id
                   const isSpeaker = p.id === view.currentSpeakerId && !view.finished
                   const voteEffect = p._voteBanned ? 'запрет' : p._voteWeight === 2 ? 'x2' : null
@@ -587,9 +596,9 @@ function PlayView({ view }: { view: PlayerView }) {
                         {p.isHost && <span className="ml-1 text-[10px] text-slate-400">(ведущий)</span>}
                         {p.offline && <span className="ml-1 text-[10px] text-slate-500">· оффлайн</span>}
                         {voteEffect && <span className={`ml-1 px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}>{voteEffect}</span>}
-                        <span className={`mt-1 flex items-center gap-1 text-[10px] ${excluded ? 'text-slate-400' : 'text-acid-400'}`}>
-                          <span className={`px-1.5 py-0.5 rounded border ${excluded ? 'border-slate-500/50 bg-slate-800/50' : 'border-acid-500/30 bg-acid-500/10'}`}>
-                            {excluded ? 'исключён' : 'жив'}
+                        <span className={`mt-1 flex items-center gap-1 text-[10px] ${spectating || excluded ? 'text-slate-400' : 'text-acid-400'}`}>
+                          <span className={`px-1.5 py-0.5 rounded border ${spectating || excluded ? 'border-slate-500/50 bg-slate-800/50' : 'border-acid-500/30 bg-acid-500/10'}`}>
+                            {spectating ? 'наблюдатель' : excluded ? 'исключён' : 'жив'}
                           </span>
                         </span>
                       </td>

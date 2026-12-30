@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSocket } from '../hooks/useSocket'
+import { safeStorage } from '../util/safeStorage'
 
 export default function Landing() {
   const socket = useSocket()
@@ -23,8 +24,8 @@ export default function Landing() {
     socket.emit('join', { code: '', name: name.trim() }, (res: any) => {
       setLoading(false)
       if (res.ok && res.created) {
-        localStorage.setItem('bunker_lobby_name', name.trim())
-        localStorage.setItem(`bunker_host_${res.code}`, res.token)
+        safeStorage.setItem('bunker_lobby_name', name.trim())
+        safeStorage.setItem(`bunker_host_${res.code}`, res.token)
         setCreatedCode(res.code)
       } else {
         setError(res.error ?? 'Ошибка создания комнаты')
@@ -39,8 +40,8 @@ export default function Landing() {
     socket.emit('join', { code: joinCode.trim().toUpperCase(), name: name.trim() }, (res: any) => {
       setLoading(false)
       if (res.ok) {
-        localStorage.setItem('bunker_lobby_name', name.trim())
-        localStorage.setItem(`bunker_player_${res.code}`, res.token)
+        safeStorage.setItem('bunker_lobby_name', name.trim())
+        safeStorage.setItem(`bunker_player_${res.code}`, res.token)
         window.location.href = (res.started || res.finished) ? `/play/${res.code}` : `/lobby/${res.code}`
       } else {
         setError(res.error ?? 'Ошибка входа в комнату')

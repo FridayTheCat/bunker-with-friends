@@ -3,12 +3,12 @@ import {
   DEFAULT_SETTINGS, REVEAL_KEYS, seatsFor, newRevealedFlags,
   generateCharacter, randomPick, PROFESSIONS, experienceLabel, generateCatastrophe,
   randomizeCharacteristic, TRAITS, BUILDS, HEALTHY_TEXT, DIAGNOSES, HEALTH_SEVERITIES,
-  HOBBIES, hobbyLabel, PHOBIAS, PHOBIA_DEGREES, BIG_INVENTORY, BACKPACK, FACTS, SPECIAL_CARDS,
+  HOBBIES, PHOBIAS, PHOBIA_DEGREES, BIG_INVENTORY, BACKPACK, FACTS, SPECIAL_CARDS,
   randomCharacteristicValue, randomDiagnosisValue, shuffle, parseHealthString, isPerfectlyHealthy,
   stripHealthyIfDiagnosed, updatePhobiaDegrees, updateHealthSeverities, toPhobiaString,
   getProfessionById, getProfessionByName, getProfessionAbility, formatProfessionAbility, getExperienceTier,
   splitList, joinList, isMultiKey, MULTI_KEYS, parseHobbyText, parsePhobiaText, HEALTHY_CHANCE,
-  regenerateHealth
+  regenerateHealth, randomExperienceMonths, randomHobbyLevel, randomExperienceMonthsDifferent
 } from '@bunker/shared';
 import { RoomManager } from './room';
 import { usedProfessionIds, pickFreeProfession, pickFreeHobby, pickFreeBigInventory, makeEntry, syncRevealed, parseProfessionInput, monthsForTier, findProfession } from './professionOps';
@@ -62,7 +62,7 @@ export class GameEngine {
       alive[i]._voteBanned = false;
     }
 
-    room.speakingOrder = [host, ...players.filter(p => p.id !== hostId)].map(p => p.id);
+    room.speakingOrder = [host, ...alive.filter(p => p.id !== hostId)].map(p => p.id);
     room.playerOrder = shuffle(alive.map(p => p.id));
     room.currentSpeakerIndex = 0;
     room.seats = seatsFor(alive.length);
@@ -79,7 +79,9 @@ export class GameEngine {
 
   reveal(room: Room, playerId: string, keys: string[]): void {
     const player = room.players.get(playerId);
-    if (!player || player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
+    if (!player) throw new Error('Игрок не найден');
+    if (player.status === 'spectator') throw new Error('Наблюдатель не участвует в игре');
+    if (player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
     if (!room.started) throw new Error('Игра ещё не начата');
     if (room.finished) throw new Error('Игра завершена');
     if (!player.character) throw new Error('Персонаж ещё не выдан');
@@ -109,7 +111,9 @@ export class GameEngine {
 
   hideReveal(room: Room, playerId: string, keys: string[]): void {
     const player = room.players.get(playerId);
-    if (!player || player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
+    if (!player) throw new Error('Игрок не найден');
+    if (player.status === 'spectator') throw new Error('Наблюдатель не участвует в игре');
+    if (player.status !== 'alive') throw new Error('Игрок не найден или мёртв');
     if (!room.started) throw new Error('Игра ещё не начата');
     if (room.finished) throw new Error('Игра завершена');
     if (!player.character) throw new Error('Персонаж ещё не выдан');
@@ -141,6 +145,7 @@ export class GameEngine {
     if (!room.started) throw new Error('Игра ещё не начата');
     if (room.finished) throw new Error('Игра завершена');
     if (!room.voting) throw new Error('Голосование не активно');
+    if (voter.status === 'spectator') throw new Error('Наблюдатель не голосует');
     if (voter.status !== 'alive') throw new Error('Мёртвый не голосует');
     if (voter._voteBanned) throw new Error('Голосование для этого игрока запрещено');
     if (target.status !== 'alive') throw new Error('Нельзя голосовать за мёртвого');
@@ -160,6 +165,7 @@ export class GameEngine {
     if (room.finished) throw new Error('Игра завершена');
     const p = room.players.get(playerId);
     if (!p) throw new Error('Игрок не найден');
+    if (p.status === 'spectator') throw new Error('Наблюдателя нельзя исключить');
     if (p.status !== 'alive') throw new Error('Игрок уже исключён');
     p.status = 'eliminated';
     this.rm.log(room, hostId, 'Исключён', `${p.name} (${playerId})`);
@@ -341,9 +347,6 @@ export class GameEngine {
         ch.health = `${existing.diagnoses} · телосложение: ${build}`;
     } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
       const parts = splitList(value).filter(Boolean);
-      if (key === 'bigInventory') {
-        for (const part of parts) if (!BIG_INVENTORY.includes(part)) throw new Error(`„${part}“ не найден`);
-      }
       ch[key] = joinList(parts);
     } else if (key === 'стаж') {
       const m = Number(value);
@@ -366,7 +369,7 @@ export class GameEngine {
       const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex);
       if (applyIdx >= 0 && (applyIdx < 0 || applyIdx >= parts.length)) throw new Error('Индекс диагноза вне диапазона');
       const updated = parts.map((e, i) => {
-        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sev})`);
+        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${sev})`);
         return e;
       });
       const diag = updated.join(', ');
@@ -422,7 +425,7 @@ export class GameEngine {
         const used = usedProfessionIds(Array.from(room.players.values()));
         const pick = pickFreeProfession(used);
         if (!pick) throw new Error('Профессии в комнате закончились');
-        ch.professions = [...(ch.professions || []), makeEntry(pick.id, Math.floor(Math.random() * 180) + 1)];
+        ch.professions = [...(ch.professions || []), makeEntry(pick.id, randomExperienceMonths())];
         p.revealed = syncRevealed(ch, p.revealed) as any;
         this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`);
         return;
@@ -440,7 +443,7 @@ export class GameEngine {
         if (!pick) throw new Error('Хобби закончились');
         const cur = typeof ch.hobby === 'string' ? ch.hobby : '';
         const parts = splitList(cur);
-        parts.push(`${pick} (${hobbyLabel(Math.floor(Math.random() * 60) + 1)})`);
+        parts.push(`${pick} (${randomHobbyLevel()})`);
         ch.hobby = joinList(parts);
         this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick}'`);
         return;
@@ -468,26 +471,12 @@ export class GameEngine {
 
     if (key === 'profession') {
       const parsed = parseProfessionInput(entry);
-      const used = usedProfessionIds(Array.from(room.players.values()));
-      for (const x of parsed) {
-        if (used.has(x.professionId)) throw new Error(`Профессия „${getProfessionById(x.professionId)?.name ?? x.professionId}“ уже занята другим игроком`);
-      }
       ch.professions = [...(ch.professions || []), ...parsed.map((x: any) => makeEntry(x.professionId, x.months))];
       p.revealed = syncRevealed(ch, p.revealed) as any;
     } else if (key === 'hobby' || key === 'phobia') {
       const parsed = key === 'hobby' ? parseHobbyText(entry) : parsePhobiaText(entry);
       const list = key === 'hobby' ? HOBBIES : PHOBIAS;
       if (!list.includes(parsed.name)) throw new Error(`„${parsed.name}“ не найден`);
-      const allUsed = new Set<string>();
-      for (const pp of room.players.values()) {
-        if (pp.id === p.id) continue;
-        const cur = typeof pp.character?.[key] === 'string' ? pp.character[key] : '';
-        for (const part of splitList(cur)) {
-          const pr = key === 'hobby' ? parseHobbyText(part) : parsePhobiaText(part);
-          allUsed.add(pr.name);
-        }
-      }
-      if (allUsed.has(parsed.name)) throw new Error(`„${parsed.name}“ уже взято другим игроком`);
       const cur = typeof ch[key] === 'string' ? ch[key] : '';
       const parts = splitList(cur);
       const stored = key === 'hobby' ? `${parsed.name} (${(parsed as { level: string }).level})` : `${parsed.name} (${(parsed as { degree: PhobiaDegree }).degree})`;
@@ -508,15 +497,6 @@ export class GameEngine {
       const diag = cleanParts.join(', ');
       ch.health = existing.bodyBuild ? `${diag} · телосложение: ${existing.bodyBuild}` : diag;
     } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
-      if (key === 'bigInventory') {
-        if (!BIG_INVENTORY.includes(entry)) throw new Error(`„${entry}“ не найден`);
-        const allUsed = new Set<string>();
-        for (const pp of room.players.values()) {
-          if (pp.id === p.id) continue;
-          for (const part of splitList(typeof pp.character?.[key] === 'string' ? pp.character[key] : '')) allUsed.add(part);
-        }
-        if (allUsed.has(entry)) throw new Error(`„${entry}“ уже взято другим игроком`);
-      }
       const cur = typeof ch[key] === 'string' ? ch[key] : '';
       const parts = splitList(cur);
       parts.push(entry);
@@ -684,13 +664,6 @@ export class GameEngine {
     if (!p || !p.character) throw new Error('Игрок или персонаж не найден');
     const ch = p.character;
     if (key === 'professionAbility') throw new Error('Возможность профессии вычисляется из профессии и стажа')
-    const rollDifferentMonths = (oldMonths: number): number => {
-      for (let i = 0; i < 100; i++) {
-        const m = Math.floor(Math.random() * 180) + 1;
-        if (m !== oldMonths) return m;
-      }
-      return oldMonths % 180 + 1;
-    };
     const applyIdx = entryIndex === undefined || entryIndex === 'all' ? -1 : Number(entryIndex);
     if (key === 'profession') {
       const used = usedProfessionIds(Array.from(room.players.values()).filter((o) => o.id !== p.id));
@@ -700,20 +673,20 @@ export class GameEngine {
         const pick = pickFreeProfession(used);
         if (!pick) throw new Error('Профессии в комнате закончились');
         used.add(pick.id);
-        ch.professions = [makeEntry(pick.id, rollDifferentMonths(0))];
+        ch.professions = [makeEntry(pick.id, randomExperienceMonthsDifferent(0))];
       } else {
         ch.professions = entries.map((e) => {
           const pick = pickFreeProfession(used);
           if (!pick) throw new Error('Профессии в комнате закончились');
           used.add(pick.id);
-          return { entryId: e.entryId, professionId: pick.id, experienceMonths: rollDifferentMonths(e.experienceMonths) };
+          return { entryId: e.entryId, professionId: pick.id, experienceMonths: randomExperienceMonthsDifferent(e.experienceMonths) };
         });
       }
     } else if (key === 'стаж') {
       const entries = ch.professions || [];
       if (applyIdx >= 0 && (!entries || applyIdx >= entries.length)) throw new Error(`Индекс записи professions вне диапазона`);
       ch.professions = entries.map((e, i) => {
-        if (applyIdx === -1 || i === applyIdx) return { ...e, experienceMonths: rollDifferentMonths(e.experienceMonths) };
+        if (applyIdx === -1 || i === applyIdx) return { ...e, experienceMonths: randomExperienceMonthsDifferent(e.experienceMonths) };
         return e;
       });
     } else if (key === 'степень болезни') {
@@ -723,7 +696,7 @@ export class GameEngine {
       if (parts.length === 0) throw new Error('Нет диагнозов для рандомизации степени')
       if (applyIdx >= 0 && (applyIdx < 0 || applyIdx >= parts.length)) throw new Error('Индекс диагноза вне диапазона')
       const updated = parts.map((e, i) => {
-        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sev})`)
+        if (applyIdx === -1 || i === applyIdx) return e.replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${sev})`)
         return e
       })
       const diag = updated.join(', ')
@@ -762,7 +735,7 @@ export class GameEngine {
         ch.healthSeverity = null;
       } else {
         const firstDiag = newDiags[0];
-        const sevMatch = firstDiag.match(/\((лёгкая|средняя|тяжелая)\)/);
+        const sevMatch = firstDiag.match(/\((лёгкая|средняя|тяжелая|критическая)\)/);
         ch.healthSeverity = sevMatch ? (sevMatch[1] as HealthSeverity) : null;
       }
       return;
@@ -785,8 +758,7 @@ export class GameEngine {
       let attempts = 0;
       do {
         if (key === 'hobby') {
-          const m = Math.floor(r() * 60) + 1;
-          val = `${randomPick(HOBBIES)} (${hobbyLabel(m)})`;
+          val = `${randomPick(HOBBIES)} (${randomHobbyLevel()})`;
         } else if (key === 'phobia') {
           val = `${randomPick(PHOBIAS)} (${randomPick(PHOBIA_DEGREES)})`;
         } else if (key === 'health') {
@@ -893,12 +865,12 @@ export class GameEngine {
     } else if (key === 'степень болезни') {
       const ea = splitList(parseHealthString(typeof ta.health === 'string' ? ta.health : '').diagnoses);
       const eb = splitList(parseHealthString(typeof tb.health === 'string' ? tb.health : '').diagnoses);
-      const sev = (e: string) => { const m = e.match(/\((лёгкая|средняя|тяжелая)\)/); return m ? m[1] : null; };
+      const sev = (e: string) => { const m = e.match(/\((лёгкая|средняя|тяжелая|критическая)\)/); return m ? m[1] : null; };
       const n = Math.min(ea.length, eb.length);
       for (let i = 0; i < n; i++) {
         const sa = sev(ea[i]), sb = sev(eb[i]);
-        if (sa) ea[i] = ea[i].replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sb})`);
-        if (sb) eb[i] = eb[i].replace(/\((лёгкая|средняя|тяжелая)\)/, `(${sa})`);
+        if (sa) ea[i] = ea[i].replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${sb})`);
+        if (sb) eb[i] = eb[i].replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${sa})`);
       }
       const ha = parseHealthString(typeof ta.health === 'string' ? ta.health : '');
       const hb = parseHealthString(typeof tb.health === 'string' ? tb.health : '');
@@ -1101,6 +1073,7 @@ export class GameEngine {
     if (!this.isHost(room, hostId)) throw new Error('Только ведущий');
     const out: FullCharacterData[] = [];
     for (const p of room.players.values()) {
+      if (!p.character) continue;
       out.push({ id: p.id, name: p.name, character: p.character! });
     }
     return out;

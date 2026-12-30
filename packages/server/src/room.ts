@@ -112,12 +112,13 @@ export class RoomManager {
 
     const playerId = makeId()
     const playerToken = makeToken()
+    const spectator = existing.started === true || existing.finished === true
     const player: Player = {
       id: playerId,
       name,
       token: playerToken,
       isHost: false,
-      status: 'alive',
+      status: spectator ? 'spectator' : 'alive',
       offline: false,
       character: null,
       revealed: newRevealedFlags(),
@@ -130,7 +131,7 @@ export class RoomManager {
     }
     existing.players.set(playerId, player)
     existing.lastActivity = Date.now()
-    this.log(existing, null, 'Игрок вошёл', name)
+    this.log(existing, null, spectator ? 'Наблюдатель вошёл' : 'Игрок вошёл', name)
     return { room: existing, player, created: false }
   }
 

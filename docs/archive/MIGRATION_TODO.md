@@ -1,4 +1,6 @@
-﻿# MIGRATION_TODO — открытые пункты после миграции профессий и удаления заявок карт
+﻿> Архивный файл: отражает состояние на момент миграции профессий и удаления заявок карт, не актуализируется под текущие задачи.
+
+# MIGRATION_TODO — открытые пункты после миграции профессий и удаления заявок карт
 
 ## Что удалено в этом ходе
 - protocol.ts: убраны zod-схемы CardRequestSchema/CardApplySchema/CardRejectSchema и их Input-типы, а также события card_request/card_apply/card_reject из ClientToServerEvents и ServerToClientEvents.

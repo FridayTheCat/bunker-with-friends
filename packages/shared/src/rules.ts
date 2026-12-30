@@ -30,7 +30,7 @@ export const DIAGNOSES = [
 
 export const ALL_HEALTH_OPTIONS = [HEALTHY_TEXT, ...DIAGNOSES];
 
-export const HEALTH_SEVERITIES = ['лёгкая','средняя','тяжелая'] as const;
+export const HEALTH_SEVERITIES = ['лёгкая', 'средняя', 'тяжелая', 'критическая'] as const;
 
 export const PHOBIAS = [
   'Клаустрофобия','Никтофобия','Агорафобия','Социофобия','Мизофобия','Аквафобия','Пирофобия','Гемофобия','Инсектофобия','Арахнофобия','Музофобия','Танатофобия','Айхмофобия','Трипофобия','Кинофобия','Офидиофобия','Антропофобия','Глоссофобия','Неофобия','Талассофобия','Атихифобия','Фармакофобия','Токофобия','Радиофобия','Хемофобия','Блаттофобия','Орнитофобия','Ихтиофобия','Микофобия','Бактериофобия','Вирусофобия','Канцерофобия','Кардиофобия','Дентофобия','Трипанофобия','Аутофобия','Эремофобия','Хронофобия','Сомнифобия','Климакофобия','Акрофобия','Аэрофобия','Амаксофобия','Гелиофобия','Селенофобия','Астрафобия','Геронтофобия','Андрофобия','Гинекофобия','Токсикофобия','Осмофобия','Фонофобия','Мелофобия','Арифмофобия'
@@ -76,7 +76,7 @@ export const FACTS = [
   'Был в походах',
   'Умеет разводить огонь без спичек',
   'Знает приёмы самообороны',
-  'Умеет вёзти переговоры',
+  'Умеет вести переговоры',
   'Имеет навыки слесаря',
   'Знает точное место скрытого запаса',
   'Умеет читать карту и компас',
@@ -382,6 +382,40 @@ export function hobbyLabel(months: number): string {
   return 'Мастер (гуру)';
 }
 
+export type ExperienceLevel = 'Новичок' | 'Стажёр' | 'Любитель' | 'Опытный' | 'Профессионал' | 'Эксперт';
+
+export const EXPERIENCE_LEVELS: ExperienceLevel[] = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт'];
+
+export const EXPERIENCE_MONTH_RANGES: Record<ExperienceLevel, [number, number]> = {
+  'Новичок': [1, 3],
+  'Стажёр': [4, 12],
+  'Любитель': [13, 24],
+  'Опытный': [25, 60],
+  'Профессионал': [61, 120],
+  'Эксперт': [121, 180],
+};
+
+export const HOBBY_LEVELS = ['Новичок', 'Любитель', 'Опытный', 'Продвинутый', 'Мастер (гуру)'] as const;
+
+export function randomExperienceMonths(rng: () => number = Math.random): number {
+  const level = randomPick(EXPERIENCE_LEVELS, rng);
+  const [min, max] = EXPERIENCE_MONTH_RANGES[level];
+  return min + Math.floor(rng() * (max - min + 1));
+}
+
+export function randomHobbyLevel(rng: () => number = Math.random): string {
+  return randomPick(HOBBY_LEVELS, rng);
+}
+
+export function randomExperienceMonthsDifferent(oldMonths: number, rng: () => number = Math.random): number {
+  const oldLabel = experienceLabel(oldMonths);
+  const others = EXPERIENCE_LEVELS.filter((l) => l !== oldLabel);
+  if (others.length === 0) return randomExperienceMonths(rng);
+  const level = randomPick(others, rng);
+  const [min, max] = EXPERIENCE_MONTH_RANGES[level];
+  return min + Math.floor(rng() * (max - min + 1));
+}
+
 export function randomPick<T>(arr: readonly T[], rng: () => number = Math.random): T {
   return arr[Math.floor(rng() * arr.length)]!;
 }
@@ -420,7 +454,7 @@ export function generateCharacter(
     return pick;
   })();
 
-  const experienceMonths = Math.floor(rng() * 180) + 1;
+  const experienceMonths = randomExperienceMonths(rng);
   const entryId = crypto.randomUUID();
   const professions = [{ entryId, professionId: professionObj.id, experienceMonths }];
 
@@ -451,8 +485,7 @@ export function generateCharacter(
     const pool = HOBBIES.filter((h) => !used.hobbies.has(h));
     const pick = randomPick(pool.length ? pool : HOBBIES, rng);
     used.hobbies.add(pick);
-    const months = Math.floor(rng() * 60) + 1;
-    return `${pick} (${hobbyLabel(months)})`;
+    return `${pick} (${randomHobbyLevel(rng)})`;
   })();
 
   const phobia = `${randomPick(PHOBIAS, rng)} (${randomPick(PHOBIA_DEGREES, rng)})`;
@@ -487,10 +520,17 @@ export function parseHealthString(health: string): { diagnoses: string; bodyBuil
 }
 
 export function parseHobbyText(text: string): { name: string; level: string; months: number } {
-  const m = text.match(/^(.+?)\s*\(([^)]+)\)$/)
+  const m = text.match(/^(.+?)\s*\((.*)\)$/)
   const name = m ? m[1].trim() : text.trim()
   const level = m ? m[2].trim() : 'Новичок'
-  const months = level === 'Новичок' ? 1 : level === 'Любитель' ? 18 : level === 'Опытный' ? 36 : level === 'Продвинутый' ? 60 : 150
+  const monthByLevel: Record<string, number> = {
+    Новичок: 1,
+    Любитель: 6,
+    Опытный: 18,
+    Продвинутый: 36,
+    'Мастер (гуру)': 150,
+  }
+  const months = monthByLevel[level] ?? 150
   return { name, level, months }
 }
 
@@ -567,7 +607,7 @@ export function randomDiagnosisValue(): string {
 
 export function updateHealthSeverities(health: string, severity: HealthSeverity): string {
   const { diagnoses, bodyBuild } = parseHealthString(health)
-  const updated = splitEntries(diagnoses).map((e) => e.replace(/\((лёгкая|средняя|тяжелая)\)/, `(${severity})`))
+  const updated = splitEntries(diagnoses).map((e) => e.replace(/\((лёгкая|средняя|тяжелая|критическая)\)/, `(${severity})`))
   const diag = updated.join(', ')
   return bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag
 }
@@ -590,19 +630,19 @@ export function randomizeCharacteristic(char: Character, key: string): void {
       if (entries.length === 0) {
         const p = randomPick(PROFESSIONS);
         used.add(p.id);
-        char.professions = [{ entryId: crypto.randomUUID(), professionId: p.id, experienceMonths: Math.floor(r() * 180) + 1 }];
+        char.professions = [{ entryId: crypto.randomUUID(), professionId: p.id, experienceMonths: randomExperienceMonths(r) }];
       } else {
         char.professions = entries.map((e: any) => {
           const pool = PROFESSIONS.filter((pr) => !used.has(pr.id));
           const pick = randomPick(pool.length ? pool : PROFESSIONS);
           used.add(pick.id);
-          return { entryId: e.entryId, professionId: pick.id, experienceMonths: Math.floor(r() * 180) + 1 };
+          return { entryId: e.entryId, professionId: pick.id, experienceMonths: randomExperienceMonths(r) };
         });
       }
       break
     }
     case 'стаж': {
-      char.professions = (char.professions || []).map((e) => ({ ...e, experienceMonths: Math.floor(r() * 180) + 1 }));
+      char.professions = (char.professions || []).map((e) => ({ ...e, experienceMonths: randomExperienceMonths(r) }));
       break
     }
     case 'professionAbility': break // computed from profession + стаж, direct randomize prohibited
@@ -613,7 +653,7 @@ export function randomizeCharacteristic(char: Character, key: string): void {
       const diags = Array.from({ length: count }, () => `${randomPick(DIAGNOSES)} (${randomPick(HEALTH_SEVERITIES)})`)
       char.health = `${diags.join(', ')} · телосложение: ${build}`
       const first = splitEntries(diags.join(', ')).find((d) => d.includes('(')) 
-      char.healthSeverity = first ? (first.match(/\((лёгкая|средняя|тяжелая)\)/)?.[1] as HealthSeverity) ?? null : null
+      char.healthSeverity = first ? (first.match(/\((лёгкая|средняя|тяжелая|критическая)\)/)?.[1] as HealthSeverity) ?? null : null
       break
     }
     case 'степень болезни': {
@@ -625,7 +665,7 @@ export function randomizeCharacteristic(char: Character, key: string): void {
     case 'hobby': {
       const cur = typeof char.hobby === 'string' ? char.hobby : (char.hobby as any)?.name ? `${(char.hobby as any).name} (${(char.hobby as any).level})` : ''
       const count = splitEntries(cur).length || 1
-      char.hobby = Array.from({ length: count }, () => { const m = Math.floor(r() * 60) + 1; return `${randomPick(HOBBIES)} (${hobbyLabel(m)})` }).join(', ')
+      char.hobby = Array.from({ length: count }, () => `${randomPick(HOBBIES)} (${randomHobbyLevel(r)})`).join(', ')
       break
     }
     case 'phobia': {
@@ -664,9 +704,9 @@ export function randomCharacteristicValue(key: string): string {
     case 'trait': return randomPick(TRAITS)
     case 'profession': {
       const p = randomPick(PROFESSIONS);
-      return `${p.name} (${experienceLabel(Math.floor(r() * 180) + 1)})`
+      return `${p.name} (${experienceLabel(randomExperienceMonths(r))})`
     }
-    case 'стаж': return experienceLabel(Math.floor(r() * 180) + 1)
+    case 'стаж': return experienceLabel(randomExperienceMonths(r))
     case 'health': {
       // "Добавить случайно" для здоровья генерирует только болезни
       return `${randomPick(DIAGNOSES, r)} (${randomPick(HEALTH_SEVERITIES, r)})`
@@ -674,7 +714,7 @@ export function randomCharacteristicValue(key: string): string {
     case 'степень болезни': return randomPick(HEALTH_SEVERITIES)
     case 'степень фобии': return randomPick(PHOBIA_DEGREES)
     case 'телосложение': return randomPick(BUILDS)
-    case 'hobby': { const m = Math.floor(r() * 60) + 1; return `${randomPick(HOBBIES)} (${hobbyLabel(m)})` }
+    case 'hobby': return `${randomPick(HOBBIES)} (${randomHobbyLevel(r)})`
     case 'phobia': return `${randomPick(PHOBIAS)} (${randomPick(PHOBIA_DEGREES)})`
     case 'bigInventory': return randomPick(BIG_INVENTORY)
     case 'backpack': return randomPick(BACKPACK)

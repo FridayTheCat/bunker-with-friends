@@ -4,8 +4,10 @@ let socketInstance: Socket | null = null
 
 export function getSocket(): Socket {
   if (!socketInstance) {
-    const url = import.meta.env.DEV ? 'http://localhost:4000' : undefined
-    socketInstance = io(url, { transports: ['websocket', 'polling'] })
+    socketInstance = io({
+      transports: ['websocket', 'polling'],
+      extraHeaders: { 'ngrok-skip-browser-warning': 'true' }
+    })
   }
   return socketInstance
 }

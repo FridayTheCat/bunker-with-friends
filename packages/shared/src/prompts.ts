@@ -1,5 +1,11 @@
 import { getProfessionById, experienceLabel, parseHealthString } from './rules'
-import type { Catastrophe, Bunker, Player, Character } from './types'
+import type { Catastrophe, Bunker, Character, PlayerStatus } from './types'
+
+export interface SurvivalParticipant {
+  name: string
+  status: PlayerStatus
+  character: Character | null
+}
 
 export function stripTrailingDot(text: string): string {
   return text.endsWith('.') ? text.slice(0, -1) : text
@@ -38,9 +44,9 @@ export function describeCharacter(character: Character): string {
   return parts.join('\n')
 }
 
-export function generateSurvivalPrompt(catastrophe: Catastrophe, bunker: Bunker, players: Player[]): string {
+export function generateSurvivalPrompt(catastrophe: Catastrophe, bunker: Bunker, participants: SurvivalParticipant[]): string {
   const lines: string[] = []
-  lines.push('Смоделируй выживет ли отряд в бункере при следующих событиях (без детальных статистик):')
+  lines.push('Смоделируй выживет ли отряд в бункере при следующих событиях (без детальных статистик, в виде истории):')
   lines.push('')
   lines.push('Информация о катаклизме:')
   lines.push(`описание: ${stripTrailingDot(catastrophe.description)}`)
@@ -62,22 +68,31 @@ export function generateSurvivalPrompt(catastrophe: Catastrophe, bunker: Bunker,
     lines.push(`возможности: ${bunker.features.join(', ')}`)
   }
   lines.push('')
-  lines.push('Состав отряда:')
-  const alivePlayers = players.filter((p) => p.status === 'alive')
-  for (const player of alivePlayers) {
-    if (player.character) {
-      lines.push(`${player.name}:`)
-      lines.push(describeCharacter(player.character))
+ 
+  const aliveParticipants = participants.filter((p) => p.status === 'alive' && p.character)
+  if (aliveParticipants.length) {
+    lines.push('Состав отряда:')
+
+    for (const participant of aliveParticipants) {
+      lines.push(`${participant.name}:`)
+      lines.push(describeCharacter(participant.character!))
+      lines.push('')
     }
   }
-  lines.push('')
-  lines.push('Так же дай оценку тому, что не были приняты в бункер следующие персонажи:')
-  const eliminatedPlayers = players.filter((p) => p.status === 'eliminated')
-  for (const player of eliminatedPlayers) {
-    if (player.character) {
-      lines.push(`${player.name}:`)
-      lines.push(describeCharacter(player.character))
+
+  const eliminatedParticipants = participants.filter((p) => p.status === 'eliminated' && p.character)
+  if (eliminatedParticipants.length) {
+    lines.push('Так же дай оценку тому, что не были приняты в бункер следующие персонажи:')
+
+    for (const participant of eliminatedParticipants) {
+      lines.push(`${participant.name}:`)
+      lines.push(describeCharacter(participant.character!))
+      lines.push('')
     }
+  }
+
+  if (lines[lines.length - 1] === '') {
+    lines.pop();
   }
   return lines.join('\n')
 }

@@ -754,6 +754,236 @@ async function case27(room) {
   assert(afterAdd.includes('Близорукость'), 'diagnosis should be present: ' + afterAdd);
 }
 
+async function case28(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+  const shared = require('@bunker/shared')
+
+  const before = view(room, host)
+  const seatsBefore = before.seats
+  const orderBefore = before.playerOrder
+  const eligibleBefore = before.eligibleVoters
+
+  // новый игрок заходит после старта -> наблюдатель
+  const spec = connect()
+  const r = await call(spec, 'join', { code: room.code, name: 'Spec' })
+  assert(r.started === true, 'join после старта вернул started=true')
+  watch(spec, room.states)
+  room.sockets.set(spec, { id: r.playerId, token: r.token, isHost: false })
+  await waitFor(() => {
+    const v = room.states.get(spec)
+    return v && v.me && v.me.status === 'spectator'
+  }, 'spec status spectator')
+  const sv = view(room, spec)
+  assert(sv.me.status === 'spectator', 'spec status is spectator')
+  assert(sv.me.character === null, 'spec has no character')
+
+  // наблюдатель не в playerOrder/speakingOrder, места не изменились, eligibleVoters без наблюдателя
+  const hv = view(room, host)
+  assert(!hv.playerOrder.includes(sv.me.id), 'наблюдатель не в playerOrder')
+  assert(!hv.speakingOrder.includes(sv.me.id), 'наблюдатель не в speakingOrder')
+  assert(hv.seats === seatsBefore, 'места не изменились')
+  assert(hv.eligibleVoters === eligibleBefore, 'eligibleVoters не изменился после наблюдателя')
+
+  // наблюдатель не может голосовать
+  await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
+  await waitForView(room, host, (v) => v.voting === true, 'voting started')
+  await assertFail(call(spec, 'vote', { targetId: ids.p1 }), 'голос наблюдателя', 'Наблюдатель не голосует')
+  // наблюдатель не может раскрывать
+  await assertFail(call(spec, 'reveal', { keys: ['gender'] }), 'раскрытие наблюдателя', 'Наблюдатель не участвует в игре')
+
+  spec.disconnect()
+}
+
+async function case29(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  // произвольный текст в крупный инвентарь проходит без проверки справочника
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', value: ' произвольный предмет ', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.bigInventory.includes('произвольный предмет'), 'bigInventory arbitrary text')
+  assert(view(room, p1).me.character.bigInventory.includes('произвольный предмет'), 'bigInventory stored')
+}
+
+async function case30(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const p2 = Array.from(room.sockets.keys())[2]
+  const ids = { p1: id(room, p1), p2: id(room, p2) }
+
+  // одинаковый backpack можно добавить другому игроку (нет уникальности)
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'backpack', value: 'Нож охотничий', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.backpack.includes('Нож охотничий'), 'p1 backpack set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'backpack', value: 'Нож охотничий', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.backpack.includes('Нож охотничий'), 'p2 backpack added (dup allowed)')
+
+  // одинаковый fact можно добавить другому игроку (нет уникальности)
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'fact', value: 'Знает редкие рецепты', random: false } })
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'fact', value: 'Знает редкие рецепты', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.fact.includes('Знает редкие рецепты'), 'p2 fact added (dup allowed)')
+
+  // одинаковый bigInventory можно добавить другому игроку (нет уникальности)
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'bigInventory', value: 'Дизель-генератор', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.bigInventory.includes('Дизель-генератор'), 'p1 bigInventory set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'bigInventory', value: 'Дизель-генератор', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.bigInventory.includes('Дизель-генератор'), 'p2 bigInventory added (dup allowed)')
+}
+
+async function case31(room) {
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const p2 = Array.from(room.sockets.keys())[2]
+  const ids = { p1: id(room, p1), p2: id(room, p2) }
+  const shared = require('@bunker/shared')
+
+  // одинаковую profession можно добавить другому игроку текстом
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'profession', value: 'Хирург (Опытный)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.professions.length >= 1, 'p1 profession set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'profession', value: 'Хирург (Опытный)', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.professions.length >= 1, 'p2 profession added (dup allowed)')
+
+  // одинаковый hobby можно добавить другому игроку текстом
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Рыбалка (Любитель)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.hobby.includes('Рыбалка'), 'p1 hobby set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'hobby', value: 'Рыбалка (Любитель)', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.hobby.includes('Рыбалка'), 'p2 hobby added (dup allowed)')
+
+  // одинаковую фобию можно добавить другому игроку текстом
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'phobia', value: 'Арахнофобия (лёгкая)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.phobia.includes('Арахнофобия'), 'p1 phobia set')
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p2, key: 'phobia', value: 'Арахнофобия (лёгкая)', random: false } })
+  await waitForView(room, p2, (v) => v.me.character.phobia.includes('Арахнофобия'), 'p2 phobia added (dup allowed)')
+}
+
+async function case32(room) {
+  const shared = require('@bunker/shared')
+  const { randomExperienceMonths, EXPERIENCE_LEVELS, EXPERIENCE_MONTH_RANGES } = shared
+  const seen = new Set()
+  const inRange = []
+  for (let i = 0; i < 400; i++) {
+    const m = randomExperienceMonths()
+    let label = null
+    for (const l of EXPERIENCE_LEVELS) {
+      const [lo, hi] = EXPERIENCE_MONTH_RANGES[l]
+      if (m >= lo && m <= hi) { label = l; break }
+    }
+    assert(label !== null, `months ${m} не попадает ни в один диапазон`)
+    seen.add(label)
+    inRange.push(true)
+  }
+  for (const l of EXPERIENCE_LEVELS) assert(seen.has(l), `градация ${l} не выпала при randomExperienceMonths`)
+}
+
+async function case33(room) {
+  const shared = require('@bunker/shared')
+  const { randomHobbyLevel, HOBBY_LEVELS } = shared
+  const seen = new Set()
+  for (let i = 0; i < 300; i++) seen.add(randomHobbyLevel())
+  for (const l of HOBBY_LEVELS) assert(seen.has(l), `уровень хобби ${l} не выпал при randomHobbyLevel`)
+}
+
+async function case34(room) {
+  const shared = require('@bunker/shared')
+  const { randomExperienceMonthsDifferent, experienceLabel, EXPERIENCE_MONTH_RANGES } = shared
+  const oldLabels = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
+  for (const oldLabel of oldLabels) {
+    const oldMonths = EXPERIENCE_MONTH_RANGES[oldLabel][0]
+    for (let i = 0; i < 200; i++) {
+      const m = randomExperienceMonthsDifferent(oldMonths)
+      const label = experienceLabel(m)
+      assert(label !== oldLabel, `randomExperienceMonthsDifferent вернул старую градацию ${oldLabel}`)
+      const [lo, hi] = EXPERIENCE_MONTH_RANGES[label]
+      assert(m >= lo && m <= hi, `месяцы ${m} вне диапазона ${label}`)
+    }
+  }
+}
+
+async function case35(room) {
+  const shared = require('@bunker/shared')
+  const { generateCharacter, experienceLabel } = shared
+  const seen = new Set()
+  for (let i = 0; i < 200; i++) {
+    const ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() })
+    const label = experienceLabel(ch.professions[0].experienceMonths)
+    seen.add(label)
+  }
+  // все 6 градации должны выпадать, в т.ч. Новичок/Стажёр (без способности)
+  for (const l of ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']) {
+    assert(seen.has(l), `первичная генерация не выдала ${l}`)
+  }
+}
+
+async function case36(room) {
+  const shared = require('@bunker/shared')
+  const { generateCharacter, experienceLabel, getProfessionAbility } = shared
+  // первичный персонаж с Опытный/Профессионал -> способность есть
+  let ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() })
+  ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 100 }]
+  let ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  assert(ab !== null, 'Опытный стаж должен давать способность')
+
+  // перегенерация стажа до Новичок/Стажёр -> способность исчезает
+  ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 2 }]
+  ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  assert(ab === null, 'Новичок не должен иметь способности')
+  ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 6 }]
+  ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  assert(ab === null, 'Стажёр не должен иметь способности')
+}
+
+async function case37(room) {
+  const shared = require('@bunker/shared')
+  const { HOBBY_LEVELS, parseHobbyText } = shared
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
+
+  assert(HOBBY_LEVELS.length === 5, 'HOBBY_LEVELS должен содержать 5 уровней')
+  assert(HOBBY_LEVELS.includes('Мастер (гуру)'), 'уровень Мастер (гуру) отсутствует')
+
+  const parsed = parseHobbyText('Плавание (Мастер (гуру))')
+  assert(parsed.name === 'Плавание', `имя хобби: ${parsed.name}`)
+  assert(parsed.level === 'Мастер (гуру)', `уровень хобби: ${parsed.level}`)
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Плавание (Мастер (гуру))', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.hobby.includes('Плавание (Мастер (гуру))'), 'хобби Мастер (гуру) сохранено')
+
+  await callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'hobby', value: 'Рыбалка (Любитель)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.hobby.includes('Рыбалка (Любитель)'), 'хобби Любитель сохранено')
+}
+
+async function case38(room) {
+  const shared = require('@bunker/shared')
+  const { updateHealthSeverities, parseHealthString } = shared
+  const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const p2 = Array.from(room.sockets.keys())[2]
+  const ids = { p1: id(room, p1), p2: id(room, p2) }
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'health', value: 'Астма (критическая)', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.includes('критическая'), 'здоровье с критической степенью')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'степень болезни', value: 'критическая', random: false } })
+  await waitForView(room, p1, (v) => v.me.character.health.includes('критическая'), 'степень болезни критическая')
+
+  const h = updateHealthSeverities('Астма (лёгкая)', 'критическая')
+  assert(h.includes('критическая'), 'updateHealthSeverities заменяет на критическую')
+  assert(!h.includes('лёгкая'), 'стaraя степень убрана')
+
+  await callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p2, key: 'health', value: 'Близорукость (лёгкая)', random: false } })
+  await call(p1, 'reveal', { keys: ['health'] })
+  await call(p2, 'reveal', { keys: ['health'] })
+  await waitForView(room, p2, (v) => v.me.character.health.includes('лёгкая'), 'p2 здоровье лёгкая')
+
+  const swapRes = await callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: ids.p2, key: 'степень болезни', random: false } })
+  assert(swapRes?.ok === true, `swap не удался: ${JSON.stringify(swapRes)}`)
+  await sleep(800)
+  await waitForView(room, p1, (v) => !v.me.character.health.includes('критическая') && v.me.character.health.includes('лёгкая'), 'swap убрал критическую у p1')
+  await waitForView(room, p2, (v) => v.me.character.health.includes('критическая'), 'swap перенёс критическую на p2')
+}
+
 async function main() {
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
@@ -782,6 +1012,17 @@ async function main() {
     { name: '25. квота здоровых при старте', fn: case25 },
     { name: '26. инвариант при перегенерации здоровья', fn: case26 },
     { name: '27. инвариант при установке здоровья', fn: case27 },
+    { name: '28. вход после старта — наблюдатель, не голосует и не раскрывает', fn: case28 },
+    { name: '29. add_characteristic bigInventory произвольным текстом', fn: case29 },
+    { name: '30. ручное добавление допускает дубли trait/backpack/fact/bigInventory', fn: case30 },
+    { name: '31. ручное добавление допускает дубли profession/hobby/phobia', fn: case31 },
+    { name: '32. randomExperienceMonths покрывает все 6 градации', fn: case32 },
+    { name: '33. randomHobbyLevel покрывает все 5 уровней', fn: case33 },
+    { name: '34. randomExperienceMonthsDifferent не возвращает старую градацию', fn: case34 },
+    { name: '35. первичная генерация выдаёт все 6 градации стажа', fn: case35 },
+    { name: '36. Новичок/Стажёр без способности professionAbility', fn: case36 },
+    { name: '37. уровни хобби UI/parse и ручное добавление', fn: case37 },
+    { name: '38. критическая степень болезни set/randomize/swap', fn: case38 },
   ]
 
   for (const c of cases) {

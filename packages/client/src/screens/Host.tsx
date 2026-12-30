@@ -16,6 +16,7 @@ import {
   HOBBIES,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
+  HOBBY_LEVELS,
 } from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
 import SelectWithSearch from '../components/SelectWithSearch'
@@ -96,7 +97,6 @@ const isAttributeKey = (key: string): boolean => attributeKeys.includes(key)
 
 // Пулы значений для выпадающих списков характеристик.
 const TIERS = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
-const HOBBY_LEVELS = ['Продвинутый', 'Опытный', 'Новичок']
 
 const characteristicPools: Record<string, string[]> = {
   profession: PROFESSIONS.map((p) => p.name),
@@ -128,7 +128,7 @@ const compositeParts: Record<string, { label: string; options: string[] }[]> = {
   ],
   hobby: [
     { label: 'Хобби', options: [...HOBBIES] },
-    { label: 'Уровень', options: HOBBY_LEVELS },
+    { label: 'Уровень', options: [...HOBBY_LEVELS] },
   ],
 }
 
@@ -343,6 +343,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   }, [setKey])
 
   const me = view.me
+  const showVoteDetails = !view.voting
   const playersByOrder = new Map<string, typeof me | (typeof view.players)[number]>();
   playersByOrder.set(me.id, me);
   for (const p of view.players) playersByOrder.set(p.id, p);
@@ -506,7 +507,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               </p>
               <span className="text-[10px] text-slate-500">Голосов: {view.votedCount} из {view.eligibleVoters}</span>
             </div>
-            {view.pendingElimination.length > 0 ? (
+            {showVoteDetails && view.pendingElimination.length > 0 ? (
               <div className="space-y-1 rounded border border-acid-500/30 bg-acid-500/10 p-2">
                 <p className="text-[10px] uppercase text-acid-400">Кандидаты</p>
                 {view.pendingElimination.map((id) => {
@@ -519,6 +520,8 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                   )
                 })}
               </div>
+            ) : view.voting ? (
+              <p className="text-xs text-slate-500">Итоги будут видны после завершения голосования.</p>
             ) : (
               <p className="text-xs text-slate-500">Кандидатов пока нет</p>
             )}
@@ -535,7 +538,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     </div>
                     <div className="flex items-center gap-2">
                       {voted && <span className="text-[10px] text-acid-400 mono">голосовал</span>}
-                      {target && <span className="text-[10px] text-slate-500">→ {target}</span>}
+                      {showVoteDetails && target && <span className="text-[10px] text-slate-500">→ {target}</span>}
                     </div>
                   </div>
                 )

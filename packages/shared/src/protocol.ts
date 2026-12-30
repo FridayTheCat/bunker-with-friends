@@ -15,10 +15,10 @@ export type ReconnectInput = z.infer<typeof ReconnectSchema>;
 export const StartGameSchema = z.object({});
 export type StartGameInput = z.infer<typeof StartGameSchema>;
 
-export const RevealSchema = z.object({ keys: z.array(z.string()).min(1).max(13) });
+export const RevealSchema = z.object({ keys: z.array(z.string().min(1)).min(1).max(100) });
 export type RevealInput = z.infer<typeof RevealSchema>;
 
-export const HideRevealSchema = z.object({ keys: z.array(z.string()).min(1).max(13) });
+export const HideRevealSchema = z.object({ keys: z.array(z.string().min(1)).min(1).max(100) });
 export type HideRevealInput = z.infer<typeof HideRevealSchema>;
 
 export const ChatSchema = z.object({ text: z.string().trim().min(1).max(500) });
