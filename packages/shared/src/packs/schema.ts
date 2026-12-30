@@ -74,3 +74,17 @@ export const packSchema = z.object({
 })
 
 export type Pack = z.infer<typeof packSchema>
+
+export interface PackManifest {
+  id: string
+  name: string
+  version: number
+  counts: {
+    professions: number
+    hobbies: number
+    diagnoses: number
+    phobias: number
+    traits: number
+    specialCards: number
+  }
+}

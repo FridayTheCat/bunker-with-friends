@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import type { PlayerView, RoomSettings, LogEntry } from './types'
+import type { Pack } from './packs/schema'
+import type { PackManifest } from './packs/schema'
 
 export const roomCodeSchema = z
   .string()
@@ -61,6 +63,18 @@ export const UpdateSettingsSchema = z.object({
 })
 export type UpdateSettingsInput = z.infer<typeof UpdateSettingsSchema>
 
+export const GetPackSchema = z.object({
+  packId: z.string().optional()
+})
+export type GetPackInput = z.infer<typeof GetPackSchema>
+
+export const PackDataSchema = z.object({
+  pack: z.custom<Pack>((val) => Boolean(val && typeof val === 'object' && 'id' in val), {
+    message: 'pack must be a valid Pack object'
+  })
+})
+export type PackDataInput = z.infer<typeof PackDataSchema>
+
 export const LeaveRoomSchema = z.object({})
 export type LeaveRoomInput = z.infer<typeof LeaveRoomSchema>
 
@@ -92,6 +106,16 @@ export const AddCharacteristicSchema = z.object({
 })
 export type AddCharacteristicInput = z.infer<typeof AddCharacteristicSchema>
 
+export const GetPackListSchema = z.object({})
+export type GetPackListInput = z.infer<typeof GetPackListSchema>
+
+export const PackListSchema = z.object({
+  packs: z.array(z.custom<PackManifest>((val) => Boolean(val && typeof val === 'object' && 'id' in val), {
+    message: 'packs must be an array of PackManifest objects'
+  }))
+})
+export type PackListInput = z.infer<typeof PackListSchema>
+
 export type ClientToServerEvents = {
   join: JoinRoomInput
   reconnect: ReconnectInput
@@ -105,6 +129,8 @@ export type ClientToServerEvents = {
   manual_return: ManualReturnInput
   save_note: SaveNoteInput
   update_settings: UpdateSettingsInput
+  get_pack: GetPackInput
+  get_pack_list: GetPackListInput
   host_action: HostActionInput
   leave_room: LeaveRoomInput
 }
@@ -120,6 +146,8 @@ export type ServerToClientEvents = {
   settings_updated: RoomSettings
   room_closed: { reason: string }
   kicked: { reason: string }
+  pack_data: PackDataInput
+  pack_list: PackListInput
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {

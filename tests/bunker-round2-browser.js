@@ -425,7 +425,7 @@ async function main() {
     assert(ab.text.includes(c2.name) && ab.text.includes(c2.description), 'case1: спецкарта 2 имя+описание в блоке')
     assert(ab.text.includes('Спец. возможность 1') && ab.text.includes('Спец. возможность 2'), 'case1: метки спецкарт')
     const nonEmpty = (hc.professions || []).filter(
-      (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null
+      (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null
     ).length
     const cm = ab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
     assert(cm, 'case1: счётчик «Раскрыто: X/M» не найден')
@@ -439,9 +439,9 @@ async function main() {
     const bp1FullBefore = guestStates.get(bp1Socket).me.character
     const prof0Before = (bp1FullBefore.professions || [])[0]
     const prof0HadAbility =
-      prof0Before && shared.getProfessionAbility(prof0Before.professionId, prof0Before.experienceMonths) !== null
+      prof0Before && shared.getProfessionAbility(prof0Before.professionId, prof0Before.experienceMonths, shared.BASE_PACK) !== null
     const nonEmptyBp1Before = (bp1FullBefore.professions || []).filter(
-      (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null
+      (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null
     ).length
     const bp1Id = await getId(guests[0])
     await call(host, 'host_action', {
@@ -481,8 +481,8 @@ async function main() {
     const bp1Socket = guests[0].socket
     const bp1c = guestStates.get(bp1Socket).me.character
     const bp1AbilityNames = (bp1c.professions || [])
-      .filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths))
-      .map((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths).name)
+      .filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK))
+      .map((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK).name)
     await setSession('BP1', guests[0].token, false)
     await sleep(1200)
     await waitFor('case3 bp1 render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
@@ -653,11 +653,13 @@ async function main() {
           (v.me.character.professions || []).length === 2 &&
           shared.getProfessionAbility(
             v.me.character.professions[0].professionId,
-            v.me.character.professions[0].experienceMonths
+            v.me.character.professions[0].experienceMonths,
+            shared.BASE_PACK
           ) === null &&
           shared.getProfessionAbility(
             v.me.character.professions[1].professionId,
-            v.me.character.professions[1].experienceMonths
+            v.me.character.professions[1].experienceMonths,
+            shared.BASE_PACK
           ) !== null
         )
       },
@@ -666,7 +668,7 @@ async function main() {
     profs = guestStates.get(bp1Socket).me.character.professions
     const e1 = profs[1]
     assert(
-      shared.getProfessionAbility(e1.professionId, e1.experienceMonths) !== null,
+      shared.getProfessionAbility(e1.professionId, e1.experienceMonths, shared.BASE_PACK) !== null,
       'case Y1: entry1 имеет способность'
     )
     // способность раскрыта только у второй профессии (у первой скрыта — Новичок)
@@ -788,7 +790,7 @@ async function main() {
     }
     // способность раскрыта только у первой профессии
     const e0 = profs[0]
-    if (shared.getProfessionAbility(e0.professionId, e0.experienceMonths)) {
+    if (shared.getProfessionAbility(e0.professionId, e0.experienceMonths, shared.BASE_PACK)) {
       await call(bp1Socket, 'reveal', { keys: ['professionAbility:' + e0.entryId] })
       await waitFor(
         'case Y2 способность первой профессии раскрыта',
@@ -845,7 +847,7 @@ async function main() {
     // раскрываем ключ profession и способности обеих профессий (своя карта — всё видно)
     await call(host, 'reveal', { keys: ['profession'] })
     const abilityKeys = hostProfs
-      .filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths))
+      .filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK))
       .map((e) => 'professionAbility:' + e.entryId)
     for (const k of abilityKeys) await call(host, 'reveal', { keys: [k] })
     await waitFor(
@@ -948,7 +950,7 @@ async function main() {
     // гость раскрывает способность первой профессии (если она не пустая и ещё не раскрыта)
     const revealedAbilities = guestStates.get(bp1Socket).me.revealed || {}
     const prof0 = (bp1Full.professions || []).find((e) => {
-      const ab = shared.getProfessionAbility(e.professionId, e.experienceMonths)
+      const ab = shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK)
       return ab !== null && !revealedAbilities['professionAbility:' + e.entryId]
     })
     if (prof0) {
@@ -983,7 +985,7 @@ async function main() {
       `caseX: название нераскрытой спецкарты не должно быть в мини-блоке, текст: ${(mini.text || '').slice(0, 300)}`
     )
     if (prof0) {
-      const ab = shared.getProfessionAbility(prof0.professionId, prof0.experienceMonths)
+      const ab = shared.getProfessionAbility(prof0.professionId, prof0.experienceMonths, shared.BASE_PACK)
       if (ab)
         assert(
           (mini.text || '').includes(ab.name),
@@ -1188,8 +1190,8 @@ async function main() {
         return Boolean(
           c1 &&
           c2 &&
-          shared.getProfessionAbility(c1.professions[0].professionId, c1.professions[0].experienceMonths) !== null &&
-          shared.getProfessionAbility(c2.professions[0].professionId, c2.professions[0].experienceMonths) !== null
+          shared.getProfessionAbility(c1.professions[0].professionId, c1.professions[0].experienceMonths, shared.BASE_PACK) !== null &&
+          shared.getProfessionAbility(c2.professions[0].professionId, c2.professions[0].experienceMonths, shared.BASE_PACK) !== null
         )
       },
       5000
@@ -1483,6 +1485,16 @@ async function main() {
     }
     console.log('  ok: сброс — все сессии в лобби той же комнаты')
 
+    // Pack selector UI в лобби
+    const hasSelector = await evalJs(`(!!document.querySelector('select'))`)
+    assert(hasSelector, 'селектор пака присутствует в лобби')
+    await call(host, 'update_settings', { settings: { packId: 'mini' } })
+    await waitFor('packId=mini in state', async () => {
+      const v = hostStates.get(host)
+      return Boolean(v && v.settings && v.settings.packId === 'mini')
+    }, 5000)
+    console.log('  ok: селектор пака в лобби, смена packId отражается в state')
+
     // Гость выходит → лендинг
     await setSession('BP1', guests[0].token, false)
     await sleep(1000)
@@ -1563,6 +1575,206 @@ async function main() {
     }
     assert(hostRejected, 'токен хоста после закрытия не валиден')
     console.log('  ok: закрытие комнаты — гость и хост на /, комната удалена')
+  }
+
+  // ---------- Mini-пак: селектор, reveal способностей, редактор ----------
+  {
+    const mini = shared.getPack('mini')
+    const miniProfNames = mini.professions.map((p) => p.name).slice().sort()
+
+    // новая комната: хост + 3 гостя, packId=mini
+    const mhost = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
+    mhost.on('state', (s) => hostStates.set(mhost, s.view))
+    const mcreated = await call(mhost, 'join', { code: '', name: 'MiniHost' })
+    const mcode = mcreated.code
+    const mhostToken = mcreated.token
+    await call(mhost, 'update_settings', { settings: { minPlayers: 4 } })
+    const mguests = []
+    for (let i = 1; i <= 3; i++) {
+      const s = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
+      s.on('state', (v) => guestStates.set(s, v.view))
+      const r = await call(s, 'join', { code: mcode, name: `MP${i}` })
+      mguests.push({ socket: s, token: r.token, name: `MP${i}` })
+    }
+
+    const mgetId = async (g) => {
+      const v = hostStates.get(mhost)
+      return v.players.find((p) => p.name === g.name)?.id
+    }
+
+    const setSessionM = (name, token, isHost) =>
+      evalJs(`(() => {
+      localStorage.setItem('bunker_lobby_name', ${JSON.stringify(name)});
+      localStorage.removeItem('bunker_host_${mcode}');
+      localStorage.setItem('bunker_${isHost ? 'host' : 'player'}_${mcode}', ${JSON.stringify(token)});
+      location.href = '/play/${mcode}?g=' + Date.now();
+      return 'ok'
+    })()`)
+
+    // селектор пака в лобби: опции «Базовый» и «Мини», разные имена (до старта игры)
+    {
+      await evalJs(`(() => {
+        localStorage.setItem('bunker_lobby_name','MiniHost');
+        localStorage.setItem('bunker_host_${mcode}','${mhostToken}');
+        location.href = '/lobby/${mcode}?g=' + Date.now();
+        return 'ok'
+      })()`)
+      await waitFor('lobby render', async () => /Лобби/.test(await bodyText()), 10000)
+      const opts = await evalJs(`(() => {
+        const sel = document.querySelector('select')
+        return sel ? [...sel.options].map((o) => o.text.trim()) : null
+      })()`)
+      assert(opts, 'селектор пака найден')
+      assert(opts.includes('Базовый'), 'селектор содержит «Базовый»: ' + JSON.stringify(opts))
+      assert(opts.includes('Мини'), 'селектор содержит «Мини»: ' + JSON.stringify(opts))
+      assert(new Set(opts).size === opts.length, 'в селекторе нет дублей имён: ' + JSON.stringify(opts))
+      console.log('  ok: селектор пака в лобби — «Базовый» и «Мини»')
+    }
+
+    await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
+    await waitFor('packId=mini', () => {
+      const v = hostStates.get(mhost)
+      return Boolean(v && v.settings && v.settings.packId === 'mini')
+    }, 5000)
+    await call(mhost, 'start_game', {})
+    await waitFor('mstarted', () => hostStates.get(mhost)?.started === true && hostStates.get(mhost)?.finished === false, 5000)
+
+    // гостю MP1 стаж Профессионал (детерминированно entry 0)
+    const mp1 = mguests[0]
+    const mp1Id = await mgetId(mp1)
+    await call(mhost, 'host_action', {
+      type: 'set_characteristic',
+      payload: { playerId: mp1Id, key: 'стаж', value: 'Профессионал', entryIndex: 0 }
+    })
+    await waitFor(
+      'mp1 стаж Профессионал',
+      () => {
+        const v = guestStates.get(mp1.socket)
+        const ps = v && v.me && v.me.character && v.me.character.professions
+        return Boolean(ps && ps.length > 0 && shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths, mini) !== null)
+      },
+      5000
+    )
+    const mp1c = guestStates.get(mp1.socket).me.character
+    const mp1Entry = mp1c.professions[0]
+    const mp1Ability = shared.getProfessionAbility(mp1Entry.professionId, mp1Entry.experienceMonths, mini)
+    assert(mp1Ability, 'mp1 способность не пуста (mini)')
+    const nonEmpty = mp1c.professions.filter(
+      (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, mini) !== null
+    ).length
+
+    // UI гостя: знаменатель «Ваши возможности» = 2 + непустых способностей (mini)
+    await setSessionM(mp1.name, mp1.token, false)
+    await sleep(1200)
+    await waitFor('mp1 render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+    await waitFor('abilities block', () => abilitiesBlock() !== null, 5000)
+    const ab0 = await abilitiesBlock()
+    const cm0 = ab0.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
+    assert(cm0, 'счётчик «Раскрыто: X/M» не найден')
+    assert(Number(cm0[2]) === 2 + nonEmpty, `знаменатель ${cm0[2]} !== 2+${nonEmpty} (mini)`)
+    console.log('  ok: знаменатель «Ваши возможности» = 2 + непустых способностей (mini)')
+
+    // «Раскрыть всё» → X/M, X === M; у хоста в таблице «Возможности» способность профессии
+    assert((await clickAbilitiesButton('Раскрыть всё')) === 'clicked', 'кнопка Раскрыть всё')
+    await waitFor(
+      'abilities revealed',
+      async () => {
+        const ab = await abilitiesBlock()
+        if (!ab) return false
+        const m = ab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
+        return Boolean(m && Number(m[1]) === Number(m[2]) && Number(m[2]) > 0)
+      },
+      5000
+    )
+    await setSessionM('MiniHost', mhostToken, true)
+    await sleep(1200)
+    await waitFor('host opp table', async () => oppTableRows() !== null, 5000)
+    const caps = await oppTableRows()
+    const row = caps.rows.find((r) => r[0] && r[0].includes('MP1'))
+    assert(row, 'строка MP1 в таблице «Возможности»')
+    assert(row[3].includes(mp1Ability.name), `способность ${mp1Ability.name} в «Возможность профессии»: ${JSON.stringify(row)}`)
+    console.log('  ok: «Раскрыть всё» — X === M, способность видима хосту')
+
+    // «Скрыть всё» → X === 0
+    await setSessionM(mp1.name, mp1.token, false)
+    await sleep(1200)
+    assert((await clickAbilitiesButton('Скрыть всё')) === 'clicked', 'кнопка Скрыть всё')
+    await waitFor(
+      'abilities hidden',
+      async () => {
+        const ab = await abilitiesBlock()
+        if (!ab) return false
+        const m = ab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
+        return Boolean(m && Number(m[1]) === 0)
+      },
+      5000
+    )
+    console.log('  ok: «Скрыть всё» — X === 0')
+
+    // редактор хоста: дропдаун профессий совпадает с mini.professions по именам
+    await setSessionM('MiniHost', mhostToken, true)
+    await sleep(1200)
+    if (!(await ensureEditTab())) throw new Error('мини редактор: не удалось открыть вкладку Редактирование')
+    await sleep(1000)
+    const setKeyResult = await evalJs(`(() => {
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
+      const p = panels.find((x) => {
+        const h3 = x.querySelector('h3')
+        return h3 && h3.textContent.trim() === 'Установить / Заменить'
+      })
+      if (!p) return 'nopanel'
+      const charSel = [...p.querySelectorAll('select')][0]
+      if (!charSel) return 'nocharsel'
+      const profOpt = [...charSel.options].find((o) => o.text.trim() === 'Профессия')
+      if (!profOpt) return 'noprofkey'
+      charSel.value = profOpt.value
+      charSel.dispatchEvent(new Event('change', { bubbles: true }))
+      return 'set'
+    })()`)
+    assert(setKeyResult === 'set', 'профессия выбрана в редакторе: ' + setKeyResult)
+    await sleep(900)
+    const openResult = await evalJs(`(() => {
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
+      const p = panels.find((x) => {
+        const h3 = x.querySelector('h3')
+        return h3 && h3.textContent.trim() === 'Установить / Заменить'
+      })
+      if (!p) return 'nopanel'
+      const inputs = [...p.querySelectorAll('input')]
+      const inp = inputs.find((i) => {
+        const row = i.closest('div.flex')
+        return row && /Профессия:/.test(row.querySelector('span')?.textContent || '')
+      })
+      if (!inp) return 'noinput'
+      inp.focus()
+      inp.dispatchEvent(new Event('focus', { bubbles: true }))
+      return 'focused'
+    })()`)
+    assert(openResult === 'focused', 'профессивный инпут не найден: ' + openResult)
+    await sleep(800)
+    const options = await evalJs(`(() => {
+      const panels = [...(document.querySelectorAll('div.panel') || [])]
+      const p = panels.find((x) => {
+        const h3 = x.querySelector('h3')
+        return h3 && h3.textContent.trim() === 'Установить / Заменить'
+      })
+      if (!p) return 'nopanel'
+      return [...p.querySelectorAll('div.cursor-pointer')]
+        .map((d) => d.textContent.trim())
+        .filter(Boolean)
+        .slice()
+        .sort()
+    })()`)
+    assert(options !== 'nopanel', 'панель редактирования не найдена')
+    assert(
+      options.join(',') === miniProfNames.join(','),
+      'д롭даун профессий не совпадает с mini.professions: ' + JSON.stringify(options)
+    )
+    console.log('  ok: редактор — дропдаун профессий совпадает с mini.professions')
+
+    for (const g of mguests) g.socket.close()
+    mhost.close()
+    console.log('  ok: mini-пак кейсы пройдены')
   }
 
   ws.close()

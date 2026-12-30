@@ -5,8 +5,6 @@ import {
   generateBunker,
   generateCode,
   newRevealedFlags,
-  seatsFor,
-  BASE_PACK,
   getPack
 } from '@bunker/shared'
 import fs from 'fs'
@@ -72,15 +70,15 @@ export class RoomManager {
       _voteBanned: false
     }
     const settings = { ...DEFAULT_SETTINGS }
-    const pack = BASE_PACK
-    const catastrophe = generateCatastrophe(undefined, pack)
+    const pack = getPack(settings.packId)
+    const catastrophe = generateCatastrophe(pack)
     const room: Room = {
       code,
       hostToken,
       players: new Map([[hostId, host]]),
       seats: 0,
       catastrophe,
-      bunker: generateBunker(undefined, pack, catastrophe.id),
+      bunker: generateBunker(pack, undefined, catastrophe.id),
       settings,
       speakingOrder: [],
       playerOrder: [],

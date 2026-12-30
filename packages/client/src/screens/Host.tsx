@@ -1,28 +1,21 @@
 import { useState, useEffect } from 'react'
-import type { PlayerView, PlayerViewOther, RevealedFlags } from '@bunker/shared'
+import type { PlayerView, PlayerViewOther, RevealedFlags, Pack } from '@bunker/shared/pure'
 import {
   characterTextValue,
   experienceLabel,
   parseHealthString,
-  PROFESSIONS,
-  SPECIAL_CARDS,
   getProfessionAbility,
   HEALTHY_TEXT,
-  DIAGNOSES,
-  PHOBIAS,
-  ORIENTATIONS,
-  BUILDS,
-  TRAITS,
-  HOBBIES,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
   HOBBY_LEVELS
-} from '@bunker/shared'
+} from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
 import SelectWithSearch from '../components/SelectWithSearch'
 import CompositeSelect from '../components/CompositeSelect'
 import PromptsTab from '../components/PromptsTab'
 import { useSocket } from '../hooks/useSocket'
+import { useActivePack } from '../hooks/useActivePack'
 
 type HostTab = 'players' | 'vote' | 'edit' | 'log' | 'prompts'
 
@@ -85,7 +78,7 @@ const editKeys: string[] = editGroups.flatMap((g) => g.keys)
 const addRemoveKeys: string[] = ['profession', 'health', 'phobia', 'trait', 'hobby', 'bigInventory', 'backpack', 'fact']
 const attributeKeys: string[] = ['стаж', 'степень болезни', 'степень фобии']
 
-const charValue = (ch: any, key: string) => (ch ? characterTextValue(ch, key) : '—')
+const charValue = (pack: Pack, ch: any, key: string) => (ch ? characterTextValue(ch, key, pack) : '—')
 const revealedMainCount = (flags: RevealedFlags) => mainKeys.filter((k) => flags[k]).length
 const entryCountFor = (key: string, p: PlayerViewOther) => {
   const ch = p.character
@@ -134,39 +127,39 @@ const isAttributeKey = (key: string): boolean => attributeKeys.includes(key)
 // Пулы значений для выпадающих списков характеристик.
 const TIERS = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
 
-const characteristicPools: Record<string, string[]> = {
-  profession: PROFESSIONS.map((p) => p.name),
-  health: [...DIAGNOSES],
-  phobia: [...PHOBIAS],
-  hobby: [...HOBBIES],
+const characteristicPools = (pack: Pack | null): Record<string, string[]> => ({
+  profession: pack ? pack.professions.map((p) => p.name) : [],
+  health: pack ? pack.diagnoses.map((d) => d.name) : [],
+  phobia: pack ? pack.phobias.map((p) => p.name) : [],
+  hobby: pack ? pack.hobbies.map((h) => h.name) : [],
   стаж: TIERS,
   'степень болезни': [...HEALTH_SEVERITIES],
   'степень фобии': [...PHOBIA_DEGREES],
-  trait: [...TRAITS],
-  телосложение: [...BUILDS],
-  orientation: [...ORIENTATIONS]
-}
+  trait: pack ? pack.traits.map((t) => t.name) : [],
+  телосложение: pack ? pack.builds.map((b) => b.name) : [],
+  orientation: pack ? pack.orientations.map((o) => o.name) : []
+})
 
 const compositeKeys: Set<string> = new Set(['profession', 'health', 'phobia', 'hobby'])
 
-const compositeParts: Record<string, { label: string; options: string[] }[]> = {
+const compositeParts = (pack: Pack | null): Record<string, { label: string; options: string[] }[]> => ({
   profession: [
-    { label: 'Профессия', options: [...PROFESSIONS.map((p) => p.name)] },
+    { label: 'Профессия', options: pack ? pack.professions.map((p) => p.name) : [] },
     { label: 'Стаж', options: TIERS }
   ],
   health: [
-    { label: 'Диагноз', options: [...DIAGNOSES] },
+    { label: 'Диагноз', options: pack ? pack.diagnoses.map((d) => d.name) : [] },
     { label: 'Степень болезни', options: [...HEALTH_SEVERITIES] }
   ],
   phobia: [
-    { label: 'Фобия', options: [...PHOBIAS] },
+    { label: 'Фобия', options: pack ? pack.phobias.map((p) => p.name) : [] },
     { label: 'Степень фобии', options: [...PHOBIA_DEGREES] }
   ],
   hobby: [
-    { label: 'Хобби', options: [...HOBBIES] },
+    { label: 'Хобби', options: pack ? pack.hobbies.map((h) => h.name) : [] },
     { label: 'Уровень', options: [...HOBBY_LEVELS] }
   ]
-}
+})
 
 const plainInput = (value: string, onChange: (v: string) => void, placeholder: string) => (
   <input
@@ -178,6 +171,7 @@ const plainInput = (value: string, onChange: (v: string) => void, placeholder: s
 )
 
 const renderValueField = (
+  pack: Pack | null,
   key: string,
   value: string,
   onChange: (v: string) => void,
@@ -186,7 +180,7 @@ const renderValueField = (
   setPart: (key: string, label: string, v: string) => void
 ) => {
   if (compositeKeys.has(key)) {
-    const parts = compositeParts[key].map((p) => ({
+    const parts = compositeParts(pack)[key].map((p) => ({
       label: p.label,
       options: p.options,
       value: partValues[`${key}::${p.label}`] ?? '',
@@ -194,16 +188,17 @@ const renderValueField = (
     }))
     return <CompositeSelect parts={parts} onChange={onChange} placeholder={placeholder} />
   }
-  const pool = characteristicPools[key]
+  const pool = characteristicPools(pack)[key]
   if (pool) {
     return <SelectWithSearch value={value} onChange={onChange} options={pool} placeholder={placeholder} />
   }
   return plainInput(value, onChange, placeholder)
 }
 
-const getCard = (id: string | null | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
+const getCard = (pack: Pack | null, id: string | null | undefined) =>
+  pack ? pack.specialCards.find((c) => c.id === id) : undefined
 
-const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
+const renderPlayerAbilities = (pack: Pack | null, p: PlayerViewOther, isMe: boolean) => {
   const ch = p.character
   if (!ch) return null
   const excluded = p.status === 'eliminated'
@@ -216,7 +211,7 @@ const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
   const cardEls = cards.map(({ field, idField, label }) => {
     const shown = isMe || !!p.revealed[field]
     const cardId = (ch as any)[idField] ?? (ch as any)[field]
-    const card = getCard(cardId)
+    const card = getCard(pack, cardId)
     return (
       <div key={field} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2">
         <div className="text-[10px] font-bold text-slate-400 mb-1">{label}</div>
@@ -234,13 +229,13 @@ const renderPlayerAbilities = (p: PlayerViewOther, isMe: boolean) => {
   const profEls = (ch.professions || []).map((e: any) => {
     const shown = isMe || !!p.revealed['professionAbility:' + e.entryId]
     if (!shown) return null
-    const ability = isMe ? (e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)) : e.ability
+    const ability = isMe ? (e.ability ?? (pack ? getProfessionAbility(e.professionId, e.experienceMonths, pack) : null)) : e.ability
     const isEmpty = !ability || ability.name === ''
     let signature: string | null = null
     if (e.professionName && e.tierLabel) {
       signature = `${e.professionName} (${e.tierLabel})`
     } else if (e.professionId) {
-      const prof = PROFESSIONS.find((x) => x.id === e.professionId)
+      const prof = pack ? pack.professions.find((x) => x.id === e.professionId) : undefined
       const tierLabel = e.experienceMonths != null ? experienceLabel(e.experienceMonths) : '—'
       signature = prof ? `${prof.name} (${tierLabel})` : `${e.professionId} (${tierLabel})`
     }
@@ -313,6 +308,7 @@ export default function Host() {
 
 export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const socket = useSocket()
+  const pack: Pack | null = useActivePack(view.code, view.settings.packId)
   const [tab, setTab] = useState<HostTab>('players')
   const [error, setError] = useState('')
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({})
@@ -401,6 +397,10 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
     setSetPartValues({})
   }, [setKey])
 
+  if (!pack) {
+    return <div className="p-4 text-center text-muted">Загрузка пака…</div>
+  }
+
   const me = view.me
   const showVoteDetails = !view.voting
   const playersByOrder = new Map<string, typeof me | (typeof view.players)[number]>()
@@ -431,9 +431,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   }
 
   const valueFor = (p: (typeof players)[number], key: keyof RevealedFlags) => {
-    if (p.id === me.id) return charValue(p.character, key as string)
+    if (p.id === me.id) return charValue(pack, p.character, key as string)
     if (!p.character || !p.revealed[key]) return ''
-    return charValue(p.character, key as string)
+    return charValue(pack, p.character, key as string)
   }
 
   return (
@@ -537,7 +537,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     <p className="mt-1 text-[10px] text-slate-500">
                       Раскрыто: {revealedMainCount(p.revealed)}/{mainKeys.length}
                     </p>
-                    {renderPlayerAbilities(p, p.id === me.id)}
+                    {renderPlayerAbilities(pack, p, p.id === me.id)}
                     <div className="mt-3 pt-2 border-t border-slate-800/50 flex flex-wrap gap-2">
                       {p.status === 'alive' ? (
                         <button
@@ -938,7 +938,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     </option>
                   ))}
                 </select>
-                {renderValueField(addTextKey, addTextValue, setAddTextValue, 'текст', addPartValues, setAddPart)}
+                {renderValueField(pack, addTextKey, addTextValue, setAddTextValue, 'текст', addPartValues, setAddPart)}
                 <button
                   className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
                   disabled={!addTextTarget}
@@ -1001,7 +1001,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                     </optgroup>
                   ))}
                 </select>
-                {renderValueField(setKey, setValue, setSetValue, 'значение', setPartValues, setSetPart)}
+                {renderValueField(pack, setKey, setValue, setSetValue, 'значение', setPartValues, setSetPart)}
                 {attributeKeys.includes(setKey) && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-400">Применить к:</span>
@@ -1222,7 +1222,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                         const entries = (isSelf ? p.character.professions : (p.character as any).profession) || []
                         const val = entries
                           .map((e: any) => {
-                            const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
+                            const prof = pack ? pack.professions.find((x) => x.id === e.professionId) : undefined
                             return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
                           })
                           .join(', ')

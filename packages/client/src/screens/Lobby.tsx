@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { PlayerView } from '@bunker/shared'
-import { seatsFor } from '@bunker/shared'
+import type { PlayerView, Pack, PackManifest } from '@bunker/shared/pure'
+import { seatsFor, BASE_PACK_ID } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
 import { useSocket } from '../hooks/useSocket'
+import { useActivePack } from '../hooks/useActivePack'
 import { safeStorage } from '../util/safeStorage'
 
 function LobbyView({ view }: { view: PlayerView }) {
@@ -14,14 +15,32 @@ function LobbyView({ view }: { view: PlayerView }) {
   const online = allAlive.filter((p) => !p.offline)
   const seatsPreview = allAlive.length >= 4 ? seatsFor(allAlive.length) : null
   const [minPlayers, setMinPlayers] = useState(view.settings.minPlayers)
+  const [packId, setPackId] = useState(view.settings.packId)
+  const [packManifests, setPackManifests] = useState<PackManifest[]>([])
+  const activePack: Pack | null = useActivePack(view.code, packId || BASE_PACK_ID)
 
   useEffect(() => {
     setMinPlayers(view.settings.minPlayers)
   }, [view.settings.minPlayers])
 
   useEffect(() => {
+    setPackId(view.settings.packId)
+  }, [view.settings.packId])
+
+  useEffect(() => {
     if (view.started) window.location.href = `/play/${view.code}`
   }, [view.started, view.code])
+
+  useEffect(() => {
+    socket.emit('get_pack_list', {}, (res: any) => {
+      if (res?.ok && Array.isArray(res?.packs)) setPackManifests(res.packs)
+    })
+    const onPackList = (data: { packs: PackManifest[] }) => setPackManifests(data.packs)
+    socket.on('pack_list', onPackList)
+    return () => {
+      socket.off('pack_list', onPackList)
+    }
+  }, [socket])
 
   const changeMinPlayers = (value: number) => {
     if (!Number.isFinite(value)) return
@@ -29,6 +48,16 @@ function LobbyView({ view }: { view: PlayerView }) {
     setMinPlayers(next)
     socket.emit('update_settings', { settings: { minPlayers: next } }, (res: any) => {
       if (!res?.ok) setError(res?.error ?? 'Не удалось изменить минимум игроков')
+    })
+  }
+
+  const changePack = (nextPackId: string) => {
+    setPackId(nextPackId)
+    socket.emit('update_settings', { settings: { packId: nextPackId } }, (res: any) => {
+      if (!res?.ok) {
+        setError(res?.error ?? 'Не удалось сменить пак')
+        setPackId(view.settings.packId)
+      }
     })
   }
 
@@ -101,6 +130,27 @@ function LobbyView({ view }: { view: PlayerView }) {
               {allAlive.length < minPlayers ? 'Ожидание минимума' : 'Можно начать игру'}
             </div>
           )}
+          {isHost && packManifests.length > 1 && (
+            <div className="flex items-center gap-3 text-xs text-slate-500">
+              <label className="flex items-center gap-1">Пак:</label>
+              <select
+                value={packId}
+                onChange={(e) => changePack(e.target.value)}
+                className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+              >
+                {packManifests.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {activePack && (
+                <span className="text-acid-400 mono">
+                  {activePack.professions.length} профессий · {activePack.hobbies.length} хобби
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -154,6 +204,14 @@ function LobbyView({ view }: { view: PlayerView }) {
                 <span className="text-sm text-slate-300">Катаклизм</span>
                 <span className="text-xs text-slate-500 mono">{view.catastrophe.name}</span>
               </div>
+              {activePack && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-slate-300">Пак контента</span>
+                  <span className="text-xs text-slate-500 mono">
+                    {activePack.name} · {activePack.professions.length} профессий · {activePack.hobbies.length} хобби
+                  </span>
+                </div>
+              )}
               {view.settings.catastropheId == null && (
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-300">Подсказка</span>

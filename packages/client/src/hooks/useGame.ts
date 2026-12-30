@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useSocket } from './useSocket'
 import { useGameStore } from '../store'
-import type { PlayerView } from '@bunker/shared'
+import type { PlayerView } from '@bunker/shared/pure'
 
 export function useGame() {
   const socket = useSocket()

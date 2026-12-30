@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react'
-import type { PlayerView } from '@bunker/shared'
+import type { PlayerView } from '@bunker/shared/pure'
 import { useRoomSession } from '../hooks/useRoomSession'
 
 interface SessionGateProps {

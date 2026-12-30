@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PlayerView } from '@bunker/shared'
+import type { PlayerView } from '@bunker/shared/pure'
 import { useGameStore } from '../store'
 import { useSocket } from './useSocket'
 import { safeStorage } from '../util/safeStorage'

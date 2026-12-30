@@ -30,7 +30,7 @@ export default tseslint.config(
     rules: baseTypeScriptOverrides
   },
   {
-    files: ['packages/client/**/*.tsx'],
+    files: ['packages/client/**/*.{ts,tsx}'],
     languageOptions: {
       globals: { ...globals.browser, ...globals.node }
     },
@@ -40,7 +40,18 @@ export default tseslint.config(
     rules: {
       ...baseTypeScriptOverrides,
       'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn'
+      'react-hooks/exhaustive-deps': 'warn',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@bunker/shared',
+              message: 'Клиент должен импортировать только @bunker/shared/pure, иначе контент паков попадёт в бандл'
+            }
+          ]
+        }
+      ]
     }
   },
   {

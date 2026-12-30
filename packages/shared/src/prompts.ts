@@ -1,5 +1,6 @@
 import { getProfessionById, experienceLabel, parseHealthString } from './rules'
 import type { Catastrophe, Bunker, Character, PlayerStatus } from './types'
+import type { Pack } from './packs/schema'
 
 export interface SurvivalParticipant {
   name: string
@@ -17,7 +18,7 @@ function genderLabel(gender: string): string {
   return gender
 }
 
-export function describeCharacter(character: Character): string {
+export function describeCharacter(character: Character, pack: Pack): string {
   const parts: string[] = []
   if (character.gender) parts.push(`пол: ${genderLabel(character.gender)}`)
   if (character.age) parts.push(`возраст (лет): ${character.age}`)
@@ -26,7 +27,7 @@ export function describeCharacter(character: Character): string {
   if (character.professions?.length) {
     const profs = character.professions
       .map((e) => {
-        const p = getProfessionById(e.professionId)
+        const p = getProfessionById(e.professionId, pack)
         const name = p?.name ?? e.professionId
         const tier = experienceLabel(e.experienceMonths)
         return `${name} (${tier})`
@@ -49,7 +50,8 @@ export function describeCharacter(character: Character): string {
 export function generateSurvivalPrompt(
   catastrophe: Catastrophe,
   bunker: Bunker,
-  participants: SurvivalParticipant[]
+  participants: SurvivalParticipant[],
+  pack: Pack
 ): string {
   const lines: string[] = []
   lines.push('Смоделируй выживет ли отряд в бункере при следующих событиях (без детальных статистик, в виде истории):')
@@ -81,7 +83,7 @@ export function generateSurvivalPrompt(
 
     for (const participant of aliveParticipants) {
       lines.push(`${participant.name}:`)
-      lines.push(describeCharacter(participant.character!))
+      lines.push(describeCharacter(participant.character!, pack))
       lines.push('')
     }
   }
@@ -92,7 +94,7 @@ export function generateSurvivalPrompt(
 
     for (const participant of eliminatedParticipants) {
       lines.push(`${participant.name}:`)
-      lines.push(describeCharacter(participant.character!))
+      lines.push(describeCharacter(participant.character!, pack))
       lines.push('')
     }
   }

@@ -1,5 +1,4 @@
 import {
-  BASE_PACK,
   getProfessionAbility,
   getProfessionById,
   getProfessionByName,
@@ -12,7 +11,7 @@ function norm(s: string): string {
   return s.trim().toLowerCase().replace(/ё/g, 'е')
 }
 
-export function findProfession(query: string, pack: Pack = BASE_PACK) {
+export function findProfession(query: string, pack: Pack) {
   const q = norm(query)
   const nameOnly = q.replace(/\s*\([^)]*\)\s*$/, '').trim()
   for (const p of pack.professions) {
@@ -39,7 +38,7 @@ export function makeEntry(professionId: string, months: number): ProfessionEntry
   return { entryId: crypto.randomUUID(), professionId, experienceMonths: months }
 }
 
-export function entryAbility(entry: ProfessionEntry, pack: Pack = BASE_PACK) {
+export function entryAbility(entry: ProfessionEntry, pack: Pack) {
   return getProfessionAbility(entry.professionId, entry.experienceMonths, pack)
 }
 
@@ -47,7 +46,7 @@ export function abilityKey(entry: ProfessionEntry): string {
   return `professionAbility:${entry.entryId}`
 }
 
-export function parseProfessionInput(text: string, pack: Pack = BASE_PACK): { professionId: string; months: number }[] {
+export function parseProfessionInput(text: string, pack: Pack): { professionId: string; months: number }[] {
   const out: { professionId: string; months: number }[] = []
   for (const part of text
     .split(',')
@@ -74,7 +73,7 @@ export function parseProfessionInput(text: string, pack: Pack = BASE_PACK): { pr
 export function syncRevealed(
   character: Character | null,
   revealed: RevealedFlags,
-  pack: Pack = BASE_PACK
+  pack: Pack
 ): RevealedFlags {
   const next: RevealedFlags = { ...revealed }
   if (!character) {
@@ -115,17 +114,17 @@ export function usedProfessionIds(players: any[]): Set<string> {
   return s
 }
 
-export function pickFreeProfession(used: Set<string>, pack: Pack = BASE_PACK) {
+export function pickFreeProfession(used: Set<string>, pack: Pack) {
   const pool = pack.professions.filter((p) => !used.has(p.id))
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
 }
 
-export function pickFreeHobby(used: Set<string>, pack: Pack = BASE_PACK) {
+export function pickFreeHobby(used: Set<string>, pack: Pack) {
   const pool = pack.hobbies.filter((h) => !used.has(h.name))
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
 }
 
-export function pickFreeBigInventory(used: Set<string>, pack: Pack = BASE_PACK) {
+export function pickFreeBigInventory(used: Set<string>, pack: Pack) {
   const pool = pack.bigInventory.filter((b) => !used.has(b.name))
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null
 }

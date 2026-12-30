@@ -14,12 +14,15 @@ import {
   ManualReturnSchema,
   SaveNoteSchema,
   UpdateSettingsSchema,
+  GetPackSchema,
   LeaveRoomSchema,
   KickFromLobbySchema,
   ResetToLobbySchema,
   CloseRoomSchema,
   seatsFor,
-  DEFAULT_SETTINGS
+  DEFAULT_SETTINGS,
+  getPack,
+  listPackManifests
 } from '@bunker/shared'
 import { RoomManager } from './room'
 import { GameEngine } from './game'
@@ -377,6 +380,40 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       } catch (e: any) {
         if (cb) cb({ ok: false, error: e.message })
         emitError(socket, e.message, 'SETTINGS_ERROR')
+      }
+    })
+
+    socket.on('get_pack', (data, cb) => {
+      const cur = requirePlayer(socket)
+      if (!cur) {
+        if (cb) cb({ ok: false })
+        return
+      }
+      try {
+        const input = GetPackSchema.parse(data)
+        const packId = input.packId ?? cur.room.settings.packId
+        const pack = getPack(packId)
+        if (cb) cb({ ok: true, pack })
+        socket.emit('pack_data', { pack })
+      } catch (e: any) {
+        if (cb) cb({ ok: false, error: e.message })
+        emitError(socket, e.message, 'GET_PACK_ERROR')
+      }
+    })
+
+    socket.on('get_pack_list', (_data, cb) => {
+      const cur = requirePlayer(socket)
+      if (!cur) {
+        if (cb) cb({ ok: false })
+        return
+      }
+      try {
+        const manifests = listPackManifests()
+        if (cb) cb({ ok: true, packs: manifests })
+        socket.emit('pack_list', { packs: manifests })
+      } catch (e: any) {
+        if (cb) cb({ ok: false, error: e.message })
+        emitError(socket, e.message, 'GET_PACK_LIST_ERROR')
       }
     })
 

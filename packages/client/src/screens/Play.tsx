@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { PlayerView, RevealedFlags } from '@bunker/shared'
-import { characterTextValue, SPECIAL_CARDS, experienceLabel, PROFESSIONS, getProfessionAbility } from '@bunker/shared'
+import type { PlayerView, RevealedFlags, Pack } from '@bunker/shared/pure'
+import { characterTextValue, experienceLabel, getProfessionAbility } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
 import { useSocket } from '../hooks/useSocket'
+import { useActivePack } from '../hooks/useActivePack'
 import { HostPanel } from './Host'
 
 const keys: (keyof RevealedFlags)[] = [
@@ -58,20 +59,38 @@ const colWidths: Record<string, string> = {
   gender: 'w-[90px]'
 }
 
-const getCard = (id: string | undefined) => SPECIAL_CARDS.find((c) => c.id === id)
+const getCard = (pack: Pack | null, id: string | undefined) =>
+  pack ? pack.specialCards.find((c) => c.id === id) : undefined
 
-const charValue = (ch: any, key: keyof RevealedFlags) => (ch ? characterTextValue(ch, key as string) : '—')
+const charValue = (pack: Pack, ch: any, key: keyof RevealedFlags) =>
+  ch ? characterTextValue(ch, key as string, pack) : '—'
 
 function PlayView({ view }: { view: PlayerView }) {
   const socket = useSocket()
+  const pack: Pack | null = useActivePack(view.code, view.settings.packId)
   const [error, setError] = useState('')
   const [hostOpen, setHostOpen] = useState(false)
+  useEffect(() => {
+    if (!hostOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHostOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [hostOpen])
+  useEffect(() => {
+    if (!view || view.started || view.finished) return
+    window.location.href = `/lobby/${view.code}`
+  }, [view])
+  if (!pack) {
+    return <div className="p-4 text-center text-slate-400">Загрузка пака…</div>
+  }
   const me = view.me
   const ch = me.character
   const aliveOthers = view.players.filter((p) => p.status === 'alive')
   const nonEmptyProfKeys = (ch?.professions || [])
     .filter((e: any) => {
-      const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)
+      const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths, pack)
       return ability !== null
     })
     .map((e: any) => 'professionAbility:' + e.entryId)
@@ -94,7 +113,7 @@ function PlayView({ view }: { view: PlayerView }) {
 
   const valueFor = (p: (typeof allPlayers)[number], key: keyof RevealedFlags) => {
     if (!p.character || !p.revealed[key]) return ''
-    return charValue(p.character, key)
+    return charValue(pack, p.character, key)
   }
 
   const toggleReveal = (key: keyof RevealedFlags) => {
@@ -126,10 +145,6 @@ function PlayView({ view }: { view: PlayerView }) {
     if (!canReveal) return
     const hidden = tableKeys.filter((k) => {
       if (me.revealed[k]) return false
-      if (k === 'professionAbility') {
-        const val = ch ? characterTextValue(ch, k) : ''
-        return val.length > 0
-      }
       return true
     })
     if (hidden.length === 0) return
@@ -206,20 +221,6 @@ function PlayView({ view }: { view: PlayerView }) {
       if (!res?.ok) setError(res?.error ?? 'Ошибка сброса голосов')
     })
   }
-
-  useEffect(() => {
-    if (!hostOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHostOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [hostOpen])
-
-  useEffect(() => {
-    if (!view || view.started || view.finished) return
-    window.location.href = `/lobby/${view.code}`
-  }, [view])
 
   return (
     <div className="min-h-screen p-2 md:p-4 bg-[#0b0f14]">
@@ -505,12 +506,12 @@ function PlayView({ view }: { view: PlayerView }) {
               {tableKeys.map((k) => {
                 const shown = isRevealed(k)
                 const isProfAbility = k === 'professionAbility'
-                const profAbilityVal = isProfAbility && ch ? characterTextValue(ch, k) : ''
+                const profAbilityVal = isProfAbility && ch ? characterTextValue(ch, k, pack) : ''
                 const disabledReveal = isProfAbility && profAbilityVal.length === 0
                 const displayVal =
                   isProfAbility && profAbilityVal.length === 0
                     ? `Нет способности при стаже ${ch ? experienceLabel((ch as any).experienceMonths) : ''}`
-                    : charValue(ch, k)
+                    : charValue(pack, ch, k)
                 return (
                   <div
                     key={k}
@@ -571,7 +572,7 @@ function PlayView({ view }: { view: PlayerView }) {
               {specialKeys.map((k) => {
                 const shown = isRevealed(k)
                 const cardId = k === 'specialCard' ? (ch as any).specialCardId : (ch as any).specialCardId2
-                const card = getCard(cardId)
+                const card = getCard(pack, cardId)
                 return (
                   <div key={k} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
                     <div className="flex items-center justify-between mb-2">
@@ -597,10 +598,11 @@ function PlayView({ view }: { view: PlayerView }) {
               {(me.character?.professions || []).map((entry: any) => {
                 const key = 'professionAbility:' + entry.entryId
                 const shown = !!me.revealed[key as any]
-                const prof = (PROFESSIONS as any)?.find?.((p: any) => p.id === entry.professionId)
+                const prof = pack ? pack.professions.find((p) => p.id === entry.professionId) : undefined
                 const profName = prof?.name ?? entry.professionId
                 const tierLabel = experienceLabel(entry.experienceMonths)
-                const ability = entry.ability ?? getProfessionAbility(entry.professionId, entry.experienceMonths)
+                const ability =
+                  entry.ability ?? getProfessionAbility(entry.professionId, entry.experienceMonths, pack)
                 const isEmpty = ability === null
                 return (
                   <div key={key} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
@@ -754,11 +756,11 @@ function PlayView({ view }: { view: PlayerView }) {
                   const voteEffect = p._voteBanned ? 'запрет' : p._voteWeight === 2 ? 'x2' : null
                   const card1 =
                     p.character && p.revealed.specialCard
-                      ? getCard((p.character as any).specialCardId ?? (p.character as any).specialCard)
+                      ? getCard(pack, (p.character as any).specialCardId ?? (p.character as any).specialCard)
                       : null
                   const card2 =
                     p.character && p.revealed.specialCard2
-                      ? getCard((p.character as any).specialCardId2 ?? (p.character as any).specialCard2)
+                      ? getCard(pack, (p.character as any).specialCardId2 ?? (p.character as any).specialCard2)
                       : null
                   return (
                     <tr
@@ -832,8 +834,8 @@ function PlayView({ view }: { view: PlayerView }) {
                         {(p.character?.professions || [])
                           .filter((e: any) => p.revealed?.['professionAbility:' + e.entryId])
                           .map((e: any) => {
-                            const prof = (PROFESSIONS as any)?.find?.((x: any) => x.id === e.professionId)
-                            const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths)
+                            const prof = pack ? pack.professions.find((x) => x.id === e.professionId) : undefined
+      const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths, pack)
                             if (!ability) {
                               const tierLabel = experienceLabel(e.experienceMonths)
                               return (

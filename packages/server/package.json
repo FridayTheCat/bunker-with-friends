@@ -7,7 +7,7 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@bunker/shared": "file:../shared",
+    "@bunker/shared": "*",
     "express": "^4.19.2",
     "socket.io": "^4.7.5",
     "zod": "^3.23.8"

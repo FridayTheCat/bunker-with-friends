@@ -1,12 +1,19 @@
 {
   "name": "@bunker/shared",
   "private": true,
+  "version": "1.0.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
       "import": "./dist/index.js",
-      "require": "./dist/index.js"
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./pure": {
+      "import": "./dist/pure.js",
+      "require": "./dist/pure.js",
+      "types": "./dist/pure.d.ts"
     }
   },
   "scripts": {

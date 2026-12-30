@@ -22,18 +22,9 @@ import {
   generateCatastrophe,
   generateBunker,
   randomizeCharacteristic,
-  TRAITS,
-  BUILDS,
   HEALTHY_TEXT,
-  DIAGNOSES,
   HEALTH_SEVERITIES,
-  HOBBIES,
-  PHOBIAS,
   PHOBIA_DEGREES,
-  BIG_INVENTORY,
-  BACKPACK,
-  FACTS,
-  SPECIAL_CARDS,
   randomCharacteristicValue,
   randomDiagnosisValue,
   shuffle,
@@ -79,9 +70,9 @@ import {
 
 const normText = (s: string): string => s.trim().toLowerCase().replace(/ё/g, 'е')
 
-const findSpecialCardByName = (query: string) => {
+const findSpecialCardByName = (query: string, pack: Pack) => {
   const q = normText(query)
-  for (const c of SPECIAL_CARDS) {
+  for (const c of pack.specialCards) {
     if (normText(c.name) === q || normText(c.id) === q) return c
   }
   return null
@@ -120,7 +111,7 @@ export class GameEngine {
 
     for (let i = 0; i < N; i++) {
       const forceHealth = healthyIndices.has(i) ? 'healthy' : 'diagnosis'
-      alive[i].character = generateCharacter(used, forceHealth, packFor(room))
+      alive[i].character = generateCharacter(used, packFor(room), forceHealth)
       alive[i].revealed = newRevealedFlags()
       alive[i].status = 'alive'
       if (alive[i].character)
@@ -343,11 +334,11 @@ export class GameEngine {
 
     const pack = packFor(room)
     if (room.settings.catastropheId) {
-      room.catastrophe = generateCatastrophe(room.settings.catastropheId, pack)
+      room.catastrophe = generateCatastrophe(pack, room.settings.catastropheId)
     } else {
-      room.catastrophe = generateCatastrophe(undefined, pack)
+      room.catastrophe = generateCatastrophe(pack)
     }
-    room.bunker = generateBunker(undefined, pack, room.catastrophe.id)
+      room.bunker = generateBunker(pack, undefined, room.catastrophe.id)
 
     room.log = []
     this.rm.log(room, hostId, 'Новая игра', 'Ведущий запустил новую игру в той же комнате')
@@ -478,7 +469,7 @@ export class GameEngine {
       if (parts.length === 0) throw new Error(`Укажите ${key}`)
       for (const part of parts) {
         const parsed = key === 'hobby' ? parseHobbyText(part) : parsePhobiaText(part)
-        const list = key === 'hobby' ? HOBBIES : PHOBIAS
+        const list = key === 'hobby' ? pack.hobbies.map((h) => h.name) : pack.phobias.map((p) => p.name)
         if (!list.includes(parsed.name)) throw new Error(`„${parsed.name}“ не найден`)
       }
       ch[key] = joinList(parts)
@@ -496,7 +487,7 @@ export class GameEngine {
           const m = part.match(/^(.+?)\s*\(([^)]+)\)$/)
           const name = m ? m[1].trim() : part.trim()
           const sev = m ? m[2].trim() : undefined
-          if (!DIAGNOSES.includes(name)) throw new Error(`Диагноз „${name}“ не найден`)
+          if (!pack.diagnoses.map((d) => d.name).includes(name)) throw new Error(`Диагноз „${name}“ не найден`)
           if (sev && !HEALTH_SEVERITIES.includes(sev as HealthSeverity)) throw new Error(`Степень „${sev}“ некорректна`)
           return sev ? `${name} (${sev})` : name
         })
@@ -506,7 +497,7 @@ export class GameEngine {
       ch.health = bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag
     } else if (key === 'телосложение') {
       const build = value.trim()
-      if (!BUILDS.includes(build)) throw new Error(`Телосложение „${build}“ не найдено`)
+      if (!pack.builds.map((b) => b.name).includes(build)) throw new Error(`Телосложение „${build}“ не найдено`)
       const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '')
       ch.health = `${existing.diagnoses} · телосложение: ${build}`
     } else if (key === 'trait' || key === 'bigInventory' || key === 'backpack' || key === 'fact') {
@@ -562,7 +553,7 @@ export class GameEngine {
       if (value !== 'm' && value !== 'f') throw new Error(`Пол „${value}“ некорректен`)
       ch.gender = value
     } else if (key === 'specialCard' || key === 'specialCard2') {
-      const card = findSpecialCardByName(value)
+      const card = findSpecialCardByName(value, pack)
       if (!card) throw new Error(`Спецкарта „${value}“ не найдена`)
       const field = key === 'specialCard' ? 'specialCardId' : 'specialCardId2'
       const otherField = key === 'specialCard' ? 'specialCardId2' : 'specialCardId'
@@ -636,7 +627,7 @@ export class GameEngine {
         this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
         return
       }
-      entry = randomCharacteristicValue(key)
+      entry = randomCharacteristicValue(key, pack)
     } else {
       if (!value || value.trim() === '') throw new Error(`Укажите значение для ${key}`)
       entry = value.trim()
@@ -648,7 +639,7 @@ export class GameEngine {
       p.revealed = syncRevealed(ch, p.revealed, pack) as any
     } else if (key === 'hobby' || key === 'phobia') {
       const parsed = key === 'hobby' ? parseHobbyText(entry) : parsePhobiaText(entry)
-      const list = key === 'hobby' ? HOBBIES : PHOBIAS
+      const list = key === 'hobby' ? pack.hobbies.map((h) => h.name) : pack.phobias.map((p) => p.name)
       if (!list.includes(parsed.name)) throw new Error(`„${parsed.name}“ не найден`)
       const cur = typeof ch[key] === 'string' ? ch[key] : ''
       const parts = splitList(cur)
@@ -662,7 +653,7 @@ export class GameEngine {
       const m = entry.match(/^(.+?)\s*\(([^)]+)\)$/)
       const name = m ? m[1].trim() : entry.trim()
       const sev = m ? m[2].trim() : undefined
-      if (!DIAGNOSES.includes(name)) throw new Error(`Диагноз „${name}“ не найден`)
+      if (!pack.diagnoses.map((d) => d.name).includes(name)) throw new Error(`Диагноз „${name}“ не найден`)
       if (sev && !HEALTH_SEVERITIES.includes(sev as HealthSeverity)) throw new Error(`Степень „${sev}“ некорректна`)
       const stored = sev ? `${name} (${sev})` : name
       const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '')
@@ -744,7 +735,7 @@ export class GameEngine {
       if (!Number.isNaN(asNum) && valueToRemove.trim() !== '') {
         targetIdx = asNum
       } else {
-        const found = findProfession(valueToRemove)
+        const found = findProfession(valueToRemove, pack)
         if (found) targetIdx = profs.findIndex((e: any) => e.professionId === found.id)
       }
       if (targetIdx >= 0 && targetIdx < profs.length) {
@@ -925,7 +916,7 @@ export class GameEngine {
       })
       ch.phobia = updated.join(', ')
     } else if (isMultiKey(key)) {
-      this.randomizeMultiCharacteristic(room, p, ch as any, key)
+      this.randomizeMultiCharacteristic(room, p, ch as any, key, pack)
     } else {
       randomizeCharacteristic(ch, key, pack)
     }
@@ -933,13 +924,13 @@ export class GameEngine {
     this.rm.log(room, hostId, 'Рандомизация характеристики', `${p.name}: ${key}`)
   }
 
-  private randomizeMultiCharacteristic(room: Room, p: any, ch: any, key: string): void {
+  private randomizeMultiCharacteristic(room: Room, p: any, ch: any, key: string, pack: Pack): void {
     const current = typeof ch[key] === 'string' ? ch[key] : ''
     const parts = splitList(current).filter(Boolean)
     const count = parts.length || 1
 
     if (key === 'health') {
-      ch.health = regenerateHealth(typeof ch.health === 'string' ? ch.health : '')
+      ch.health = regenerateHealth(typeof ch.health === 'string' ? ch.health : '', pack)
       const newParsed = parseHealthString(ch.health)
       const newDiags = splitList(newParsed.diagnoses)
       if (newDiags.length === 0 || (newDiags.length === 1 && newDiags[0] === HEALTHY_TEXT)) {
@@ -962,6 +953,18 @@ export class GameEngine {
       }
     }
 
+    const pool: string[] = (() => {
+      switch (key) {
+        case 'hobby': return pack.hobbies.map((h) => h.name)
+        case 'phobia': return pack.phobias.map((p) => p.name)
+        case 'health': return pack.diagnoses.map((d) => d.name)
+        case 'trait': return pack.traits.map((t) => t.name)
+        case 'bigInventory': return pack.bigInventory.map((b) => b.name)
+        case 'backpack': return pack.backpack.map((b) => b.name)
+        default: return pack.facts.map((f) => f.name)
+      }
+    })()
+
     const newParts: string[] = []
     const r = () => Math.random()
     for (let i = 0; i < count; i++) {
@@ -969,19 +972,13 @@ export class GameEngine {
       let attempts = 0
       do {
         if (key === 'hobby') {
-          val = `${randomPick(HOBBIES)} (${randomHobbyLevel()})`
+          val = `${randomPick(pool)} (${randomHobbyLevel()})`
         } else if (key === 'phobia') {
-          val = `${randomPick(PHOBIAS)} (${randomPick(PHOBIA_DEGREES)})`
+          val = `${randomPick(pool)} (${randomPick(PHOBIA_DEGREES)})`
         } else if (key === 'health') {
-          val = `${randomPick(DIAGNOSES)} (${randomPick(HEALTH_SEVERITIES)})`
-        } else if (key === 'trait') {
-          val = randomPick(TRAITS)
-        } else if (key === 'bigInventory') {
-          val = randomPick(BIG_INVENTORY)
-        } else if (key === 'backpack') {
-          val = randomPick(BACKPACK)
+          val = `${randomPick(pool)} (${randomPick(HEALTH_SEVERITIES)})`
         } else {
-          val = randomPick(FACTS)
+          val = randomPick(pool)
         }
         attempts++
         if (attempts > 200) throw new Error(`Не удалось сгенерировать уникальные значения для ${key}`)
@@ -1182,19 +1179,19 @@ export class GameEngine {
         room.settings.catastropheId = null
       }
       if (room.settings.catastropheId === null) {
-        room.catastrophe = generateCatastrophe(undefined, packFor(room))
+        room.catastrophe = generateCatastrophe(packFor(room))
       } else {
-        room.catastrophe = generateCatastrophe(room.settings.catastropheId, packFor(room))
+        room.catastrophe = generateCatastrophe(packFor(room), room.settings.catastropheId)
       }
-      room.bunker = generateBunker(undefined, packFor(room), room.catastrophe.id)
+      room.bunker = generateBunker(packFor(room), undefined, room.catastrophe.id)
     } else if (settings.catastropheId !== undefined) {
       room.settings.catastropheId = settings.catastropheId
       if (settings.catastropheId === null) {
-        room.catastrophe = generateCatastrophe(undefined, packFor(room))
+        room.catastrophe = generateCatastrophe(packFor(room))
       } else {
-        room.catastrophe = generateCatastrophe(settings.catastropheId, packFor(room))
+        room.catastrophe = generateCatastrophe(packFor(room), settings.catastropheId)
       }
-      room.bunker = generateBunker(undefined, packFor(room), room.catastrophe.id)
+      room.bunker = generateBunker(packFor(room), undefined, room.catastrophe.id)
     }
     this.rm.log(room, hostId, 'Настройки изменены', JSON.stringify(settings))
   }
@@ -1378,7 +1375,7 @@ export class GameEngine {
     return Boolean(p && p.isHost)
   }
 
-  private maskCharacter(char: any, revealed: any, full: boolean, pack: Pack = BASE_PACK): any {
+  private maskCharacter(char: any, revealed: any, full: boolean, pack: Pack): any {
     if (!char) return null
     if (full) return char
     const out: any = {}

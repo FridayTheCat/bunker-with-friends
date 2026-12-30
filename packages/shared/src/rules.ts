@@ -13,46 +13,14 @@ import type {
 import type { ExperienceTierKey, ProfessionAbility } from './professions'
 import { getProfessionById, getProfessionByName } from './professions'
 export { getProfessionById, getProfessionByName } from './professions'
-import { BASE_PACK } from './packs/index'
 import type { Pack } from './packs/schema'
 import { DEFAULT_SETTINGS } from './protocol'
 
 export const HEALTHY_TEXT = 'Идеально здоров'
 export const HEALTHY_CHANCE = 0.25
 
-export const ORIENTATIONS = BASE_PACK.orientations.map((o) => o.name)
-export const HOBBIES = BASE_PACK.hobbies.map((h) => h.name)
-export const TRAITS = BASE_PACK.traits.map((t) => t.name)
-export const BUILDS = BASE_PACK.builds.map((b) => b.name)
-export const DIAGNOSES = BASE_PACK.diagnoses.map((d) => d.name)
-export const ALL_HEALTH_OPTIONS = [HEALTHY_TEXT, ...DIAGNOSES]
 export const HEALTH_SEVERITIES = ['лёгкая', 'средняя', 'тяжелая', 'критическая'] as const
-export const PHOBIAS = BASE_PACK.phobias.map((p) => p.name)
 export const PHOBIA_DEGREES = ['лёгкая', 'выраженная', 'паническая'] as const
-export const BIG_INVENTORY = BASE_PACK.bigInventory.map((b) => b.name)
-export const BACKPACK = BASE_PACK.backpack.map((b) => b.name)
-export const FACTS = BASE_PACK.facts.map((f) => f.name)
-export const SPECIAL_CARDS = BASE_PACK.specialCards.map((c) => ({
-  id: c.id,
-  name: c.name,
-  description: c.description,
-  voteAffecting: c.voteAffecting
-}))
-export const CATASTROPHES = BASE_PACK.catastrophes.map((c) => ({
-  id: c.id,
-  name: c.name,
-  description: c.description,
-  surfaceDanger: c.surfaceDanger,
-  survivalRate: c.survivalRate,
-  stayDuration: c.stayDuration
-}))
-export const BUNKER_LOCATIONS = BASE_PACK.bunker.locations.map((l) => l.name)
-export const BUNKER_CONTENTS = BASE_PACK.bunker.contents.map((c) => c.name)
-export const BUNKER_FEATURES = BASE_PACK.bunker.features.map((f) => f.name)
-export const BUNKER_PREFERRED_CONTENTS: Record<string, string[]> = {}
-for (const [catId, contents] of Object.entries(BASE_PACK.bunker.preferredContents)) {
-  BUNKER_PREFERRED_CONTENTS[catId] = [...contents]
-}
 
 export const SEATS_BY_COUNT: Record<number, number> = {
   4: 2,
@@ -90,7 +58,7 @@ export function formatProfessionAbility(a: ProfessionAbility | null): string {
 export function getProfessionAbility(
   professionId: string,
   experienceMonths: number,
-  pack: Pack = BASE_PACK
+  pack: Pack
 ): ProfessionAbility | null {
   const tier = getExperienceTier(experienceMonths)
   if (tier === 'novice' || tier === 'trainee') return null
@@ -184,8 +152,8 @@ function names(section: { name: string }[]): string[] {
 
 export function generateCharacter(
   used: UsedSets,
+  pack: Pack,
   forceHealth?: 'healthy' | 'diagnosis',
-  pack: Pack = BASE_PACK,
   rng: () => number = Math.random
 ): Character {
   const gender: Gender = rng() < 0.5 ? 'm' : 'f'
@@ -210,7 +178,7 @@ export function generateCharacter(
   } else if (forceHealth === 'diagnosis') {
     diagNames = [randomPick(names(pack.diagnoses), rng)]
   } else {
-    diagNames = [randomPick(ALL_HEALTH_OPTIONS, rng)]
+    diagNames = [randomPick([HEALTHY_TEXT, ...names(pack.diagnoses)], rng)]
   }
 
   diagNames = stripHealthyIfDiagnosed(diagNames)
@@ -328,7 +296,7 @@ export function stripHealthyIfDiagnosed(diagnoses: string[]): string[] {
 
 export function generateHealthElements(
   count: number,
-  pack: Pack = BASE_PACK,
+  pack: Pack,
   rng: () => number = Math.random
 ): string[] {
   const elements: string[] = []
@@ -344,7 +312,7 @@ export function sanitizeHealthElements(diagnoses: string[]): string[] {
 
 export function regenerateHealth(
   currentHealth: string,
-  pack: Pack = BASE_PACK,
+  pack: Pack,
   rng: () => number = Math.random
 ): string {
   const { diagnoses, bodyBuild } = parseHealthString(currentHealth)
@@ -361,7 +329,7 @@ export function regenerateHealth(
   return bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag
 }
 
-export function randomDiagnosisValue(pack: Pack = BASE_PACK, rng: () => number = Math.random): string {
+export function randomDiagnosisValue(pack: Pack, rng: () => number = Math.random): string {
   return `${randomPick(names(pack.diagnoses), rng)} (${randomPick(HEALTH_SEVERITIES, rng)})`
 }
 
@@ -380,7 +348,7 @@ export function updatePhobiaDegrees(phobia: string, degree: PhobiaDegree): strin
     .join(', ')
 }
 
-export function randomizeCharacteristic(char: Character, key: string, pack: Pack = BASE_PACK): void {
+export function randomizeCharacteristic(char: Character, key: string, pack: Pack): void {
   const r = () => Math.random()
   switch (key) {
     case 'gender':
@@ -499,7 +467,7 @@ export function randomizeCharacteristic(char: Character, key: string, pack: Pack
 
 export function randomCharacteristicValue(
   key: string,
-  pack: Pack = BASE_PACK,
+  pack: Pack,
   rng: () => number = Math.random
 ): string {
   const r = () => Math.random()
@@ -550,7 +518,7 @@ export function randomCharacteristicValue(
   }
 }
 
-export function generateCatastrophe(id?: string, pack: Pack = BASE_PACK, rng: () => number = Math.random): Catastrophe {
+export function generateCatastrophe(pack: Pack, id?: string, rng: () => number = Math.random): Catastrophe {
   const cat = id ? pack.catastrophes.find((c) => c.id === id) : randomPick(pack.catastrophes, rng)
   return { ...(cat ?? pack.catastrophes[0]) } as Catastrophe
 }
@@ -592,11 +560,7 @@ function formatBunkerStay(valM: number, unit: 'years' | 'months'): string {
   return `${lo}-${hi} ${pluralYears(hi)}`
 }
 
-export function generateBunker(
-  rng: () => number = Math.random,
-  pack: Pack = BASE_PACK,
-  catastropheId?: string
-): Bunker {
+export function generateBunker(pack: Pack, rng: () => number = Math.random, catastropheId?: string): Bunker {
   const location = randomPick(names(pack.bunker.locations), rng)
   const year = 1970 + Math.floor(rng() * 55)
   const areaM2 = 200 + Math.floor(rng() * 801)
@@ -695,7 +659,7 @@ export function joinList(parts: string[]): string {
   return parts.join(', ')
 }
 
-export function characterTextValue(char: Character, key: string, pack: Pack = BASE_PACK): string {
+export function characterTextValue(char: Character, key: string, pack: Pack): string {
   const textFields = ['profession', 'health', 'bigInventory', 'backpack', 'fact', 'стаж', 'степень болезни']
   if (textFields.includes(key)) {
     const direct = (char as any)[key]
@@ -716,7 +680,7 @@ export function characterTextValue(char: Character, key: string, pack: Pack = BA
       const list = (char as any).profession || char.professions || []
       return list
         .map((e: any) => {
-          const prof = getProfessionById(e.professionId)
+          const prof = getProfessionById(e.professionId, pack)
           return `${prof?.name ?? e.professionId} (${experienceLabel(e.experienceMonths)})`
         })
         .join(', ')
@@ -761,14 +725,14 @@ export function characterTextValue(char: Character, key: string, pack: Pack = BA
   }
 }
 
-export function formatProfession(entry: { professionId: string; experienceMonths: number }): string {
-  const p = getProfessionById(entry.professionId)
+export function formatProfession(entry: { professionId: string; experienceMonths: number }, pack: Pack): string {
+  const p = getProfessionById(entry.professionId, pack)
   return `${p?.name ?? entry.professionId} (${experienceLabel(entry.experienceMonths)})`
 }
 
 export function getEntryAbility(
   entry: { professionId: string; experienceMonths: number },
-  pack: Pack = BASE_PACK
+  pack: Pack
 ): ProfessionAbility | null {
   return getProfessionAbility(entry.professionId, entry.experienceMonths, pack)
 }

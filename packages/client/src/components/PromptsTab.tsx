@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import type { PlayerView, FullCharacterData, Bunker, Catastrophe, Character, PlayerStatus } from '@bunker/shared'
-import { getProfessionById, experienceLabel, parseHealthString, generateSurvivalPrompt } from '@bunker/shared'
+import type { PlayerView, FullCharacterData, Bunker, Catastrophe, Character, PlayerStatus, Pack } from '@bunker/shared/pure'
+import { getProfessionById, experienceLabel, parseHealthString, generateSurvivalPrompt } from '@bunker/shared/pure'
 import type { Socket } from 'socket.io-client'
+import { usePack } from '../hooks/useActivePack'
 
 // Стиль пока захардкожен, позже будет браться из контентного пака.
 const STYLE_SUFFIX = 'Фотореалистичный стиль.'
@@ -20,7 +21,7 @@ function genderLabel(gender: string): string {
   return gender
 }
 
-function describeCharacter(character: Character): string {
+function describeCharacter(character: Character, pack: Pack | null): string {
   const parts: string[] = []
   if (character.gender) parts.push(`пол: ${genderLabel(character.gender)}`)
   if (character.age) parts.push(`возраст (лет): ${character.age}`)
@@ -29,7 +30,7 @@ function describeCharacter(character: Character): string {
   if (character.professions?.length) {
     const profs = character.professions
       .map((e) => {
-        const p = getProfessionById(e.professionId)
+        const p = pack ? getProfessionById(e.professionId, pack) : undefined
         const name = p?.name ?? e.professionId
         const tier = experienceLabel(e.experienceMonths)
         return `${name} (${tier})`
@@ -49,12 +50,12 @@ function describeCharacter(character: Character): string {
   return parts.join('\n')
 }
 
-function generateCharacterPrompt(character: Character): string {
-  return `Сгенерируй изображение персонажа в полный рост:\n${describeCharacter(character)}\n${STYLE_SUFFIX}`
+function generateCharacterPrompt(character: Character, pack: Pack | null): string {
+  return `Сгенерируй изображение персонажа в полный рост:\n${describeCharacter(character, pack)}\n${STYLE_SUFFIX}`
 }
 
-function generateSurvivorsPrompt(characters: Character[], bunker: Bunker, catastrophe: Catastrophe): string {
-  const blocks = characters.map((c, i) => `Персонаж ${i + 1}:\n${describeCharacter(c)}`).join('\n\n')
+function generateSurvivorsPrompt(characters: Character[], bunker: Bunker, catastrophe: Catastrophe, pack: Pack | null): string {
+  const blocks = characters.map((c, i) => `Персонаж ${i + 1}:\n${describeCharacter(c, pack)}`).join('\n\n')
   return `Сгенерируй изображение:\nГруппа выживших, ${characters.length} человек, в бункере "${bunker.location}" (построен в ${bunker.year} году) после катаклизма "${catastrophe.name}":\n\n${blocks}\n\n${STYLE_SUFFIX}`
 }
 
@@ -98,6 +99,7 @@ function statusOf(
 }
 
 export default function PromptsTab({ view, socket }: { view: PlayerView; socket: Socket }) {
+  const pack: Pack | null = usePack()
   const [fullCharacters, setFullCharacters] = useState<FullCharacterData[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
   const [bunkerPrompt, setBunkerPrompt] = useState('')
@@ -116,6 +118,10 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
     setBunkerPrompt(generateBunkerPrompt(view.bunker))
     setCatastrophePrompt(generateCatastrophePrompt(view.catastrophe))
   }, [view.bunker, view.catastrophe])
+
+  if (!pack) {
+    return <div className="p-4 text-center text-muted">Загрузка пака…</div>
+  }
 
   const aliveIds = new Set([view.me, ...view.players].filter((p) => p.status === 'alive').map((p) => p.id))
 
@@ -178,7 +184,7 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
               className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
               onClick={() => {
                 const char = fullCharacters.find((c) => c.id === selectedPlayerId)
-                if (char) setCharacterPrompt(generateCharacterPrompt(char.character))
+                if (char) setCharacterPrompt(generateCharacterPrompt(char.character, pack))
               }}
             >
               Сгенерировать промпт
@@ -216,7 +222,7 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
           className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
           onClick={() => {
             const chars = fullCharacters.filter((c) => aliveIds.has(c.id) && c.character).map((c) => c.character)
-            setSurvivorsPrompt(generateSurvivorsPrompt(chars, view.bunker, view.catastrophe))
+            setSurvivorsPrompt(generateSurvivorsPrompt(chars, view.bunker, view.catastrophe, pack))
           }}
         >
           Сгенерировать промпт
@@ -243,7 +249,7 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
               status: statusOf(c.id, view.me, view.players),
               character: c.character
             }))
-            setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, participants))
+            setSurvivalPrompt(generateSurvivalPrompt(view.catastrophe, view.bunker, participants, pack))
           }}
         >
           Сгенерировать промпт

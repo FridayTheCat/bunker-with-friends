@@ -431,7 +431,7 @@ async function main() {
     }
     for (const e of p.character?.professions || []) {
       const key = 'professionAbility:' + e.entryId
-      const ability = shared.getProfessionAbility(e.professionId, e.experienceMonths)
+      const ability = shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK)
       if (ability !== null) {
         assert(p.revealed?.[key] === true, `ability revealed for ${p.name} ${e.entryId}`)
       } else {
@@ -447,7 +447,7 @@ async function main() {
     }
     for (const e of p.character?.professions || []) {
       const key = 'professionAbility:' + e.entryId
-      const ability = shared.getProfessionAbility(e.professionId, e.experienceMonths)
+      const ability = shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK)
       if (ability !== null) {
         assert(p.revealed?.[key] === true, `excluded ability revealed for ${p.name} ${e.entryId}`)
       } else {
@@ -519,8 +519,8 @@ async function main() {
         const ps = v.me.character?.professions || []
         return (
           ps.length === 2 &&
-          shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths) === null &&
-          shared.getProfessionAbility(ps[1].professionId, ps[1].experienceMonths) !== null
+          shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths, shared.BASE_PACK) === null &&
+          shared.getProfessionAbility(ps[1].professionId, ps[1].experienceMonths, shared.BASE_PACK) !== null
         )
       },
       'p1 entry0 Новичок без способности, entry1 Профессионал со способностью'
@@ -530,11 +530,11 @@ async function main() {
     const e0 = profs[0],
       e1 = profs[1]
     assert(
-      shared.getProfessionAbility(e0.professionId, e0.experienceMonths) === null,
+      shared.getProfessionAbility(e0.professionId, e0.experienceMonths, shared.BASE_PACK) === null,
       'entry0 has no ability (Новичок)'
     )
     assert(
-      shared.getProfessionAbility(e1.professionId, e1.experienceMonths) !== null,
+      shared.getProfessionAbility(e1.professionId, e1.experienceMonths, shared.BASE_PACK) !== null,
       'entry1 has ability (Профессионал)'
     )
     // host's masked view of P1: slotCounts.profession === 2 total, independent of reveal
@@ -629,8 +629,8 @@ async function main() {
         const ps = v.me.character?.professions || []
         return (
           ps.length === 2 &&
-          shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths) === null &&
-          shared.getProfessionAbility(ps[1].professionId, ps[1].experienceMonths) !== null
+          shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths, shared.BASE_PACK) === null &&
+          shared.getProfessionAbility(ps[1].professionId, ps[1].experienceMonths, shared.BASE_PACK) !== null
         )
       },
       'p1 entry0 Новичок, entry1 Профессионал'
@@ -654,8 +654,8 @@ async function main() {
         })
         .join(', ')
 
-    const p0Name = shared.getProfessionById(p1Profs[0].professionId).name
-    const p1Name = shared.getProfessionById(p1Profs[1].professionId).name
+    const p0Name = shared.getProfessionById(p1Profs[0].professionId, shared.BASE_PACK).name
+    const p1Name = shared.getProfessionById(p1Profs[1].professionId, shared.BASE_PACK).name
 
     // маска хоста: profession содержит обе записи, текст содержит оба названия
     const hMask = view(room, host).players.find((pl) => pl.id === ids.p1).character
@@ -1516,6 +1516,10 @@ async function main() {
       console.log('  ok: регресс двойного финиша')
     }
 
+    await testPackDelivery(room)
+
+    await testMiniE2e(room)
+
     // ---------- закрытие комнаты ----------
     const closed = new Map()
     const connectedSockets = [...room.sockets.keys()].filter((s) => s.connected)
@@ -1547,6 +1551,330 @@ async function main() {
 
   console.log('\nROUND2_E2E_OK')
   process.exit(0)
+}
+
+async function testMiniE2e(room) {
+  console.log('\n-- mini e2e tests --')
+  const shared = require('@bunker/shared')
+  const host = room.host
+  const mini = shared.getPack('mini')
+  const miniIds = {
+    professions: new Set(mini.professions.map((p) => p.id)),
+    hobbies: new Set(mini.hobbies.map((h) => h.name)),
+    phobias: new Set(mini.phobias.map((p) => p.name)),
+    diagnoses: new Set(mini.diagnoses.map((d) => d.name)),
+    traits: new Set(mini.traits.map((t) => t.name)),
+    bigInventory: new Set(mini.bigInventory.map((b) => b.name)),
+    backpack: new Set(mini.backpack.map((b) => b.name)),
+    facts: new Set(mini.facts.map((f) => f.name)),
+    specialCards: new Set(mini.specialCards.map((c) => c.id))
+  }
+  const firstName = (s) => String(s || '').split(' (')[0]
+
+  // переключаемся на mini и стартуем
+  await call(host, 'update_settings', { settings: { packId: 'mini' } })
+  await waitForView(room, host, (v) => v.settings.packId === 'mini', 'packId=mini')
+  await startGame(room)
+
+  const fullChars = (await call(host, 'get_full_characters', {})).characters
+  const hv = hostView(room)
+  const aliveIds = new Set([hv.me.id, ...hv.players.filter((p) => p.status === 'alive').map((p) => p.id)])
+  const checked = fullChars.filter((c) => aliveIds.has(c.id))
+  assert(checked.length >= 2, 'персонажи для проверки mini')
+  for (const c of checked) {
+    const ch = c.character
+    assert(ch, 'персонаж есть: ' + c.name)
+    for (const e of ch.professions || []) {
+      assert(miniIds.professions.has(e.professionId), 'профессия из mini: ' + e.professionId)
+    }
+    assert(typeof ch.hobby === 'string' && ch.hobby !== '', 'hobby не пуст: ' + c.name)
+    for (const part of ch.hobby.split(', ')) {
+      const hname = firstName(part)
+      assert(miniIds.hobbies.has(hname), 'хобби из mini: ' + hname)
+    }
+    assert(typeof ch.trait === 'string' && ch.trait !== '', 'черта не пуста: ' + c.name)
+    assert(miniIds.traits.has(ch.trait), 'черта из mini: ' + ch.trait)
+    const phobiaName = firstName(ch.phobia)
+    assert(miniIds.phobias.has(phobiaName), 'фобия из mini: ' + phobiaName)
+    const diagName = firstName((ch.health || '').split(' · ')[0])
+    assert(miniIds.diagnoses.has(diagName) || diagName === 'Идеально здоров', 'диагноз из mini или здоров: ' + diagName)
+    assert(miniIds.specialCards.has(ch.specialCardId), 'спецкарта из mini: ' + ch.specialCardId)
+  }
+
+  // бункер и катаклизм из mini
+  assert(mini.catastrophes.some((c) => c.id === hv.catastrophe.id), 'катастрофа из mini: ' + hv.catastrophe.id)
+  assert(mini.bunker.locations.some((l) => l.name === hv.bunker.location), 'бункер из mini: ' + hv.bunker.location)
+
+  // НОВОЕ: reveal/hide professionAbility через mini-пак
+  {
+    const live = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+    assert(live.length >= 2, 'нужно минимум два живых онлайн-гостя')
+    const targetSocket = await socketForPlayer(room, live[0].id)
+    const observerSocket = await socketForPlayer(room, live[1].id)
+    const targetId = room.sockets.get(targetSocket).id
+
+    const fullChars = (await call(host, 'get_full_characters', {})).characters
+    const full = fullChars.find((c) => c.id === targetId)
+    assert(full, 'цель найдена в get_full_characters')
+    assert((full.character.professions || []).length > 0, 'у цели есть профессия')
+
+    await call(host, 'host_action', {
+      type: 'set_characteristic',
+      payload: { playerId: targetId, key: 'стаж', value: 'Профессионал', entryIndex: 0 }
+    })
+    await waitForView(
+      room,
+      targetSocket,
+      (v) => {
+        const ps = v.me.character?.professions || []
+        return ps.length > 0 && shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths, mini) !== null
+      },
+      'цель: стаж Профессионал, способность не пуста (mini)'
+    )
+    const profs = view(room, targetSocket).me.character.professions
+    const e = profs[0]
+    assert(shared.getProfessionAbility(e.professionId, e.experienceMonths, mini) !== null, 'способность не пуста (mini)')
+    const key = 'professionAbility:' + e.entryId
+
+    await call(targetSocket, 'reveal', { keys: [key] })
+    await waitForView(room, targetSocket, (v) => v.me.revealed[key] === true, 'цель раскрыла способность')
+
+    await waitForView(
+      room,
+      observerSocket,
+      (v) => {
+        const pl = v.players.find((p) => p.id === targetId)
+        return Boolean(
+          pl && pl.character && pl.character.professions &&
+          pl.character.professions.some((ent) => ent.entryId === e.entryId && ent.ability && ent.ability.name)
+        )
+      },
+      'наблюдатель видит способность цели в маске professions'
+    )
+
+    await call(targetSocket, 'hide_reveal', { keys: [key] })
+    await waitForView(room, targetSocket, (v) => v.me.revealed[key] !== true, 'цель скрыла способность')
+
+    await waitForView(
+      room,
+      observerSocket,
+      (v) => {
+        const pl = v.players.find((p) => p.id === targetId)
+        return Boolean(
+          !pl || !pl.character || !pl.character.professions ||
+          !pl.character.professions.some((ent) => ent.entryId === e.entryId && ent.ability && ent.ability.name)
+        )
+      },
+      'наблюдатель: способность скрыта'
+    )
+    console.log('  ok: mini reveal/hide professionAbility')
+  }
+
+  // НОВОЕ: редакторские операции и рандомизация из пака mini
+  {
+    const live = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+    assert(live.length >= 1, 'нужен минимум один живой онлайн-гость')
+    const targetSocket = await socketForPlayer(room, live[0].id)
+    const targetId = room.sockets.get(targetSocket).id
+
+    const base = shared.BASE_PACK
+    const baseHobbyNotInMini = base.hobbies.find((h) => !miniIds.hobbies.has(h.name))
+
+    // A. рандомизация мульти из пака
+    {
+      for (const key of ['hobby', 'bigInventory', 'trait', 'backpack', 'fact', 'phobia']) {
+        await call(host, 'host_action', {
+          type: 'randomize_characteristic',
+          payload: { playerId: targetId, key }
+        })
+        await waitForView(
+          room,
+          targetSocket,
+          (v) => {
+            const cur = typeof v.me.character?.[key] === 'string' ? v.me.character[key] : ''
+            return cur !== ''
+          },
+          `randomize ${key} установлен`
+        )
+        const val = firstName(String(view(room, targetSocket).me.character[key] || ''))
+        const poolMap = { hobby: 'hobbies', phobia: 'phobias', trait: 'traits', bigInventory: 'bigInventory', backpack: 'backpack', fact: 'facts' }
+        assert(miniIds[poolMap[key]].has(val), `randomize ${key} из mini: ${val}`)
+        if (key === 'hobby' || key === 'bigInventory') assert(val.startsWith('Mini '), `randomize ${key} префикс Mini: ${val}`)
+      }
+      await call(host, 'host_action', {
+        type: 'randomize_characteristic',
+        payload: { playerId: targetId, key: 'health' }
+      })
+      await waitForView(
+        room,
+        targetSocket,
+        (v) => typeof v.me.character?.health === 'string' && v.me.character.health !== '',
+        'randomize health установлен'
+      )
+      const diagName = firstName(String(view(room, targetSocket).me.character.health || '').split(' · ')[0])
+      assert(miniIds.diagnoses.has(diagName) || diagName === 'Идеально здоров', 'randomize health из mini: ' + diagName)
+    }
+    console.log('  ok: mini randomize multi из пака')
+
+    // B. ручной ввод справочника из пака
+    {
+      await call(host, 'host_action', {
+        type: 'set_characteristic',
+        payload: { playerId: targetId, key: 'hobby', value: `${mini.hobbies[0].name} (Любитель)` }
+      })
+      await waitForView(room, targetSocket, (v) => v.me.character.hobby.includes(mini.hobbies[0].name), 'hobby установлен')
+      await call(host, 'host_action', {
+        type: 'add_characteristic',
+        payload: { playerId: targetId, key: 'hobby', value: `${mini.hobbies[1].name} (Опытный)` }
+      })
+      await waitForView(room, targetSocket, (v) => v.me.character.hobby.includes(mini.hobbies[1].name), 'хобби добавлен')
+      await assertFail(
+        call(host, 'host_action', {
+          type: 'set_characteristic',
+          payload: { playerId: targetId, key: 'hobby', value: baseHobbyNotInMini.name }
+        }),
+        'base хобби отклоняется в mini',
+        'не найден'
+      )
+      await call(host, 'host_action', {
+        type: 'set_characteristic',
+        payload: { playerId: targetId, key: 'health', value: `${mini.diagnoses[0].name} (лёгкая)` }
+      })
+      await waitForView(room, targetSocket, (v) => v.me.character.health.includes(mini.diagnoses[0].name), 'диагноз установлен')
+      await call(host, 'host_action', {
+        type: 'set_characteristic',
+        payload: { playerId: targetId, key: 'телосложение', value: mini.builds[0].name }
+      })
+      await waitForView(room, targetSocket, (v) => v.me.character.health.includes(mini.builds[0].name), 'телосложение установлено')
+      await call(host, 'host_action', {
+        type: 'set_characteristic',
+        payload: { playerId: targetId, key: 'specialCard', value: mini.specialCards[0].name }
+      })
+      await waitForView(
+        room,
+        targetSocket,
+        (v) => v.me.character.specialCardId === mini.specialCards[0].id,
+        'спецкарта установлена'
+      )
+      assert(view(room, targetSocket).me.character.specialCardId === mini.specialCards[0].id, 'specialCardId совпадает с mini')
+    }
+    console.log('  ok: mini ручной ввод справочника')
+
+    // C. удаление профессии по имени в mini
+    {
+      const fullChars = (await call(host, 'get_full_characters', {})).characters
+      const full = fullChars.find((c) => c.id === targetId)
+      assert(full && (full.character.professions || []).length > 0, 'у цели есть профессия')
+      const before = full.character.professions.length
+      const profId = full.character.professions[0].professionId
+      const profName = mini.professions.find((p) => p.id === profId).name
+      await call(host, 'host_action', {
+        type: 'remove_characteristic_value',
+        payload: { playerId: targetId, key: 'profession', value: profName }
+      })
+      await waitForView(room, targetSocket, (v) => {
+        const ps = v.me.character?.professions || []
+        return ps.length === before - 1
+      }, 'профессия удалена по имени (mini)')
+    }
+    console.log('  ok: mini удаление профессии по имени')
+
+    // D. случайное добавление хобби в mini
+    {
+      await call(host, 'host_action', {
+        type: 'add_characteristic',
+        payload: { playerId: targetId, key: 'hobby', random: true }
+      })
+      await waitForView(
+        room,
+        targetSocket,
+        (v) => {
+          const cur = typeof v.me.character.hobby === 'string' ? v.me.character.hobby : ''
+          return cur.split(', ').length > 0 && firstName(cur.split(', ').pop()).startsWith('Mini ')
+        },
+        'добавлено случайное хобби mini'
+      )
+      const last = firstName(String(view(room, targetSocket).me.character.hobby).split(', ').pop())
+      assert(miniIds.hobbies.has(last), 'случайное хобби из mini: ' + last)
+      assert(last.startsWith('Mini '), 'случайное хобби с префиксом Mini: ' + last)
+    }
+    console.log('  ok: mini случайное добавление хобби')
+  }
+
+  // get_pack_list: манифесты без полей professions/hobbies/диагнозов, только counts
+  const res = await callRaw(host, 'get_pack_list', {})
+  assert(res.ok, 'get_pack_list ok: ' + (res.error ?? ''))
+  assert(Array.isArray(res.packs), 'get_pack_list возвращает паки')
+  for (const m of res.packs) {
+    assert(m.counts && typeof m.counts.professions === 'number', 'манифест с counts: ' + m.id)
+    assert(!('professions' in m) && !('hobbies' in m) && !('diagnoses' in m), 'манифест без полей контента: ' + m.id)
+  }
+  console.log('  ok: get_pack_list манифесты только с counts')
+
+  // финиш, сброс сохраняет packId, повторный старт снова из mini
+  await toFinish(room)
+  await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+  await waitForView(room, host, (v) => !v.started && !v.finished, 'сброс в лобби')
+  assert(hostView(room).settings.packId === 'mini', 'packId сохранён после сброса')
+  await startGame(room)
+  const hv2 = hostView(room)
+  assert(mini.catastrophes.some((c) => c.id === hv2.catastrophe.id), 'катаклизм из mini после рестарта')
+  assert(mini.bunker.locations.some((l) => l.name === hv2.bunker.location), 'бункер из mini после рестарта')
+  await ensureLobby(room)
+
+  console.log('-- mini e2e tests done --')
+}
+
+async function testPackDelivery(room) {
+  console.log('\n-- pack delivery tests --')
+  const { getPack, hasPack, BASE_PACK, BASE_PACK_ID } = require('@bunker/shared')
+
+  // Reconnect host if needed (room may have been closed)
+  const host = room.host
+  if (!host.connected) {
+    const created = await call(host, 'join', { code: room.code, name: 'Host' })
+    // Re-watch
+    watch(host, room.states)
+  }
+
+  // 1. get_pack returns valid pack (default = room.settings.packId)
+  {
+    const res = await callRaw(host, 'get_pack', {})
+    assert(res.ok, 'get_pack ok: ' + (res.error ?? 'no error'))
+    assert(res.pack && res.pack.id, 'get_pack returns pack with id')
+    assert(res.pack.id === (hostView(room).settings.packId || BASE_PACK_ID), 'get_pack returns room packId')
+    console.log('  ok: get_pack returns valid pack')
+  }
+
+  // 2. get_pack with explicit packId
+  {
+    const res = await callRaw(host, 'get_pack', { packId: 'mini' })
+    assert(res.ok, 'get_pack(mini) ok')
+    assert(res.pack.id === 'mini', 'get_pack returns mini pack')
+    console.log('  ok: get_pack with explicit packId')
+  }
+
+  // 3. get_pack with unknown packId returns error
+  {
+    const res = await callRaw(host, 'get_pack', { packId: 'нет-такого' })
+    assert(!res.ok, 'get_pack(unknown) should fail')
+    assert(String(res.error).includes('Пак не найден'), 'get_pack(unknown) error: ' + res.error)
+    console.log('  ok: get_pack unknown packId rejected')
+  }
+
+  // 4. packId preserved after reset_to_lobby
+  {
+    await call(host, 'update_settings', { settings: { packId: 'mini' } })
+    await waitForView(room, host, (v) => v.settings.packId === 'mini', 'packId=mini')
+    await startGame(room)
+    await toFinish(room)
+    await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(room, host, (v) => !v.started && !v.finished, 'reset to lobby')
+    assert(hostView(room).settings.packId === 'mini', 'packId preserved after reset_to_lobby')
+    console.log('  ok: packId preserved after reset_to_lobby')
+  }
+
+  console.log('-- pack delivery tests done --')
 }
 
 main().catch((e) => {

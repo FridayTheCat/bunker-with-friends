@@ -5,10 +5,11 @@ import path from 'path'
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: {
-      '@bunker/shared': path.resolve(__dirname, '../shared/src/index.ts'),
-      '@': path.resolve(__dirname, './src')
-    }
+    alias: [
+      { find: /^@bunker\/shared\/pure$/, replacement: path.resolve(__dirname, '../shared/src/pure.ts') },
+      { find: /^@bunker\/shared$/, replacement: path.resolve(__dirname, '../shared/src/index.ts') },
+      { find: '@', replacement: path.resolve(__dirname, './src') }
+    ],
   },
   server: {
     port: 5173,

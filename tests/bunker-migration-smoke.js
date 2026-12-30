@@ -150,7 +150,7 @@ async function case1(room) {
   const profs = view(room, p1).me.character.professions
   const abilityKey = (e) => 'professionAbility:' + e.entryId
   const revealable = profs.filter(
-    (e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths) !== null
+    (e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths, require('@bunker/shared').BASE_PACK) !== null
   )
   const others = profs.filter((e) => e.entryId !== revealable[0].entryId)
 
@@ -212,7 +212,7 @@ async function case2(room) {
   // Убеждаемся, что у профессии есть способность (опыт Опытный = 36 месяцев > 12)
   const profs = view(room, p1).me.character.professions
   const revealable = profs.filter(
-    (e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths) !== null
+    (e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths, require('@bunker/shared').BASE_PACK) !== null
   )
   assert(revealable.length > 0, 'at least one revealable profession')
 
@@ -383,7 +383,7 @@ async function case6(room) {
     'стаж обеих профессий установлен'
   )
   const profs = view(room, p1).me.character.professions
-  const revealable = profs.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths) !== null)
+  const revealable = profs.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null)
   assert(revealable.length > 0, 'at least one revealable profession')
   const entryId = revealable[0].entryId
   const key = 'professionAbility:' + entryId
@@ -440,9 +440,9 @@ async function case7(room) {
 
   const own = view(room, p1).me
   const entry = own.character.professions[0]
-  const ability = shared.getProfessionAbility(entry.professionId, entry.experienceMonths)
+  const ability = shared.getProfessionAbility(entry.professionId, entry.experienceMonths, shared.BASE_PACK)
   assert(ability, 'p1 has a profession ability at 100 months')
-  const profession = shared.getProfessionById(entry.professionId)
+  const profession = shared.getProfessionById(entry.professionId, shared.BASE_PACK)
   assert(profession, 'p1 profession exists')
   const hiddenKey = 'professionAbility:' + entry.entryId
 
@@ -500,7 +500,7 @@ async function case7(room) {
   // (в) own map carries full profession entries and revealed flags per entry
   const ownEntries = own.character.professions
   const ownAbilityKeys = ownEntries
-    .filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths))
+    .filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK))
     .map((e) => 'professionAbility:' + e.entryId)
   assert(ownAbilityKeys.includes(hiddenKey), 'hidden key belongs to an entry with an ability')
   await call(p1, 'reveal', { keys: ownAbilityKeys })
@@ -508,7 +508,7 @@ async function case7(room) {
   const ownAfter = view(room, p1).me
   for (const e of ownAfter.character.professions) {
     assert(e.professionId && e.experienceMonths > 0, 'own entry is full: ' + e.entryId)
-    const ab = shared.getProfessionAbility(e.professionId, e.experienceMonths)
+    const ab = shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK)
     if (ab)
       assert(ownAfter.revealed['professionAbility:' + e.entryId] === true, 'own revealed flag per entry: ' + e.entryId)
   }
@@ -516,7 +516,7 @@ async function case7(room) {
   assert(
     hiddenEntry &&
       shared.formatProfessionAbility(
-        shared.getProfessionAbility(hiddenEntry.professionId, hiddenEntry.experienceMonths)
+        shared.getProfessionAbility(hiddenEntry.professionId, hiddenEntry.experienceMonths, shared.BASE_PACK)
       ) === shared.formatProfessionAbility(ability),
     'own hidden entry yields the full ability'
   )
@@ -1407,7 +1407,7 @@ async function case35(room) {
   const { generateCharacter, experienceLabel } = shared
   const seen = new Set()
   for (let i = 0; i < 200; i++) {
-    const ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() })
+    const ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() }, shared.BASE_PACK)
     const label = experienceLabel(ch.professions[0].experienceMonths)
     seen.add(label)
   }
@@ -1421,17 +1421,17 @@ async function case36(room) {
   const shared = require('@bunker/shared')
   const { generateCharacter, experienceLabel, getProfessionAbility } = shared
   // первичный персонаж с Опытный/Профессионал -> способность есть
-  let ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() })
+  let ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() }, shared.BASE_PACK)
   ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 100 }]
-  let ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  let ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths, shared.BASE_PACK)
   assert(ab !== null, 'Опытный стаж должен давать способность')
 
   // перегенерация стажа до Новичок/Стажёр -> способность исчезает
   ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 2 }]
-  ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths, shared.BASE_PACK)
   assert(ab === null, 'Новичок не должен иметь способности')
   ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 6 }]
-  ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths)
+  ab = getProfessionAbility('hirurg', ch.professions[0].experienceMonths, shared.BASE_PACK)
   assert(ab === null, 'Стажёр не должен иметь способности')
 }
 

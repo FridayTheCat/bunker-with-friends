@@ -1,57 +1,123 @@
 # AGENTS.md
 
+Карта проекта для ИИ-агентов. Подробная архитектура — `PROJECT_CONTEXT.md`, контент — `CONTENT.md`, ручные проверки — `SMOKE_TEST.md`.
+
 ## Проект
-Онлайн-игра "Бункер" (social deduction). Монорепо npm workspaces: packages/shared (типы, протокол, правила, промпты), packages/server (Express + Socket.IO, состояние в памяти), packages/client (React + Vite + Tailwind + zustand).
 
-## Команды
-- npm run build — сборка shared -> server -> client
-- npm start — сервер на :4000, раздаёт client/dist
-- npm run dev — сервер :4000 + Vite :5173 (HMR)
-- npm run lint / lint:fix / format / format:check
-- npm run content:validate — валидация всех контент-паков
-- npm run test:smoke / test:socket / test:browser
-- socket/browser тесты ожидают запущенный сервер на http://localhost:4000 (npm start перед прогоном)
+Онлайн-игра «Бункер» (дискуссионная игра на социальное взаимодействие). Монорепо на npm workspaces:
 
-## Контент-паки
-Весь игровой контент вынесен в JSON-паки в `packages/shared/src/content/packs/` (базовый пак `base`). Статический реестр в `packages/shared/src/packs/index.ts` с API `BASE_PACK`, `BASE_PACK_ID`, `getPack(id)`, `hasPack(id)`, `listPacks()`, `registerPack(pack)`. Контент-потребляющие функции принимают пак явным параметром со значением по умолчанию `BASE_PACK`. В `game.ts` пак резолвится по `settings.packId` (дефолт `'base'`); `update_settings` принимает `packId`, неизвестный id → ошибка `'Пак не найден'`.
+- `packages/shared` — типы, Zod-схемы протокола, правила, промпты, контент-паки
+- `packages/server` — Express + Socket.IO, состояние комнат в памяти
+- `packages/client` — React 18 + Vite + Tailwind + zustand
 
 ## Окружение
-- Windows PowerShell 5.1, не pwsh: нет &&, ||, grep, head; использовать ; или отдельные команды, Select-String, Select-Object -First.
-- Set-Content -Encoding utf8 пишет BOM; файлы читать/писать через [System.IO.File]::ReadAllText / WriteAllText с UTF8Encoding(false).
-- Node >= 20.
 
-## Точные пути и расширения
-- Хуки с JSX имеют расширение .tsx: packages/client/src/hooks/useSocket.tsx (НЕ useSocket.ts).
-- Экраны: packages/client/src/screens/{Landing,Lobby,Play,Host}.tsx
-- Компоненты: packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,ErrorBoundary,SessionGate}.tsx
-- Сервер: packages/server/src/{game,room,sockets,index,professionOps}.ts
-- Shared: packages/shared/src/{types,protocol,rules,professions,prompts,packs,index}.ts
-- Тесты: tests/bunker-migration-smoke.js, tests/bunker-round2-test.js, tests/bunker-round2-browser.js
-- Документация: README.md, PROJECT_CONTEXT.md, CONTENT.md, SMOKE_TEST.md
-- Не выдумывать файлы; сверять путь перед чтением.
+- Windows, **Windows PowerShell 5.1**, не pwsh. Проверка: `$PSVersionTable.PSVersion`.
+- Нет `&&`, `||`, `grep`, `head`, `2>/dev/null`. Использовать `;` или отдельные команды, `Select-String`, `Select-Object -First`.
+- `Set-Content -Encoding utf8` в 5.1 пишет BOM. Файлы репозитория читать/писать только через `[System.IO.File]::ReadAllText` и `WriteAllText` с `UTF8Encoding(false)`.
+- Node >= 20.
+- Зависимость на shared в server и client объявлена как `"@bunker/shared": "*"`. npm не поддерживает протокол `workspace:` (это pnpm/yarn); обычный диапазон резолвится в локальный симлинк.
+
+## Команды
+
+| Команда | Назначение |
+|---|---|
+| `npm run build` | shared → server → typecheck клиента → vite build |
+| `npm start` | сервер на :4000, раздаёт `client/dist` |
+| `npm run dev` | сервер :4000 + Vite :5173 (HMR) |
+| `npm run lint` / `lint:fix` | ESLint |
+| `npm run format` / `format:check` | Prettier |
+| `npm run content:validate` | валидация всех контент-паков |
+| `npm run check` | lint → format:check → content:validate → build |
+| `npm run test:smoke` | сокет-смоук, 37 кейсов |
+| `npm run test:socket` | socket e2e |
+| `npm run test:browser` | browser e2e (headless Edge через CDP) |
+
+`test:socket` и `test:browser` ожидают **запущенный сервер** на `http://localhost:4000`. Поднять `npm start` перед прогоном.
+
+## Как читать файлы (важно)
+
+- **Не читать целиком** контентные JSON (`content/packs/base/professions.json` ~130 КБ и др.). Достаточно `packs/schema.ts` и размеров из `CONTENT.md`.
+- **Не читать целиком** `rules.ts`, `game.ts`, `Host.tsx`, `Play.tsx`, тесты. Искать через `Select-String -Context` и читать найденный фрагмент.
+- Перед правками составить инвентаризацию по grep, дальше работать по ней.
+- Не выдумывать пути — сверять перед чтением.
+
+## Точные пути
+
+Хуки с JSX имеют расширение `.tsx`:
+- `packages/client/src/hooks/useSocket.tsx` — **не** `useSocket.ts`
+- `packages/client/src/hooks/useRoomSession.ts`, `useActivePack.ts` — без JSX, `.ts`
+
+Экраны: `packages/client/src/screens/{Landing,Lobby,Play,Host}.tsx`
+Компоненты: `packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,ErrorBoundary,SessionGate}.tsx`
+Утилиты: `packages/client/src/util/safeStorage.ts`, `store.ts`
+Сервер: `packages/server/src/{game,room,sockets,index,professionOps}.ts`
+Shared: `packages/shared/src/{types,protocol,rules,professions,prompts,content,pure,index}.ts`
+Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
+Контент: `packages/shared/src/content/packs/{base,mini}/*.json`
+Тесты: `tests/bunker-migration-smoke.js`, `tests/bunker-round2-test.js`, `tests/bunker-round2-browser.js`
+Скрипты: `scripts/{check,validate-content,extract-content-pack}.mjs`
+
+## Контент-паки и точки входа
+
+Весь игровой контент — в JSON-паках. Реестр и пулы-константы — в `content.ts`.
+
+- `pure.ts` — баррель **без контента**: типы, протокол, схема/валидатор пака, чистые хелперы, функции с обязательным параметром `pack`.
+- `content.ts` — JSON-паки, `BASE_PACK`, реестр (`getPack`, `hasPack`, `listPacks`, `listPackManifests`, `registerPack`), пулы-константы.
+- `index.ts` = `pure` + `content` (для сервера и тестов).
+
+### Правило для клиента
+
+Клиент импортирует **исключительно** из `@bunker/shared/pure`. Запрет закреплён правилом `no-restricted-imports` в `eslint.config.mjs`.
+
+Причина: любой импорт из полного барреля тянет `content.ts` со всеми JSON в клиентский бандл. Разделение точек входа дало −43,8 % размера бандла.
+
+Контент-потребляющие функции принимают пак **обязательным** параметром. Молчаливый fallback на base при `pack === null` не допускается — клиент показывает «Загрузка пака…».
+
+### Доставка паков
+
+Сервер хранит только `settings.packId`. Полный пак клиент получает по запросу:
+
+- `get_pack` → callback с `{ ok, pack }` + событие `pack_data`
+- `get_pack_list` → callback с `{ ok, packs }` + событие `pack_list` (манифесты: `id`, `name`, `version`, `counts` — без контента)
+
+Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null`. Селектор пака в лобби строится из манифестов, не из `listPacks()`.
 
 ## Ключевые механики (не ломать)
-- Фаз/раундов/таймеров нет. Голосование запускает/завершает/сбрасывает ведущий; автозавершение только когда все допущенные проголосовали.
+
+- Фаз, раундов, таймеров нет. Голосование запускает/завершает/сбрасывает ведущий; автозавершение только когда проголосовали все допущенные.
 - Раскрытие/скрытие в любой момент; повтор уже раскрытого ключа запрещён.
-- Состав партии и seats считаются по всем alive, включая оффлайн.
-- Наблюдатель: join после started/finished, character=null, не голосует/не раскрывает; после reset_to_lobby становится alive.
-- reset_to_lobby только после finished; перегенерирует бункер/катастрофу на сбросе, первый старт использует текущие значения комнаты.
-- leave_room/kick_from_lobby/close_room только в лобби; ведущий не может выйти, вместо этого close_room.
-- Кик — не бан: возврат по коду и имени возможен; токен кикнутого/вышедшего мёртв.
-- Мёртвый токен очищается из localStorage, одна попытка join по сохранённому имени.
-- Секретны только нераскрытые характеристики персонажей; бункер/катаклизм публичны.
+- Состав партии и `seats` считаются по всем `alive`, **включая оффлайн**.
+- Наблюдатель: `join` после `started`/`finished`, `character = null`, не голосует и не раскрывает; после `reset_to_lobby` становится `alive`.
+- `reset_to_lobby` только после `finished`; перегенерирует бункер и катастрофу **на сбросе**, первый старт использует текущие значения комнаты.
+- `leave_room` / `kick_from_lobby` / `close_room` только в лобби. Ведущий не может выйти — вместо этого `close_room`.
+- Кик — не бан: возврат по коду и имени возможен, токен кикнутого мёртв.
+- Мёртвый токен стирается из `localStorage`, одна попытка `join` по сохранённому имени.
+- При обмене характеристикой флаг раскрытия остаётся **у игрока**; исключение — ключи `professionAbility:<entryId>` переезжают вместе с записью профессии.
+- Секретны только нераскрытые характеристики персонажей. Бункер и катаклизм публичны.
+- Смена пака открепляет закреплённую катастрофу, если её id нет в новом паке.
 
 ## Грабли тестов
-- Источник истины — host view, не stale view отдельных сокетов.
-- waitFor/waitForView предикаты должны терпеть undefined state (try/catch внутри waitFor).
-- После leave/kick удалять сокет из room.sockets и room.states; не использовать удалённые id.
-- Возврат оффлайн-игрока: новый сокет + reconnect по токену или join, не .connect().
-- Перед finish_game гарантировать started=true; перед стартом после leave/kick восполнять состав до minPlayers.
-- syncRevealed должен принимать Character | null (наблюдатель).
+
+- Источник истины — **host view**, не stale view отдельных сокетов.
+- Предикаты `waitFor` / `waitForView` должны терпеть `undefined` (try/catch внутри `waitFor`).
+- После leave/kick удалять сокет из `room.sockets` и `room.states`; не использовать удалённые id.
+- Возврат оффлайн-игрока: новый сокет + `reconnect` по токену или `join`. Не `.connect()`.
+- Перед `finish_game` гарантировать `started = true`. Перед стартом после leave/kick восполнять состав до `minPlayers`.
+- `syncRevealed` принимает `Character | null` (наблюдатель).
+- Проверки способностей в mini-комнате делать с `getPack('mini')`, не с `BASE_PACK`.
 
 ## Проверка перед коммитом
-- npm run build
-- npm run lint (0 ошибок)
-- npm run content:validate
-- npm run test:smoke, test:socket, test:browser (socket/browser с запущенным сервером)
-- test:socket прогнать 5 раз подряд без падений
+
+- `npm run build`
+- `npm run lint` — 0 ошибок
+- `npm run content:validate`
+- `npm run test:smoke`
+- `npm run test:socket` — 5 прогонов подряд
+- `npm run test:browser` — 3 прогона подряд
+
+## Git
+
+Ветки сливаются в `main` через **squash**. После squash ветку нельзя продолжать — её коммиты не стали предками `main`. Всегда новая ветка от свежего `main`.
+
+`.git-blame-ignore-revs` содержит SHA форматирующего коммита Prettier. **Не переписывать историю** — иначе SHA исчезнет и blame-ignore перестанет работать.
