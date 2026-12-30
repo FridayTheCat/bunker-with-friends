@@ -215,6 +215,11 @@ function PlayView({ view }: { view: PlayerView }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [hostOpen])
 
+  useEffect(() => {
+    if (!view || view.started || view.finished) return
+    window.location.href = `/lobby/${view.code}`
+  }, [view])
+
   return (
     <div className="min-h-screen p-2 md:p-4 bg-[#0b0f14]">
       <header className="panel px-4 py-3 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-3">
@@ -424,32 +429,50 @@ function PlayView({ view }: { view: PlayerView }) {
                 .map((p) => p.name)
                 .join(', ') || 'нет'}
             </p>
+            {view.me.isHost ? (
+              <button
+                onClick={() =>
+                  socket.emit('host_action', { type: 'reset_to_lobby', payload: {} }, (res: any) => {
+                    if (!res?.ok) setError(res?.error ?? 'Не удалось запустить новую игру')
+                  })
+                }
+                className="mt-3 px-4 py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+              >
+                Новая игра с теми же игроками
+              </button>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">Новую игру запускает ведущий.</p>
+            )}
             <p className="mt-2 text-xs text-slate-500">Итоги видны в таблице «Игроки» выше.</p>
           </section>
         )}
 
-        <section className="panel p-4">
-          <h2 className="text-xs font-bold text-slate-400 uppercase mb-2">Катаклизм</h2>
-          <h3 className="text-base font-bold text-slate-200">{view.catastrophe.name}</h3>
-          <p className="text-sm text-slate-300 mt-1">{view.catastrophe.description}</p>
-          <p className="text-xs text-slate-400 mt-2">Опасность: {view.catastrophe.surfaceDanger}</p>
-          <p className="text-xs text-slate-400">
-            Выживаемость: {view.catastrophe.survivalRate}% · Поверхность опасна ещё: {view.catastrophe.stayDuration}
-          </p>
-        </section>
+        {view.started && (
+          <>
+            <section className="panel p-4">
+              <h2 className="text-xs font-bold text-slate-400 uppercase mb-2">Катаклизм</h2>
+              <h3 className="text-base font-bold text-slate-200">{view.catastrophe.name}</h3>
+              <p className="text-sm text-slate-300 mt-1">{view.catastrophe.description}</p>
+              <p className="text-xs text-slate-400 mt-2">Опасность: {view.catastrophe.surfaceDanger}</p>
+              <p className="text-xs text-slate-400">
+                Выживаемость: {view.catastrophe.survivalRate}% · Поверхность опасна ещё: {view.catastrophe.stayDuration}
+              </p>
+            </section>
 
-        <section className="panel p-4">
-          <h2 className="text-xs font-bold text-slate-400 uppercase mb-2">Бункер</h2>
-          <p className="text-sm text-slate-300">
-            {view.bunker.location}, {view.bunker.year} г., {view.bunker.areaM2} м²
-          </p>
-          <p className="text-xs text-slate-400">
-            Комнат: {view.bunker.bedrooms} · Автономность бункера: {view.bunker.stayDuration}
-          </p>
-          <p className="text-xs text-slate-400">Еда: {view.bunker.foodNote}</p>
-          <p className="text-xs text-slate-400">Содержимое: {view.bunker.contents.join(', ')}</p>
-          <p className="text-xs text-slate-400">Возможности: {view.bunker.features.join(', ')}</p>
-        </section>
+            <section className="panel p-4">
+              <h2 className="text-xs font-bold text-slate-400 uppercase mb-2">Бункер</h2>
+              <p className="text-sm text-slate-300">
+                {view.bunker.location}, {view.bunker.year} г., {view.bunker.areaM2} м²
+              </p>
+              <p className="text-xs text-slate-400">
+                Комнат: {view.bunker.bedrooms} · Автономность бункера: {view.bunker.stayDuration}
+              </p>
+              <p className="text-xs text-slate-400">Еда: {view.bunker.foodNote}</p>
+              <p className="text-xs text-slate-400">Содержимое: {view.bunker.contents.join(', ')}</p>
+              <p className="text-xs text-slate-400">Возможности: {view.bunker.features.join(', ')}</p>
+            </section>
+          </>
+        )}
 
         <section className="panel p-4">
           <div className="flex items-center justify-between gap-3 mb-3">

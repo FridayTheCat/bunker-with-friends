@@ -60,6 +60,18 @@ export const UpdateSettingsSchema = z.object({
 })
 export type UpdateSettingsInput = z.infer<typeof UpdateSettingsSchema>
 
+export const LeaveRoomSchema = z.object({})
+export type LeaveRoomInput = z.infer<typeof LeaveRoomSchema>
+
+export const ResetToLobbySchema = z.object({})
+export type ResetToLobbyInput = z.infer<typeof ResetToLobbySchema>
+
+export const KickFromLobbySchema = z.object({ playerId: z.string().min(1) })
+export type KickFromLobbyInput = z.infer<typeof KickFromLobbySchema>
+
+export const CloseRoomSchema = z.object({})
+export type CloseRoomInput = z.infer<typeof CloseRoomSchema>
+
 export const HostActionSchema = z.object({ type: z.string().min(1), payload: z.record(z.unknown()) })
 export type HostActionInput = z.infer<typeof HostActionSchema>
 
@@ -93,6 +105,7 @@ export type ClientToServerEvents = {
   save_note: SaveNoteInput
   update_settings: UpdateSettingsInput
   host_action: HostActionInput
+  leave_room: LeaveRoomInput
 }
 
 export type ServerToClientEvents = {
@@ -105,6 +118,7 @@ export type ServerToClientEvents = {
   note_saved: { playerId: string }
   settings_updated: RoomSettings
   room_closed: { reason: string }
+  kicked: { reason: string }
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {

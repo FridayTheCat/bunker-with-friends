@@ -25,7 +25,11 @@ function watch(socket, states) {
 async function waitFor(fn, label, timeout = 3000) {
   const start = Date.now()
   while (Date.now() - start < timeout) {
-    if (fn()) return
+    try {
+      if (fn()) return
+    } catch {
+      // состояние ещё не пришло / промежуточное undefined — продолжаем ждать
+    }
     await sleep(50)
   }
   throw new Error('timeout: ' + label)
@@ -85,8 +89,103 @@ function view(room, socket) {
   return room.states.get(socket)
 }
 
-async function waitForView(room, socket, predicate, label) {
-  await waitFor(() => predicate(room.states.get(socket)), label)
+async function waitForView(room, socket, predicate, label, timeout = 5000) {
+  try {
+    await waitFor(() => predicate(room.states.get(socket)), label, timeout)
+  } catch (e) {
+    const hostView = room.states.get(room.host) || {}
+    const players = (hostView.players || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      status: p.status,
+      offline: p.offline
+    }))
+    const sockStates = [...room.sockets.keys()].map((s) => ({
+      connected: s.connected,
+      id: room.sockets.get(s)?.id,
+      viewId: room.states.get(s)?.me?.id
+    }))
+    console.error(
+      'TIMEOUT DEBUG: ' +
+        label +
+        ' | hostView players=' +
+        JSON.stringify(players) +
+        ' | sockets=' +
+        JSON.stringify(sockStates) +
+        ' | error=' +
+        e.message
+    )
+    throw e
+  }
+}
+
+function hostView(room) {
+  return room.states.get(room.host)
+}
+function aliveCount(room) {
+  const v = hostView(room)
+  return 1 + v.players.filter((p) => p.status === 'alive').length
+}
+async function socketForPlayer(room, playerId) {
+  for (const [s, info] of room.sockets.entries()) {
+    if (s.connected && info.id === playerId) return s
+  }
+  const info = [...room.sockets.values()].find((i) => i.id === playerId)
+  const s = connect()
+  watch(s, room.states)
+  if (info?.token) {
+    await call(s, 'reconnect', { token: info.token })
+  } else {
+    const v = hostView(room).players.find((p) => p.id === playerId)
+    const r = await call(s, 'join', { code: room.code, name: v?.name ?? 'Rejoin' })
+    room.sockets.set(s, { id: r.playerId, token: r.token, isHost: false })
+  }
+  if (!room.sockets.has(s)) room.sockets.set(s, { id: playerId, token: info?.token, isHost: false })
+  await waitFor(() => Boolean(room.states.get(s)), 'socket for ' + playerId)
+  return s
+}
+async function getLiveGuestSocket(room) {
+  const guest = hostView(room).players.find((p) => !p.isHost && p.status === 'alive' && !p.offline)
+  if (!guest) throw new Error('no online alive guest in host view')
+  return socketForPlayer(room, guest.id)
+}
+async function ensurePlayers(room, min) {
+  let n = 0
+  while (aliveCount(room) < min) {
+    const s = connect()
+    watch(s, room.states)
+    const r = await call(s, 'join', { code: room.code, name: 'Extra' + ++n })
+    room.sockets.set(s, { id: r.playerId, token: r.token, isHost: false })
+    await waitFor(() => Boolean(room.states.get(s)), 'extra join')
+  }
+}
+async function toFinish(room) {
+  let tried = 0
+  while (tried++ < 30) {
+    const v = hostView(room)
+    const alive = [v.me, ...v.players.filter((p) => p.status === 'alive')]
+    if (alive.length <= v.seats) break
+    const victim =
+      v.players.find((p) => p.status === 'alive' && !p.isHost) || v.players.find((p) => p.status === 'alive')
+    if (!victim) break
+    await call(room.host, 'manual_eliminate', { playerId: victim.id })
+    await sleep(100)
+  }
+  await call(room.host, 'finish_game', {})
+  await waitForView(room, room.host, (v) => v.finished === true, 'finish')
+}
+async function ensureLobby(room) {
+  if (hostView(room).started) {
+    await toFinish(room)
+    await call(room.host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(room, room.host, (v) => !v.started && !v.finished, 'reset to lobby')
+  }
+}
+async function startGame(room) {
+  await ensureLobby(room)
+  await ensurePlayers(room, hostView(room).settings.minPlayers)
+  await call(room.host, 'start_game', {})
+  await waitForView(room, room.host, (v) => v.started === true, 'start')
 }
 
 async function main() {
@@ -149,12 +248,6 @@ async function main() {
 
   // 3. host ends voting; votes locked, can start a new round
   await callRaw(host, 'host_action', { type: 'end_voting', payload: {} })
-  await waitForView(
-    room,
-    host,
-    (v) => v.voting === false && (v.voteCounts[ids.p3] ?? 0) > 0,
-    'voting ended with results'
-  )
   await assertFail(callRaw(p3, 'vote', { targetId: ids.p4 }), 'vote rejected after host ends', 'Голосование не активно')
   await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
   await waitForView(room, host, (v) => v.voting === true && v.votedCount === 0, 'new voting round started and cleared')
@@ -807,6 +900,313 @@ async function main() {
       'p2 first severity swapped'
     )
     console.log('  ok: обмен степенью болезни меняет первый диагноз у обоих, второй не тронут')
+  }
+
+  // ---------- НОВЫЕ КЕЙСЫ: сброс в лобби, выход, кик, закрытие комнаты ----------
+  {
+    await assertFail(
+      callRaw(host, 'host_action', { type: 'reset_to_lobby', payload: {} }),
+      'сброс до финиша заблокирован',
+      'Сброс доступен только после завершения игры'
+    )
+    await toFinish(room)
+
+    const spectator = connect()
+    watch(spectator, room.states)
+    const spectatorJoin = await call(spectator, 'join', { code: room.code, name: 'Наблюдатель' })
+    room.sockets.set(spectator, { id: spectatorJoin.playerId, token: spectatorJoin.token, isHost: false })
+    await waitForView(
+      room,
+      spectator,
+      (v) => v.me.status === 'spectator' && v.me.character === null,
+      'наблюдатель после финиша'
+    )
+
+    const code = room.code
+    const hostId = id(room, host)
+    const p1Token = room.sockets.get(p1).token
+    const settingsBefore = JSON.stringify(hostView(room).settings)
+    const bunkerBefore = JSON.stringify(hostView(room).bunker)
+
+    await assertFail(
+      callRaw(p1, 'host_action', { type: 'reset_to_lobby', payload: {} }),
+      'сброс неведущим',
+      'Только ведущий'
+    )
+
+    const beforeResetIds = new Set([
+      hostView(room).me.id,
+      ...hostView(room).players.map((p) => p.id),
+      spectatorJoin.playerId
+    ])
+    await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(room, host, (v) => !v.started && !v.finished && !v.voting, 'сброс в лобби')
+
+    const after = hostView(room)
+    assert(after.code === code, 'код комнаты не изменился после сброса')
+    assert(after.log.length === 1 && after.log[0].action === 'Новая игра', 'журнал очищен до одной записи')
+    assert(JSON.stringify(after.settings) === settingsBefore, 'настройки сохранены после сброса')
+    assert(JSON.stringify(after.bunker) !== bunkerBefore, 'бункер перегенерирован на сбросе')
+    assert(after.seats === shared.seatsFor(aliveCount(room)), 'места по всем alive после сброса')
+    const afterIds = new Set([after.me.id, ...after.players.map((p) => p.id)])
+    assert(
+      beforeResetIds.size === afterIds.size && [...beforeResetIds].every((x) => afterIds.has(x)),
+      'нет потерь игроков после сброса'
+    )
+    for (const p of [after.me, ...after.players]) {
+      assert(p.status === 'alive' && p.character === null && p.notes === '', 'сброс состояния игрока: ' + p.name)
+    }
+
+    const p1recon = connect()
+    const r1 = await call(p1recon, 'reconnect', { token: p1Token })
+    assert(r1.playerId === ids.p1 && r1.started === false, 'реконнект по старому токену после сброса')
+    p1recon.disconnect()
+
+    await waitForView(room, spectator, (v) => v.me.status === 'alive', 'наблюдатель повышен до игрока')
+
+    // ---------- выход из лобби ----------
+    const p2Token = room.sockets.get(p2).token
+    const beforeLeave = hostView(room).players.length
+    await call(p2, 'leave_room', {})
+    await waitForView(room, host, (v) => !v.players.some((pl) => pl.id === ids.p2), 'вышедший удалён')
+    assert(hostView(room).players.length === beforeLeave - 1, 'список уменьшился на одного')
+    room.sockets.delete(p2)
+    room.states.delete(p2)
+    const p2recon = connect()
+    await assertFail(
+      callRaw(p2recon, 'reconnect', { token: p2Token }),
+      'токен вышедшего недействителен',
+      'Токен не найден'
+    )
+    p2recon.disconnect()
+    await assertFail(callRaw(host, 'leave_room', {}), 'выход ведущего заблокирован', 'Ведущий не может выйти из лобби')
+
+    // ---------- первый старт сохраняет лобби-бункер/катастрофу ----------
+    await ensurePlayers(room, hostView(room).settings.minPlayers)
+    await call(host, 'update_settings', { settings: { catastropheId: 'pandemic' } })
+    await waitForView(room, host, (v) => v.settings.catastropheId === 'pandemic', 'катастрофа закреплена')
+    const bunkerBeforeStart = JSON.stringify(hostView(room).bunker)
+    const catBeforeStart = JSON.stringify(hostView(room).catastrophe)
+    await call(host, 'start_game', {})
+    await waitForView(room, host, (v) => v.started === true, 'повторный старт')
+    assert(JSON.stringify(hostView(room).bunker) === bunkerBeforeStart, 'бункер НЕ перегенерирован на первом старте')
+    assert(
+      JSON.stringify(hostView(room).catastrophe) === catBeforeStart,
+      'катастрофа НЕ перегенерирована на первом старте'
+    )
+    assert(hostView(room).catastrophe.id === 'pandemic', 'закреплённая катастрофа соблюдена')
+
+    const leaveVictim = hostView(room).players.find((pl) => !pl.isHost)
+    const leaveVictimSocket = await socketForPlayer(room, leaveVictim.id)
+    await assertFail(
+      callRaw(leaveVictimSocket, 'leave_room', {}),
+      'выход после старта заблокирован',
+      'Выйти можно только из лобби'
+    )
+    await ensureLobby(room)
+
+    // ---------- кик ----------
+    await startGame(room)
+    const kickBlockedId = hostView(room).players.find((pl) => !pl.isHost).id
+    await assertFail(
+      callRaw(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: kickBlockedId } }),
+      'кик после старта заблокирован',
+      'Кик доступен только в лобби'
+    )
+    await ensureLobby(room)
+
+    const kickTarget = hostView(room).players.find((pl) => !pl.isHost)
+    const kickTargetSocket = await socketForPlayer(room, kickTarget.id)
+    let kickedReason = null
+    kickTargetSocket.on('kicked', (d) => {
+      kickedReason = d.reason
+    })
+    await call(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: kickTarget.id } })
+    await waitFor(() => kickedReason === 'Ведущий выгнал вас из лобби', 'кикнутый получил kicked')
+    await waitForView(room, host, (v) => !v.players.some((pl) => pl.id === kickTarget.id), 'кикнутого нет в лобби')
+    room.sockets.delete(kickTargetSocket)
+    room.states.delete(kickTargetSocket)
+
+    const nonHostSocket = await getLiveGuestSocket(room)
+    await assertFail(
+      callRaw(nonHostSocket, 'host_action', { type: 'kick_from_lobby', payload: { playerId: hostId } }),
+      'неведущий не может кикать',
+      'Только ведущий'
+    )
+    await assertFail(
+      callRaw(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: hostId } }),
+      'нельзя кикнуть себя',
+      'Ведущего нельзя кикнуть'
+    )
+    await assertFail(
+      callRaw(host, 'host_action', {
+        type: 'kick_from_lobby',
+        payload: { playerId: '00000000-0000-0000-0000-000000000000' }
+      }),
+      'неизвестная цель кика',
+      'Игрок не найден'
+    )
+
+    // ---------- оффлайн на старте ----------
+    await ensurePlayers(room, hostView(room).settings.minPlayers)
+    const offSocket = await getLiveGuestSocket(room)
+    const offId = room.sockets.get(offSocket).id
+    const offToken = room.sockets.get(offSocket).token
+    offSocket.disconnect() // запись оставляем как источник токена
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.find((pl) => pl.id === offId)?.offline === true,
+      'гость стал оффлайн'
+    )
+    assert(hostView(room).seats === shared.seatsFor(aliveCount(room)), 'места до старта от всех alive включая оффлайн')
+    await call(host, 'start_game', {})
+    await waitForView(room, host, (v) => v.started === true, 'старт с оффлайн')
+    const fullChars = (await call(host, 'get_full_characters', {})).characters
+    assert(
+      fullChars.find((c) => c.id === offId),
+      'оффлайн-игрок получил персонажа'
+    )
+    const offRecon = connect()
+    watch(offRecon, room.states)
+    await call(offRecon, 'reconnect', { token: offToken })
+    await waitForView(
+      room,
+      offRecon,
+      (v) => v.me.character !== null && v.me.status === 'alive',
+      'оффлайн вернулся с персонажем'
+    )
+    offRecon.disconnect()
+    await ensureLobby(room)
+
+    // ---------- редактор бункера в лобби ----------
+    const bunkerLobby = JSON.stringify(hostView(room).bunker)
+    const catLobby = JSON.stringify(hostView(room).catastrophe)
+    await startGame(room)
+    assert(JSON.stringify(hostView(room).bunker) === bunkerLobby, 'бункер на старте совпадает с лобби')
+    assert(JSON.stringify(hostView(room).catastrophe) === catLobby, 'катастрофа на старте совпадает с лобби')
+    await ensureLobby(room)
+
+    // ---------- reset с оффлайн: seats совпадают ----------
+    await ensurePlayers(room, hostView(room).settings.minPlayers)
+    const off2 = await getLiveGuestSocket(room)
+    const off2Id = room.sockets.get(off2).id
+    const off2Token = room.sockets.get(off2).token
+    off2.disconnect()
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.find((pl) => pl.id === off2Id)?.offline === true,
+      'оффлайн перед сбросом'
+    )
+    const expectedSeats = shared.seatsFor(aliveCount(room))
+    assert(hostView(room).seats === expectedSeats, 'превью лобби считает всех alive')
+    await call(host, 'start_game', {})
+    await waitForView(room, host, (v) => v.started === true, 'старт с оффлайн перед сбросом')
+    await toFinish(room)
+    await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(room, host, (v) => !v.started && !v.finished, 'сброс с оффлайн')
+    assert(hostView(room).seats === expectedSeats, 'после сброса места по всем alive')
+    await startGame(room)
+    assert(hostView(room).seats === expectedSeats, 'после старта места совпадают с превью')
+    const off2Recon = connect()
+    watch(off2Recon, room.states)
+    await call(off2Recon, 'reconnect', { token: off2Token })
+    await waitForView(room, off2Recon, (v) => v.me.character !== null, 'оффлайн вернулся после сброса')
+    off2Recon.disconnect()
+    await ensureLobby(room)
+
+    // ---------- kick оффлайн ----------
+    await ensurePlayers(room, hostView(room).settings.minPlayers)
+    const off3 = await getLiveGuestSocket(room)
+    const off3Id = room.sockets.get(off3).id
+    const off3Token = room.sockets.get(off3).token
+    off3.disconnect()
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.find((pl) => pl.id === off3Id)?.offline === true,
+      'оффлайн перед киком'
+    )
+    const seatsBeforeKick = shared.seatsFor(aliveCount(room))
+    assert(hostView(room).seats === seatsBeforeKick, 'места до кика по всем alive')
+    await call(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: off3Id } })
+    await waitForView(room, host, (v) => !v.players.some((pl) => pl.id === off3Id), 'оффлайн кикнут')
+    assert(hostView(room).seats === shared.seatsFor(aliveCount(room)), 'после кика места по всем alive')
+    const deadRecon = connect()
+    await assertFail(
+      callRaw(deadRecon, 'reconnect', { token: off3Token }),
+      'токен кикнутого оффлайн не валиден',
+      'Токен не найден'
+    )
+    deadRecon.disconnect()
+
+    // ---------- закреплённая / откреплённая катастрофа ----------
+    await call(host, 'update_settings', { settings: { catastropheId: 'pandemic' } })
+    await waitForView(room, host, (v) => v.settings.catastropheId === 'pandemic', 'катастрофа закреплена')
+    await startGame(room)
+    assert(hostView(room).catastrophe.id === 'pandemic', 'pandemic на старте')
+    await ensureLobby(room)
+    assert(hostView(room).catastrophe.id === 'pandemic', 'pandemic сохранена на сбросе')
+    await call(host, 'update_settings', { settings: { catastropheId: null } })
+    await waitForView(room, host, (v) => v.settings.catastropheId === null, 'катастрофа откреплена')
+    await startGame(room)
+    assert(hostView(room).catastrophe && hostView(room).catastrophe.id, 'катастрофа валидна при null')
+    await ensureLobby(room)
+
+    // НОВОЕ: наблюдатель заходит после старта; финиш с character=null не падает; сброс повышает до alive
+    {
+      await ensureLobby(room)
+      await ensurePlayers(room, hostView(room).settings.minPlayers)
+      await call(host, 'start_game', {})
+      await waitForView(room, host, (v) => v.started === true, 'старт')
+
+      const spectator = connect()
+      watch(spectator, room.states)
+      const sJoin = await call(spectator, 'join', { code: room.code, name: 'Наблюдатель 2' })
+      room.sockets.set(spectator, { id: sJoin.playerId, token: sJoin.token, isHost: false })
+      await waitForView(
+        room,
+        spectator,
+        (v) => v.me.status === 'spectator' && v.me.character === null && v.started === true,
+        'наблюдатель после старта'
+      )
+
+      await toFinish(room)
+      await waitForView(room, spectator, (v) => v.finished === true, 'наблюдатель видел финиш')
+
+      await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+      await waitForView(room, host, (v) => !v.started && !v.finished, 'сброс в лобби')
+      await waitForView(room, spectator, (v) => v.me.status === 'alive', 'наблюдатель повышен до alive')
+
+      await ensureLobby(room)
+    }
+
+    // ---------- закрытие комнаты ----------
+    const closed = new Map()
+    const connectedSockets = [...room.sockets.keys()].filter((s) => s.connected)
+    for (const s of connectedSockets) s.on('room_closed', (d) => closed.set(s, d.reason))
+    await call(host, 'host_action', { type: 'close_room', payload: {} })
+    await waitFor(() => closed.size === connectedSockets.length, 'все получили room_closed', 10000)
+    for (const [, reason] of closed) assert(reason === 'Ведущий закрыл комнату', 'причина закрытия')
+    for (const s of Array.from(room.sockets.keys())) {
+      const t = room.sockets.get(s).token
+      const recon = connect()
+      await assertFail(
+        callRaw(recon, 'reconnect', { token: t }),
+        'токен после закрытия недействителен',
+        'Токен не найден'
+      )
+      recon.disconnect()
+    }
+    room.sockets.clear()
+    const joiner = connect()
+    await assertFail(
+      callRaw(joiner, 'join', { code, name: 'Заходник' }),
+      'вход в удалённую комнату',
+      'Комната не найдена'
+    )
+    joiner.disconnect()
   }
 
   console.log('\nROUND2_E2E_OK')

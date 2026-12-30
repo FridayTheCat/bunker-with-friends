@@ -1407,6 +1407,112 @@ async function main() {
   assert(!guestHasFinalLink, 'guest finished page still links to /final')
   console.log('  ok: guests see finished state without final screen')
 
+  // ---------- Browser: сброс, выход, кик, закрытие комнаты ----------
+  {
+    // Вернём хоста на игру и завершим (перед сбросом страница хоста на финише)
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await waitFor('host на финише', async () => /Игра завершена/.test(await bodyText()), 5000)
+
+    // Ведущий нажимает «Новая игра с теми же игроками» — все сессии в лобби той же комнаты
+    await clickButton('Новая игра с теми же игроками')
+    await waitFor(
+      'хост редирект в лобби',
+      async () => String(await evalJs('location.pathname')) === `/lobby/${code}`,
+      8000
+    )
+    await waitFor(
+      'сервер в лобби',
+      async () => hostStates.get(host)?.started === false && hostStates.get(host)?.finished === false,
+      5000
+    )
+    for (const g of guests) {
+      await waitFor('гость в лобби ' + g.name, async () => guestStates.get(g.socket)?.started === false, 5000)
+    }
+    console.log('  ok: сброс — все сессии в лобби той же комнаты')
+
+    // Гость выходит → лендинг
+    await setSession('BP1', guests[0].token, false)
+    await sleep(1000)
+    await waitFor('BP1 в лобби', async () => /Лобби/.test(await bodyText()), 5000)
+    await clickButton('Выйти')
+    await waitFor('BP1 на лендинге', async () => String(await evalJs('location.pathname')) === '/', 5000)
+    console.log('  ok: гость вышел → лендинг')
+    let bp1Rejected = false
+    try {
+      await call(guests[0].socket, 'reconnect', { token: guests[0].token })
+    } catch {
+      bp1Rejected = true
+    }
+    assert(bp1Rejected, 'токен вышедшего не валиден')
+
+    // Ведущий кикает гостя (BP2) → та сессия получает kicked
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1000)
+    const bp2Id = await getId(guests[1])
+    assert(bp2Id, 'BP2 найден')
+    let bp2Kicked = false
+    guests[1].socket.on('kicked', () => {
+      bp2Kicked = true
+    })
+    await call(host, 'host_action', { type: 'kick_from_lobby', payload: { playerId: bp2Id } })
+    await waitFor('BP2 получил kicked', async () => bp2Kicked, 5000)
+    console.log('  ok: кик — гость получил kicked')
+
+    // Возврат с мёртвым токеном: BP2 пробует зайти со старым токеном
+    await setSession('BP2', guests[1].token, false)
+    await sleep(1500)
+    await waitFor(
+      'BP2 после мёртвого токена',
+      async () => {
+        const p = String(await evalJs('location.pathname'))
+        return p === '/' || p === `/lobby/${code}`
+      },
+      8000
+    )
+    let bp2Path = String(await evalJs('location.pathname'))
+    if (bp2Path === '/') {
+      // Страница очистилась, форма имени — входим по коду и имени
+      await evalJs(`(() => {
+        const inp = document.querySelector('input')
+        if (inp) inp.value = 'BP2-возврат'
+        const btn = document.querySelector('button[type=submit], button')
+        if (btn) btn.click()
+      })()`)
+      await waitFor(
+        'BP2 в лобби после возврата',
+        async () => String(await evalJs('location.pathname')) === `/lobby/${code}`,
+        8000
+      )
+    }
+    assert(
+      String(await evalJs('location.pathname')) === `/lobby/${code}`,
+      'BP2 в лобби после возврата с мёртвым токеном'
+    )
+    console.log('  ok: возврат с мёртвым токеном — BP2 в лобби')
+
+    // Ведущий закрывает комнату → все на /
+    // Переключаем браузер на гостя BP3, чтобы проверить редирект гостя по room_closed
+    await setSession('BP3', guests[2].token, false)
+    await sleep(1000)
+    await waitFor('BP3 в лобби', async () => /Лобби/.test(await bodyText()), 5000)
+    await call(host, 'host_action', { type: 'close_room', payload: {} })
+    await waitFor(
+      'гость на лендинге после закрытия',
+      async () => String(await evalJs('location.pathname')) === '/',
+      5000
+    )
+    // комната удалена — токен хоста не валиден
+    let hostRejected = false
+    try {
+      await call(host, 'reconnect', { token: hostToken })
+    } catch {
+      hostRejected = true
+    }
+    assert(hostRejected, 'токен хоста после закрытия не валиден')
+    console.log('  ok: закрытие комнаты — гость и хост на /, комната удалена')
+  }
+
   ws.close()
   edge.kill()
   for (const g of guests) g.socket.close()

@@ -12,6 +12,14 @@ export default function Landing() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    const reason = sessionStorage.getItem('bunker_redirect_reason')
+    if (reason) {
+      sessionStorage.removeItem('bunker_redirect_reason')
+      setError(`Сессия завершена: ${reason}`)
+    }
+  }, [])
+
+  useEffect(() => {
     const onError = (e: { message?: string }) => setError(e.message ?? 'Ошибка')
     socket.on('error', onError)
     return () => {

@@ -3,14 +3,16 @@ import type { PlayerView } from '@bunker/shared'
 import { seatsFor } from '@bunker/shared'
 import SessionGate from '../components/SessionGate'
 import { useSocket } from '../hooks/useSocket'
+import { safeStorage } from '../util/safeStorage'
 
 function LobbyView({ view }: { view: PlayerView }) {
   const socket = useSocket()
   const [error, setError] = useState('')
   const isHost = view.me.isHost
   const players = [...view.players, view.me]
-  const ready = players.filter((p) => p.status === 'alive' && !p.offline)
-  const seatsPreview = ready.length >= 4 ? seatsFor(ready.length) : null
+  const allAlive = players.filter((p) => p.status === 'alive')
+  const online = allAlive.filter((p) => !p.offline)
+  const seatsPreview = allAlive.length >= 4 ? seatsFor(allAlive.length) : null
   const [minPlayers, setMinPlayers] = useState(view.settings.minPlayers)
 
   useEffect(() => {
@@ -37,6 +39,39 @@ function LobbyView({ view }: { view: PlayerView }) {
     })
   }
 
+  const handleLeave = () => {
+    setError('')
+    socket.emit('leave_room', {}, (res: any) => {
+      if (!res?.ok) {
+        setError(res?.error ?? 'Не удалось выйти из лобби')
+        return
+      }
+      safeStorage.removeItem(`bunker_player_${view.code}`)
+      window.location.href = '/'
+    })
+  }
+
+  const handleKick = (playerId: string, name: string) => {
+    if (!window.confirm(`Кикнуть игрока "${name}" из лобби?`)) return
+    setError('')
+    socket.emit('host_action', { type: 'kick_from_lobby', payload: { playerId } }, (res: any) => {
+      if (!res?.ok) setError(res?.error ?? 'Не удалось кикнуть игрока')
+    })
+  }
+
+  const handleCloseRoom = () => {
+    if (!window.confirm('Закрыть комнату? Все игроки будут возвращены на главную, а комната будет удалена.')) return
+    setError('')
+    socket.emit('host_action', { type: 'close_room', payload: {} }, (res: any) => {
+      if (!res?.ok) {
+        setError(res?.error ?? 'Не удалось закрыть комнату')
+        return
+      }
+      safeStorage.removeItem(`bunker_host_${view.code}`)
+      window.location.href = '/'
+    })
+  }
+
   return (
     <div className="min-h-screen p-4 bg-[#0b0f14]">
       <div className="max-w-6xl mx-auto">
@@ -44,8 +79,10 @@ function LobbyView({ view }: { view: PlayerView }) {
           <div>
             <h1 className="text-2xl font-bold text-acid-500 mono">Лобби — {view.code}</h1>
             <p className="text-xs text-slate-400">
-              Игроков: <span className="text-amber-400 font-bold mono">{ready.length}</span> · Минимум:{' '}
-              <span className="text-acid-400 font-bold mono">{minPlayers}</span> · Мест в бункере: {seatsPreview ?? '—'}
+              Участников: <span className="text-amber-400 font-bold mono">{allAlive.length}</span>· Онлайн:{' '}
+              <span className="text-acid-400 font-bold mono">{online.length}</span>· Минимум:{' '}
+              <span className="text-acid-400 font-bold mono">{minPlayers}</span>· Мест в бункере:{' '}
+              <span className="text-acid-400 font-bold mono">{seatsPreview ?? '—'}</span>
             </p>
           </div>
           {isHost && (
@@ -61,7 +98,7 @@ function LobbyView({ view }: { view: PlayerView }) {
                   className="w-16 px-2 py-1 bg-[#0b0f14] border border-slate-700 rounded text-acid-400 mono"
                 />
               </label>
-              {ready.length < minPlayers ? 'Ожидание минимума' : 'Можно начать игру'}
+              {allAlive.length < minPlayers ? 'Ожидание минимума' : 'Можно начать игру'}
             </div>
           )}
         </div>
@@ -70,20 +107,43 @@ function LobbyView({ view }: { view: PlayerView }) {
           <div className="panel p-6">
             <h2 className="text-sm font-bold text-slate-300 mb-4 uppercase tracking-wider">Игроки</h2>
             <div className="space-y-2">
-              {players.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between px-3 py-2 bg-[#0b0f14]/50 rounded border border-slate-800/50"
-                >
-                  <span className={`text-sm ${p.isHost ? 'text-acid-400' : 'text-slate-200'} mono`}>{p.name}</span>
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded ${p.status === 'alive' ? 'bg-green-900/30 text-acid-400 border border-acid-500/30' : 'bg-alarm-900/30 text-alarm-400 border border-alarm-500/30'}`}
+              {players.map((p) => {
+                const isMe = p.id === view.me.id
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between px-3 py-2 bg-[#0b0f14]/50 rounded border border-slate-800/50"
                   >
-                    {p.status === 'alive' ? 'в игре' : 'исключён'}
-                    {p.offline ? ' · оффлайн' : ''}
-                  </span>
-                </div>
-              ))}
+                    <div className="flex items-center gap-2">
+                      <span className={`text-sm ${p.isHost ? 'text-acid-400' : 'text-slate-200'} mono`}>{p.name}</span>
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded ${p.status === 'alive' ? 'bg-green-900/30 text-acid-400 border border-acid-500/30' : 'bg-alarm-900/30 text-alarm-400 border border-alarm-500/30'}`}
+                      >
+                        {p.status === 'alive' ? 'в игре' : 'исключён'}
+                        {p.offline ? ' · оффлайн' : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {!isHost && isMe && (
+                        <button
+                          onClick={handleLeave}
+                          className="px-3 py-1 text-xs border border-slate-600 rounded text-slate-300 hover:border-acid-500"
+                        >
+                          Выйти
+                        </button>
+                      )}
+                      {isHost && !p.isHost && (
+                        <button
+                          onClick={() => handleKick(p.id, p.name)}
+                          className="px-3 py-1 text-xs border border-alarm-600/50 rounded text-alarm-400 hover:border-alarm-400 hover:bg-alarm-500/10"
+                        >
+                          Кик
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
 
@@ -92,17 +152,36 @@ function LobbyView({ view }: { view: PlayerView }) {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-slate-300">Катаклизм</span>
-                <span className="text-xs text-slate-500 mono">случайный</span>
+                <span className="text-xs text-slate-500 mono">{view.catastrophe.name}</span>
               </div>
+              {view.settings.catastropheId == null && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-slate-300">Подсказка</span>
+                  <span className="text-xs text-slate-500 mono">случайный · обновится при реванше</span>
+                </div>
+              )}
               <div className="rounded border border-slate-800 p-3 text-xs text-slate-400">
                 Таймеры отключены. Раскрытие доступно в любой момент; голосование запускает и завершает ведущий.
               </div>
+              {allAlive.length > online.length && (
+                <div className="rounded border border-alarm-900/50 bg-alarm-900/10 p-3 text-xs text-alarm-400">
+                  {allAlive.length - online.length} игрока(ов) оффлайн — получат карты и смогут войти позже
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         <div className="mt-8 flex justify-end gap-2">
           {error && <div className="mr-auto text-sm text-alarm-400">{error}</div>}
+          {isHost && (
+            <button
+              onClick={handleCloseRoom}
+              className="px-6 py-3 border border-alarm-600/50 rounded text-alarm-400 hover:border-alarm-400 hover:bg-alarm-500/10"
+            >
+              Закрыть комнату
+            </button>
+          )}
           {isHost && (
             <a
               href={`/host/${view.code}`}
@@ -113,16 +192,16 @@ function LobbyView({ view }: { view: PlayerView }) {
           )}
           <button
             className="px-6 py-3 bg-acid-500 hover:bg-acid-600 text-black font-bold rounded disabled:opacity-50 disabled:cursor-not-allowed"
-            disabled={!isHost || ready.length < minPlayers}
+            disabled={!isHost || allAlive.length < minPlayers}
             onClick={handleStart}
           >
             {!isHost
               ? 'Начать игру (только ведущий)'
-              : ready.length >= minPlayers
-                ? `Начать игру (${ready.length} игроков)`
+              : allAlive.length >= minPlayers
+                ? `Начать игру (${allAlive.length} игроков)`
                 : `Ожидание минимум ${minPlayers} игроков`}
           </button>
-          {!isHost && ready.length < minPlayers && (
+          {!isHost && allAlive.length < minPlayers && (
             <span className="ml-4 text-xs text-slate-500">Ожидание минимум {minPlayers} игроков</span>
           )}
         </div>

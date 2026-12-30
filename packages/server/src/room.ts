@@ -99,6 +99,10 @@ export class RoomManager {
     return this.rooms.get(code)
   }
 
+  removeRoom(code: string): boolean {
+    return this.rooms.delete(code)
+  }
+
   joinRoom(code?: string, name?: string): { room: Room; player: Player; created: boolean } {
     if (!name) throw new Error('Укажите имя')
 
