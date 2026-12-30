@@ -21,11 +21,14 @@ export const BUILDS = [
 ];
 
 export const HEALTHY_TEXT = 'Идеально здоров';
+export const HEALTHY_CHANCE = 0.25;
 
 export const DIAGNOSES = [
   'Близорукость','Дальнозоркость','Астигматизм','Дальтонизм','Тугоухость','Глухота на одно ухо','Астма','Аллергия на пыльцу','Аллергия на пенициллин','Аллергия на орехи','Аллергия на укусы пчёл','Аллергия на консерванты','Диабет первого типа','Диабет второго типа','Гипертония','Гипотония','Аритмия','Порок сердца','Перенесённый инфаркт','Перенесённый инсульт','Мигрень','Эпилепсия','Нарколепсия','Бессонница','Лунатизм','Панические атаки','Тревожное расстройство','Депрессия','Биполярное расстройство','ОКР','ПТСР','Гастрит','Язва желудка','Колит','Гепатит','Холецистит','Панкреатит','Грыжа позвоночника','Сколиоз','Плоскостопие','Артрит','Артроз','Остеопороз','Подагра','Псориаз','Экзема','Гипотиреоз','Гипертиреоз','Анемия','Гемофилия','Тромбофлебит','Варикоз','Камни в почках','Цистит','Бесплодие','Протез бедра','Протез руки','Отсутствует один глаз','Отсутствует палец','Заикание','Нервный тик','Тремор рук','Катаракта','Глаукома','Отслоение сетчатки','Менингит в анамнезе','Онкология в ремиссии','Туберкулёз в анамнезе','Иммунодефицит','Аутоиммунное заболевание','Целиакия','Непереносимость лактозы','Вегетососудистая дистония','Морская болезнь','Укачивание в транспорте','Хронический бронхит','Апноэ сна'
 
 ];
+
+export const ALL_HEALTH_OPTIONS = [HEALTHY_TEXT, ...DIAGNOSES];
 
 export const HEALTH_SEVERITIES = ['лёгкая','средняя','тяжелая'] as const;
 
@@ -399,8 +402,11 @@ export function generateCode(rng: () => number = Math.random): string {
   return code;
 }
 
+export type UsedSets = { professions: Set<string>; hobbies: Set<string>; bigInventory: Set<string> };
+
 export function generateCharacter(
-  used: { professions: Set<string>; hobbies: Set<string>; bigInventory: Set<string> },
+  used: UsedSets,
+  forceHealth?: 'healthy' | 'diagnosis',
   rng: () => number = Math.random
 ): Character {
   const gender: Gender = rng() < 0.5 ? 'm' : 'f';
@@ -419,15 +425,26 @@ export function generateCharacter(
   const professions = [{ entryId, professionId: professionObj.id, experienceMonths }];
 
   const build = randomPick(BUILDS, rng);
-  const healthy = rng() < 0.6;
   let health: string;
   let healthSeverity: HealthSeverity | null = null;
-  if (healthy) {
+
+  let diagNames: string[];
+  if (forceHealth === 'healthy') {
+    diagNames = [HEALTHY_TEXT];
+  } else if (forceHealth === 'diagnosis') {
+    diagNames = [randomPick(DIAGNOSES, rng)];
+  } else {
+    diagNames = [randomPick(ALL_HEALTH_OPTIONS, rng)];
+  }
+
+  diagNames = stripHealthyIfDiagnosed(diagNames);
+
+  if (diagNames.length === 1 && diagNames[0] === HEALTHY_TEXT) {
     health = `${HEALTHY_TEXT} · телосложение: ${build}`;
   } else {
-    const text = randomPick(DIAGNOSES, rng);
+    health = diagNames.map((d) => `${d} (${randomPick(HEALTH_SEVERITIES, rng)})`).join(', ');
     healthSeverity = randomPick(HEALTH_SEVERITIES, rng);
-    health = `${text} (${healthSeverity}) · телосложение: ${build}`;
+    health += ` · телосложение: ${build}`;
   }
 
   const hobby = (() => {
@@ -452,7 +469,7 @@ export function generateCharacter(
   const card = randomPick(SPECIAL_CARDS, rng);
   const card2 = randomPick(SPECIAL_CARDS.filter((c) => c.id !== card.id), rng);
   const height = 150 + Math.floor(rng() * 51);
-  const orientation = randomPick(ORIENTATIONS);
+  const orientation = randomPick(ORIENTATIONS, rng);
 
   return {
     gender, age, height, orientation, trait, professions, health, healthSeverity, hobby, phobia,
@@ -495,11 +512,53 @@ export function isPerfectlyHealthy(health: string): boolean {
   return parts.length > 0 && parts.every((p) => p === HEALTHY_TEXT)
 }
 
-export function stripHealthyIfDiagnosed(diagnoses: string): string {
-  const parts = diagnoses.split(', ').map((s) => s.trim()).filter(Boolean)
-  const real = parts.filter((p) => p !== HEALTHY_TEXT)
-  if (real.length === 0) return parts.includes(HEALTHY_TEXT) ? HEALTHY_TEXT : diagnoses.trim()
-  return real.join(', ')
+export function stripHealthyIfDiagnosed(diagnoses: string[]): string[] {
+  const hasHealthy = diagnoses.some((d) => d.trim() === HEALTHY_TEXT);
+  const hasDiagnoses = diagnoses.some((d) => d.trim() !== HEALTHY_TEXT);
+
+  if (hasHealthy && hasDiagnoses) {
+    return diagnoses.filter((d) => d.trim() !== HEALTHY_TEXT);
+  }
+
+  if (hasHealthy && !hasDiagnoses) {
+    return [HEALTHY_TEXT];
+  }
+
+  return diagnoses;
+}
+
+export function generateHealthElements(count: number, rng: () => number = Math.random): string[] {
+  const elements: string[] = [];
+  for (let i = 0; i < count; i++) {
+    elements.push(randomPick(ALL_HEALTH_OPTIONS, rng));
+  }
+  return elements;
+}
+
+export function sanitizeHealthElements(diagnoses: string[]): string[] {
+  return stripHealthyIfDiagnosed(diagnoses);
+}
+
+export function regenerateHealth(currentHealth: string): string {
+  const { diagnoses, bodyBuild } = parseHealthString(currentHealth);
+  const parts = splitList(diagnoses).filter(Boolean);
+  const count = parts.length || 1;
+  // Генерируем элементы (только названия)
+  const elements = generateHealthElements(count);
+  
+  // Применяем правило взаимоисключения
+  const clean = sanitizeHealthElements(elements);
+
+  // ✅ ИСПРАВЛЕНИЕ: Добавляем случайную степень тяжести к каждому диагнозу, кроме "Идеально здоров"
+  const diag = clean
+    .map((d) => d === HEALTHY_TEXT ? d : `${d} (${randomPick(HEALTH_SEVERITIES)})`)
+    .join(', ');
+
+  if (clean.length === 1 && clean[0] === HEALTHY_TEXT) {
+    return bodyBuild ? `${HEALTHY_TEXT} · телосложение: ${bodyBuild}` : HEALTHY_TEXT;
+  }
+  
+  return bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag;
 }
 
 export function randomDiagnosisValue(): string {
@@ -609,8 +668,8 @@ export function randomCharacteristicValue(key: string): string {
     }
     case 'стаж': return experienceLabel(Math.floor(r() * 180) + 1)
     case 'health': {
-      if (r() < 0.6) return HEALTHY_TEXT
-      return randomDiagnosisValue()
+      // "Добавить случайно" для здоровья генерирует только болезни
+      return `${randomPick(DIAGNOSES, r)} (${randomPick(HEALTH_SEVERITIES, r)})`
     }
     case 'степень болезни': return randomPick(HEALTH_SEVERITIES)
     case 'степень фобии': return randomPick(PHOBIA_DEGREES)
