@@ -385,45 +385,77 @@ async function case9(room) {
 
 async function case10(room) {
   const host = room.host
+  const p1 = Array.from(room.sockets.keys())[1]
+  const ids = { p1: id(room, p1) }
   const shared = require('@bunker/shared')
 
-  // Manual eliminations until alive <= seats (7 players / 3 seats -> 4 eliminations)
-  let guard = 0
+  // 1. Исключение до живых <= мест не завершает игру — финал только через finish_game
   while (true) {
     const v = view(room, host)
     const alive = [v.me, ...v.players.filter((pl) => pl.status === 'alive')]
-    if (v.finished || alive.length <= v.seats) break
-    if (guard++ > 30) throw new Error('too many manual eliminations')
-    const target = v.players.find((pl) => pl.status === 'alive')
-    assert(target, 'alive opponent to eliminate')
+    if (alive.length <= v.seats) break
+    const target = v.players.find((pl) => pl.status === 'alive' && pl.id !== v.me.id && pl.id !== ids.p1)
+    assert(target, 'живой оппонент для исключения')
     await callRaw(host, 'manual_eliminate', { playerId: target.id })
     await sleep(300)
     await waitForView(room, host, (x) => x.players.find((pl) => pl.id === target.id)?.status === 'eliminated', 'eliminated ' + target.id)
   }
+  const before = view(room, host)
+  assert(before.finished === false, 'не finished после исключений до лимита мест')
+  assert(before.voting === false, ' голосование не запущено до финала')
+  assert(view(room, p1).me.revealed.gender !== true, 'ничего не раскрыто автоматически')
 
+  // 2. finish_game:.finish, voting выключен, всё раскрыто у живых и исключённых
+  await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
+  await waitForView(room, host, (v) => v.voting === true, 'голосование запущено перед финалом')
+  await callRaw(host, 'finish_game', {})
+  await waitForView(room, host, (v) => v.finished === true && v.voting === false, 'finish_game: finished, voting выключен')
   const fh = view(room, host)
-  assert(fh.finished === true, 'room finished when alive <= seats')
-  const alive = [fh.me, ...fh.players.filter((pl) => pl.status === 'alive')]
-  assert(alive.length <= fh.seats, 'alive <= seats at finish')
+  const allPlayers = [fh.me, ...fh.players]
   const charKeys = [...shared.REVEAL_KEYS, 'height']
-  for (const pl of alive) {
-    for (const k of charKeys) assert(pl.revealed?.[k] === true, `finale: characteristic ${k} revealed for ${pl.name}`)
+  for (const pl of allPlayers) {
+    for (const k of charKeys) assert(pl.revealed?.[k] === true, `finale: ${k} раскрыт для ${pl.name}`)
     for (const e of (pl.character?.professions || [])) {
-      if (e.ability && e.ability.name) assert(pl.revealed?.['professionAbility:' + e.entryId] === true, `finale: ability key revealed for ${pl.name} ${e.entryId}`)
+      if (e.ability && e.ability.name) assert(pl.revealed?.['professionAbility:' + e.entryId] === true, `finale: способность раскрыта для ${pl.name} ${e.entryId}`)
     }
   }
+  assert(view(room, p1).me.revealed.gender === true, 'p1 gender раскрыт финалом')
 
-  // Return one eliminated player: alive > seats must clear finished and continue the game
+  // 3. во время финала действия отвергаются с понятными ошибками
   const eliminated = fh.players.find((pl) => pl.status === 'eliminated')
-  assert(eliminated, 'someone eliminated to return')
+  assert(eliminated, 'есть исключённый для проверки возврата')
+  await assertFail(callRaw(host, 'manual_return', { playerId: eliminated.id }), 'возврат во время финала', 'Сначала отмените финал')
+  assert(view(room, host).finished === true, 'состояние не меняется после отклонённого возврата')
+  await assertFail(callRaw(p1, 'reveal', { keys: ['gender'] }), 'раскрытие во время финала', 'Игра завершена')
+  await assertFail(callRaw(p1, 'hide_reveal', { keys: ['gender'] }), 'скрытие во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'vote', { targetId: ids.p1 }), 'голос во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'start_voting', payload: {} }), 'старт голосования во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'end_voting', payload: {} }), 'завершение голосования во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'clear_votes', payload: {} }), 'очистка голосов во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'vote_x2', payload: { voterId: ids.p1 } }), 'голос x2 во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'set_vote', payload: { voterId: ids.p1, targetId: null } }), 'сет-вос во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'vote_ban', payload: { voterId: ids.p1 } }), 'бан голоса во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'vote_reset', payload: { voterId: ids.p1 } }), 'сброс эффекта во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'randomize_characteristic', payload: { playerId: ids.p1, key: 'gender' } }), 'рандомизация во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'set_characteristic', payload: { playerId: ids.p1, key: 'gender', value: 'm' } }), 'установка характеристики во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'add_characteristic', payload: { playerId: ids.p1, key: 'trait', value: 'X' } }), 'добавление характеристики во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'remove_characteristic_value', payload: { playerId: ids.p1, key: 'trait', value: 'X' } }), 'удаление характеристики во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'swap_characteristic', payload: { playerIdA: ids.p1, playerIdB: id(room, host), key: 'gender' } }), 'обмен во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'host_action', { type: 'edit_bunker', payload: { field: 'location', value: 'x' } }), 'редактирование бункера во время финала', 'Игра завершена')
+  await assertFail(callRaw(host, 'manual_eliminate', { playerId: ids.p1 }), 'ручное исключение во время финала', 'Игра завершена')
+
+  // 4. undo_finish откатывает флаги раскрытия и восстанавливает voting
+  await callRaw(host, 'undo_finish', {})
+  await waitForView(room, host, (v) => v.finished === false && v.voting === true, 'undo: finished снят, voting восстановлен')
+  assert(view(room, p1).me.revealed.gender === false, 'скрытое снова скрыто после отмены финала')
+
+  // 5. после undo партия продолжается, возврат игрока работает
   await callRaw(host, 'manual_return', { playerId: eliminated.id })
-  await waitForView(room, host, (x) => x.players.find((pl) => pl.id === eliminated.id)?.status === 'alive', 'returned ' + eliminated.id)
+  await waitForView(room, host, (v) => v.players.find((pl) => pl.id === eliminated.id)?.status === 'alive', 'возврат после отмены финала')
   const vr = view(room, host)
-  assert(vr.finished === false, 'finished cleared after return')
-  assert(vr.started === true, 'game continues after return')
-  assert(vr.voting === false, 'not voting after return')
-  const aliveAfter = [vr.me, ...vr.players.filter((pl) => pl.status === 'alive')]
-  assert(aliveAfter.length > vr.seats, 'alive > seats after return')
+  assert(vr.finished === false, 'игра не завершена после возврата')
+  assert(vr.started === true, 'игра продолжается')
+  assert(vr.voting === true, 'голосование осталось активным после возврата')
 }
 
 async function case11(room) {

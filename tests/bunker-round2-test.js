@@ -147,7 +147,7 @@ async function main() {
   await assertFail(callRaw(host, 'host_action', { type: 'finish_round', payload: {} }), 'finish_round rejected', 'Неизвестное действие ведущего')
   console.log('  ok: old phase actions rejected')
 
-  // 7. elimination finishes at seats, reveals everyone, voting off; manual return resumes
+  // 7. Исключение до мест не завершает игру; finish_game/undo_finish и блокировки во время финала
   await call(host, 'manual_eliminate', { playerId: ids.p1 })
   await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p1)?.status === 'eliminated', 'p1 eliminated')
   await call(host, 'manual_eliminate', { playerId: ids.p2 })
@@ -155,7 +155,18 @@ async function main() {
   await call(host, 'manual_eliminate', { playerId: ids.p3 })
   await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p3)?.status === 'eliminated', 'p3 eliminated')
   await call(host, 'manual_eliminate', { playerId: ids.p4 })
-  await waitForView(room, host, (v) => v.finished === true, 'game finished at seats')
+  await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p4)?.status === 'eliminated', 'p4 eliminated')
+  await callRaw(host, 'host_action', { type: 'end_voting', payload: {} })
+  await waitForView(room, host, (v) => v.voting === false, ' голосование завершено перед проверкой финала')
+  const mid = view(room, host)
+  assert(mid.finished === false, 'не finished при живых <= мест без finish_game')
+  assert(mid.voting === false, ' голосование не активно до финала')
+  assert(mid.me.revealed.gender !== true, 'ничего не раскрыто автоматически')
+  const aliveAtSeats = [mid.me, ...mid.players.filter((p) => p.status === 'alive')]
+  assert(aliveAtSeats.length === 3, `alive should be 3, got ${aliveAtSeats.length}`)
+
+  await callRaw(host, 'finish_game', {})
+  await waitForView(room, host, (v) => v.finished === true && v.voting === false, 'finished by finish_game')
   const fh = view(room, host)
   const alivePlayers = [fh.me, ...fh.players.filter((p) => p.status === 'alive')]
   assert(alivePlayers.length === 3, `alive should be 3, got ${alivePlayers.length}`)
@@ -167,21 +178,34 @@ async function main() {
       assert(p.revealed?.['professionAbility:' + e.entryId] === true, `ability revealed for ${p.name} ${e.entryId}`)
     }
   }
+  const excluded = fh.players.filter((p) => p.status === 'eliminated')
+  assert(excluded.length === 4, `excluded should be 4, got ${excluded.length}`)
+  for (const p of excluded) {
+    for (const k of [...shared.REVEAL_KEYS, 'height']) {
+      assert(p.revealed?.[k] === true, `excluded stat ${k} revealed for ${p.name}`)
+    }
+    for (const e of (p.character?.professions || [])) {
+      assert(p.revealed?.['professionAbility:' + e.entryId] === true, `excluded ability revealed for ${p.name} ${e.entryId}`)
+    }
+  }
   assert(fh.voting === false, 'voting stops when game finishes')
-  console.log('  ok: manual elimination finishes at seats, reveals all alive, voting off')
+  console.log('  ok: finish_game reveals all alive and excluded')
 
   await assertFail(callRaw(host, 'reveal', { keys: ['gender'] }), 'reveal after finish rejected', 'Игра завершена')
   await assertFail(callRaw(host, 'hide_reveal', { keys: ['gender'] }), 'hide after finish rejected', 'Игра завершена')
-  await assertFail(callRaw(host, 'vote', { targetId: ids.p4 }), 'vote after finish rejected', 'Игра завершена')
+  await assertFail(callRaw(host, 'vote', { targetId: ids.p5 }), 'vote after finish rejected', 'Игра завершена')
+  await assertFail(callRaw(host, 'manual_return', { playerId: ids.p1 }), 'return after finish rejected', 'Сначала отмените финал')
+  assert(view(room, host).finished === true, 'still finished after rejected return')
   console.log('  ok: actions rejected after finish')
 
-  await call(host, 'manual_return', { playerId: ids.p1 })
-  await waitForView(room, host, (v) => v.finished === false && v.players.find((p) => p.id === ids.p1)?.status === 'alive', 'un-finished after return')
-  console.log('  ok: manual return can resume when seats allow')
+  await call(host, 'undo_finish', {})
+  await waitForView(room, host, (v) => v.finished === false && v.voting === false, 'un-finished after undo')
+  assert(view(room, host).me.revealed.gender !== true, 'gender hidden again after undo')
+  console.log('  ok: undo_finish rolls back reveals')
 
-  await call(host, 'manual_eliminate', { playerId: ids.p5 })
-  await waitForView(room, host, (v) => v.finished === true, 'finished again')
-  console.log('  ok: can finish again after return')
+  await call(host, 'manual_return', { playerId: ids.p1 })
+  await waitForView(room, host, (v) => v.finished === false && v.players.find((p) => p.id === ids.p1)?.status === 'alive', 'returned after undo')
+  console.log('  ok: manual return works after undo')
 
   console.log('\nROUND2_E2E_OK')
   process.exit(0)

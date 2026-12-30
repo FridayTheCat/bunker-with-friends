@@ -197,6 +197,34 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       }
     });
 
+    socket.on('finish_game', (data, cb) => {
+      const cur = requirePlayer(socket);
+      if (!cur) { if (cb) cb({ ok: false }); return; }
+      try {
+        ge.finishGame(cur.room, cur.player.id);
+        broadcastState(cur.room.code);
+        if (cb) cb({ ok: true });
+        io.to(cur.room.code).emit('game_finished', { by: cur.player.id });
+      } catch (e: any) {
+        if (cb) cb({ ok: false, error: e.message });
+        emitError(socket, e.message, 'FINISH_ERROR');
+      }
+    });
+
+    socket.on('undo_finish', (data, cb) => {
+      const cur = requirePlayer(socket);
+      if (!cur) { if (cb) cb({ ok: false }); return; }
+      try {
+        ge.undoFinish(cur.room, cur.player.id);
+        broadcastState(cur.room.code);
+        if (cb) cb({ ok: true });
+        io.to(cur.room.code).emit('game_unfinished', { by: cur.player.id });
+      } catch (e: any) {
+        if (cb) cb({ ok: false, error: e.message });
+        emitError(socket, e.message, 'UNDO_FINISH_ERROR');
+      }
+    });
+
     socket.on('save_note', (data, cb) => {
       const cur = requirePlayer(socket);
       if (!cur) { if (cb) cb({ ok: false }); return; }
