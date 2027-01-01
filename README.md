@@ -64,7 +64,17 @@ npm run dev
 | `npm run test:socket` | socket e2e |
 | `npm run test:browser` | browser e2e (headless Edge, CDP) |
 
-`test:socket` и `test:browser` требуют запущенного сервера на :4000 — поднять `npm start` перед прогоном.
+`test:socket` и `test:browser` требуют запущенного сервера на :4000 — поднять `npm start` перед прогоном. Локально можно не поднимать сервер вручную: `node scripts/with-server.mjs test:smoke test:socket` сам поднимет собранный сервер на `PORT` (по умолчанию 4000) и погасит только его процесс по PID.
+
+## CI
+
+Workflow `.github/workflows/ci.yml` запускается на push и pull request в `main` и вручную (`workflow_dispatch`); параллельные запуски одной ветки отменяются.
+
+- `static` — ubuntu-latest, 15 минут: `npm ci` и `npm run check` (lint → format:check → content:validate → build).
+- `e2e-socket` — ubuntu-latest, 15 минут, после `static`: `npm ci`, `npm run build`, затем `node scripts/with-server.mjs test:smoke test:socket`. Скрипт сам поднимает сервер и гасит только его процесс; при падении артефактом уходит `server-ci.log`.
+- `e2e-browser` — windows-latest, 25 минут, после `static`: то же плюс проверка Edge (путь из `BUNKER_BROWSER`, иначе `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`) и `BUNKER_HEADLESS=new`. При падении артефактом уходит `server-ci.log`.
+
+Браузерный job на Windows, потому что тест по умолчанию запускает `msedge.exe` из `Program Files (x86)`, а на windows-latest он уже есть; на ubuntu-latest потребовался бы отдельный браузер и настройка пути.
 
 ## Хостинг в интернете
 
