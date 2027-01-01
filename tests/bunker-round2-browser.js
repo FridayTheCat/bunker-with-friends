@@ -5,10 +5,11 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
-const SERVER = 'http://localhost:4000'
-const CLIENT = process.argv[2] || 'http://localhost:4000'
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
-const CDP_PORT = 9336
+const SERVER = process.env.BUNKER_SERVER_URL || 'http://localhost:4000'
+const CLIENT = process.env.BUNKER_CLIENT_URL || (process.argv[2] || 'http://localhost:4000')
+const BROWSER = process.env.BUNKER_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const HEADLESS = process.env.BUNKER_HEADLESS || 'old'
+const CDP_PORT = Number(process.env.BUNKER_CDP_PORT || 9336)
 const PROFILE = path.join(os.tmpdir(), 'bunker-cdp-profile-round2')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -68,9 +69,9 @@ async function main() {
 
   fs.rmSync(PROFILE, { recursive: true, force: true })
   const edge = spawn(
-    EDGE,
+    BROWSER,
     [
-      '--headless=old',
+      `--headless=${HEADLESS}`,
       `--remote-debugging-port=${CDP_PORT}`,
       `--user-data-dir=${PROFILE}`,
       '--no-sandbox',
