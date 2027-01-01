@@ -81,7 +81,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - `get_pack` → callback с `{ ok, pack }` + событие `pack_data`
 - `get_pack_list` → callback с `{ ok, packs }` + событие `pack_list` (манифесты: `id`, `name`, `version`, `counts`, `tags` — без контента)
 
-Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null`. Селектор пака в лобби строится из манифестов, не из `listPacks()`. Селектор — кастомный дропдаун `PackSelect` с бейджами тэгов (`TAG_STYLES`); при тэге `demo` показывается приглушённая подсказка.
+Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null`. Селектор пака в лобби строится из манифестов, не из `listPacks()`. Селектор — кастомный дропдаун `PackSelect` с фиксированной шириной (`w-56`), бейджами тэгов (`TAG_STYLES`) и вертикальным скроллом списка; поле «Минимум игроков» и селектор пака живут в панели «Настройки партии» лобби (в шапке — только строка статистики). Под селектором — размеры пулов из манифеста (`professions`/`catastrophes`/`bunkerLocations`) и зарезервированный слот подсказки `demo` (`pack-demo-hint` в `pack-demo-slot`, текст только для `demo`-паков). Панель ведущего (`HostPanel`) показывает баннер ошибки `role="alert"` с кнопкой закрытия `×` (`aria-label="Закрыть"`) и автоскрытием через 8 с.
 
 ## Ключевые механики (не ломать)
 

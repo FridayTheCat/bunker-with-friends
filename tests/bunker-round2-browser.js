@@ -1462,7 +1462,11 @@ async function main() {
   await clickButton('Голосование')
   await waitFor('vote tab rendered', async () => /Начать голосование/.test(await bodyText()), 3000)
   await clickButton('Начать голосование')
-  await waitFor('banner after rejected start_voting', async () => Boolean(await evalJs(`!!document.querySelector('[role="alert"]')`)), 5000)
+  await waitFor(
+    'banner after rejected start_voting',
+    async () => Boolean(await evalJs(`!!document.querySelector('[role="alert"]')`)),
+    5000
+  )
   const bannerVisible = await evalJs(`!!document.querySelector('[role="alert"]')`)
   assert(bannerVisible, 'error banner with role=alert visible after rejected start_voting')
   const bannerText = await evalJs(`document.querySelector('[role="alert"]')?.innerText || ''`)
@@ -1474,7 +1478,11 @@ async function main() {
 
   // Auto-hide: 8s timer clears the banner without interaction
   await clickButton('Начать голосование')
-  await waitFor('banner reappears for auto-hide', async () => Boolean(await evalJs(`!!document.querySelector('[role="alert"]')`)), 3000)
+  await waitFor(
+    'banner reappears for auto-hide',
+    async () => Boolean(await evalJs(`!!document.querySelector('[role="alert"]')`)),
+    3000
+  )
   await sleep(9000)
   assert(!(await evalJs(`!!document.querySelector('[role="alert"]')`)), 'banner auto-hides after ~8s')
   console.log('  ok: error banner auto-hides after 8s')
@@ -1773,20 +1781,30 @@ async function main() {
 
       // выбран mini -> demo-подсказка видна, при base -> исчезает (слот фиксированной высоты)
       const slotHeight = () =>
-        evalJs(`(() => { const s = document.querySelector('[data-testid="pack-demo-slot"]'); return s ? s.getBoundingClientRect().height : -1 })()`)
+        evalJs(
+          `(() => { const s = document.querySelector('[data-testid="pack-demo-slot"]'); return s ? s.getBoundingClientRect().height : -1 })()`
+        )
       const hintVisible = () => evalJs(`(!!document.querySelector('[data-testid="pack-demo-hint"]'))`)
       await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
-      await waitFor('packId=mini for hint', async () => {
-        const v = hostStates.get(mhost)
-        return Boolean(v && v.settings && v.settings.packId === 'mini')
-      }, 5000)
+      await waitFor(
+        'packId=mini for hint',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'mini')
+        },
+        5000
+      )
       const hMini = await slotHeight()
       assert(await hintVisible(), 'при mini demo-подсказка видна в панели')
       await call(mhost, 'update_settings', { settings: { packId: 'base' } })
-      await waitFor('packId=base for hint', async () => {
-        const v = hostStates.get(mhost)
-        return Boolean(v && v.settings && v.settings.packId === 'base')
-      }, 5000)
+      await waitFor(
+        'packId=base for hint',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'base')
+        },
+        5000
+      )
       assert(!(await hintVisible()), 'при base demo-подсказка исчезает')
       const hBase = await slotHeight()
       assert(Math.abs(hMini - hBase) < 1, `высота слота подсказки стабильна: mini=${hMini} base=${hBase}`)
@@ -1794,19 +1812,31 @@ async function main() {
 
       // фиксированная ширина триггера и отсутствие горизонтального скролла списка
       const widthOf = () =>
-        evalJs(`(() => { const t = document.querySelector('[data-testid="pack-select"]'); return t ? t.getBoundingClientRect().width : -1 })()`)
+        evalJs(
+          `(() => { const t = document.querySelector('[data-testid="pack-select"]'); return t ? t.getBoundingClientRect().width : -1 })()`
+        )
       await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
-      await waitFor('packId=mini for width', async () => {
-        const v = hostStates.get(mhost)
-        return Boolean(v && v.settings && v.settings.packId === 'mini')
-      }, 5000)
-      await evalJs(`(() => { const t = document.querySelector('[data-testid="pack-select"]'); if (t && !document.querySelector('[data-testid^="pack-option-"]')) t.click() })()`)
+      await waitFor(
+        'packId=mini for width',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'mini')
+        },
+        5000
+      )
+      await evalJs(
+        `(() => { const t = document.querySelector('[data-testid="pack-select"]'); if (t && !document.querySelector('[data-testid^="pack-option-"]')) t.click() })()`
+      )
       const wMini = await widthOf()
       await call(mhost, 'update_settings', { settings: { packId: 'base' } })
-      await waitFor('packId=base for width2', async () => {
-        const v = hostStates.get(mhost)
-        return Boolean(v && v.settings && v.settings.packId === 'base')
-      }, 5000)
+      await waitFor(
+        'packId=base for width2',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'base')
+        },
+        5000
+      )
       const wBase = await widthOf()
       assert(Math.abs(wMini - wBase) <= 1, `ширина триггера одинакова: mini=${wMini} base=${wBase}`)
       const scroll = await evalJs(`(() => {
