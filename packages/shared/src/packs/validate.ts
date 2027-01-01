@@ -1,4 +1,5 @@
-import { packSchema, type Pack } from './schema'
+import { packSchema, EFFECT_SLUG_RE, type Pack } from './schema'
+import { SKILL_IDS } from '../skills'
 
 type Section = {
   key: keyof Pack
@@ -112,6 +113,55 @@ export function validatePack(pack: unknown): ValidationError[] {
       }
       if (!ab.description || ab.description.trim() === '') {
         errors.push({ section: 'professions', id: prof.id, message: `ability ${tier} description must not be empty` })
+      }
+    }
+  }
+
+  // skills: только известные id, без дублей; effect — слаг или camelCase id
+  for (const prof of p.professions) {
+    if (prof.skills) {
+      const seen = new Set<string>()
+      for (const skill of prof.skills) {
+        if (seen.has(skill)) {
+          errors.push({ section: 'professions', id: prof.id, message: `duplicate skill "${skill}"` })
+        }
+        seen.add(skill)
+        if (!SKILL_IDS.has(skill)) {
+          errors.push({ section: 'professions', id: prof.id, message: `unknown skill "${skill}"` })
+        }
+      }
+    }
+    for (const [tier, ab] of Object.entries(prof.abilities)) {
+      const effect = (ab as { effect?: string }).effect
+      if (effect !== undefined && !EFFECT_SLUG_RE.test(effect)) {
+        errors.push({
+          section: 'professions',
+          id: prof.id,
+          message: `ability ${tier} effect "${effect}" is not a slug or camelCase id`
+        })
+      }
+    }
+  }
+
+  // skill у хобби/фобий/диагнозов/черт/ориентаций/строительств/инвентаря/рюкзака/фактов/бункера
+  const poolSections: { section: string; items: { id: string; skill?: string }[] }[] = [
+    { section: 'hobbies', items: p.hobbies },
+    { section: 'phobias', items: p.phobias },
+    { section: 'diagnoses', items: p.diagnoses },
+    { section: 'traits', items: p.traits },
+    { section: 'orientations', items: p.orientations },
+    { section: 'builds', items: p.builds },
+    { section: 'bigInventory', items: p.bigInventory },
+    { section: 'backpack', items: p.backpack },
+    { section: 'facts', items: p.facts },
+    { section: 'bunker.locations', items: p.bunker.locations },
+    { section: 'bunker.contents', items: p.bunker.contents },
+    { section: 'bunker.features', items: p.bunker.features }
+  ]
+  for (const { section, items } of poolSections) {
+    for (const item of items) {
+      if (item.skill !== undefined && !SKILL_IDS.has(item.skill)) {
+        errors.push({ section, id: item.id, message: `unknown skill "${item.skill}"` })
       }
     }
   }

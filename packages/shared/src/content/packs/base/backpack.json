@@ -2,526 +2,674 @@
   {
     "id": "aptechka-b-tovaya",
     "name": "Аптечка бытовая",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "nozh-ohotnichiy",
     "name": "Нож охотничий",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "multitul",
     "name": "Мультитул",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "fonarik",
     "name": "Фонарик",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "zapas-batareek",
     "name": "Запас батареек",
-    "description": ""
+    "description": "",
+    "skill": "electric",
+    "consumable": true
   },
   {
     "id": "spichki",
     "name": "Спички",
-    "description": ""
+    "description": "",
+    "skill": "survival",
+    "consumable": true
   },
   {
     "id": "zazhigalka",
     "name": "Зажигалка",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "ognivo",
     "name": "Огниво",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "verevka-dvadtsat-metrov",
     "name": "Верёвка двадцать метров",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "parakord",
     "name": "Паракорд",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "kotelok",
     "name": "Котелок",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "kruzhka-termos",
     "name": "Кружка-термос",
-    "description": ""
+    "description": "",
+    "skill": "food"
   },
   {
     "id": "flyaga",
     "name": "Фляга",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "filtr-dlya-vod",
     "name": "Фильтр для воды",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "tabletki-dlya-obezzarazhivaniya",
     "name": "Таблетки для обеззараживания",
-    "description": ""
+    "description": "",
+    "skill": "survival",
+    "consumable": true
   },
   {
     "id": "kompas",
     "name": "Компас",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "karta-mestnosti",
     "name": "Карта местности",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "bloknot-i-karandashi",
     "name": "Блокнот и карандаши",
-    "description": ""
+    "description": "",
+    "skill": "teach"
   },
   {
     "id": "pauerbank",
     "name": "Пауэрбанк",
-    "description": ""
+    "description": "",
+    "skill": "electric"
   },
   {
     "id": "kabeli-i-perehodniki",
     "name": "Кабели и переходники",
-    "description": ""
+    "description": "",
+    "skill": "tech"
   },
   {
     "id": "radiopriemnik",
     "name": "Радиоприёмник",
-    "description": ""
+    "description": "",
+    "skill": "talk"
   },
   {
     "id": "svistok",
     "name": "Свисток",
-    "description": ""
+    "description": "",
+    "skill": "talk"
   },
   {
     "id": "signalnoe-zerkalo",
     "name": "Сигнальное зеркало",
-    "description": ""
+    "description": "",
+    "skill": "talk"
   },
   {
     "id": "dozhdevik",
     "name": "Дождевик",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "tepl-e-noski",
     "name": "Тёплые носки",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "perchatki",
     "name": "Перчатки",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "shapka",
     "name": "Шапка",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "respirator",
     "name": "Респиратор",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "protivogaz",
     "name": "Противогаз",
-    "description": ""
+    "description": "",
+    "skill": "security"
   },
   {
     "id": "antiseptik",
     "name": "Антисептик",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "m-lo",
     "name": "Мыло",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "zubnaya-schetka-i-pasta",
     "name": "Зубная щётка и паста",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "polotentse-mikrofibra",
     "name": "Полотенце микрофибра",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "spalnik-kompaktn-y",
     "name": "Спальник компактный",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "pled",
     "name": "Плед",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "tent",
     "name": "Тент",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "skotch",
     "name": "Скотч",
-    "description": ""
+    "description": "",
+    "skill": "craft",
+    "consumable": true
   },
   {
     "id": "izolenta",
     "name": "Изолента",
-    "description": ""
+    "description": "",
+    "skill": "electric",
+    "consumable": true
   },
   {
     "id": "styazhki",
     "name": "Стяжки",
-    "description": ""
+    "description": "",
+    "skill": "mechanics",
+    "consumable": true
   },
   {
     "id": "igolki-i-nitki",
     "name": "Иголки и нитки",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "shilo",
     "name": "Шило",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "napilnik",
     "name": "Напильник",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "tochiln-y-kamen",
     "name": "Точильный камень",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "r-bolovn-y-nabor",
     "name": "Рыболовный набор",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "leska-i-kryuchki",
     "name": "Леска и крючки",
-    "description": ""
+    "description": "",
+    "skill": "survival",
+    "consumable": true
   },
   {
     "id": "semena-ovoschey",
     "name": "Семена овощей",
-    "description": ""
+    "description": "",
+    "skill": "farm",
+    "consumable": true
   },
   {
     "id": "paket-krup",
     "name": "Пакет крупы",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "tushenka-dve-banki",
     "name": "Тушёнка две банки",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "shokolad",
     "name": "Шоколад",
-    "description": ""
+    "description": "",
+    "skill": "morale",
+    "consumable": true
   },
   {
     "id": "suhari",
     "name": "Сухари",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "sol",
     "name": "Соль",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "sahar",
     "name": "Сахар",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "chay",
     "name": "Чай",
-    "description": ""
+    "description": "",
+    "skill": "morale",
+    "consumable": true
   },
   {
     "id": "kofe-rastvorim-y",
     "name": "Кофе растворимый",
-    "description": ""
+    "description": "",
+    "skill": "morale",
+    "consumable": true
   },
   {
     "id": "spetsii",
     "name": "Специи",
-    "description": ""
+    "description": "",
+    "skill": "food",
+    "consumable": true
   },
   {
     "id": "vitamin",
     "name": "Витамины",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "obezbolivayuschee",
     "name": "Обезболивающее",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "bint",
     "name": "Бинты",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "zhgut",
     "name": "Жгут",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "shprits",
     "name": "Шприцы",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "ampul-adrenalina",
     "name": "Ампулы адреналина",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "protivoallergicheskoe",
     "name": "Противоаллергическое",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "aktivirovann-y-ugol",
     "name": "Активированный уголь",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "soli-dlya-regidratatsii",
     "name": "Соли для регидратации",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "kniga-po-v-zhivaniyu",
     "name": "Книга по выживанию",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "spravochnik-lekarstvenn-h-rasteniy",
     "name": "Справочник лекарственных растений",
-    "description": ""
+    "description": "",
+    "skill": "teach"
   },
   {
     "id": "koloda-kart",
     "name": "Колода карт",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "shahmat-karmann-e",
     "name": "Шахматы карманные",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "gubnaya-garmoshka",
     "name": "Губная гармошка",
-    "description": ""
+    "description": "",
+    "skill": "morale"
   },
   {
     "id": "strun-dlya-gitar",
     "name": "Струны для гитары",
-    "description": ""
+    "description": "",
+    "skill": "morale",
+    "consumable": true
   },
   {
     "id": "fotografii-semi",
     "name": "Фотографии семьи",
-    "description": ""
+    "description": "",
+    "skill": "psych"
   },
   {
     "id": "obereg",
     "name": "Оберег",
-    "description": ""
+    "description": "",
+    "skill": "psych"
   },
   {
     "id": "chetki",
     "name": "Чётки",
-    "description": ""
+    "description": "",
+    "skill": "psych"
   },
   {
     "id": "molitvennik",
     "name": "Молитвенник",
-    "description": ""
+    "description": "",
+    "skill": "psych"
   },
   {
     "id": "dnevnik-pustoy",
     "name": "Дневник пустой",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "ruchka-sharikovaya",
     "name": "Ручка шариковая",
-    "description": ""
+    "description": "",
+    "skill": "teach"
   },
   {
     "id": "marker",
     "name": "Маркер",
-    "description": ""
+    "description": "",
+    "skill": "teach"
   },
   {
     "id": "paket-musorn-e",
     "name": "Пакеты мусорные",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "paket-s-zip-zamkom",
     "name": "Пакеты с zip-замком",
-    "description": ""
+    "description": "",
+    "skill": "supply",
+    "consumable": true
   },
   {
     "id": "perchatki-rezinov-e",
     "name": "Перчатки резиновые",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "maski-meditsinskie",
     "name": "Маски медицинские",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "spirt-meditsinskiy",
     "name": "Спирт медицинский",
-    "description": ""
+    "description": "",
+    "skill": "medicine",
+    "consumable": true
   },
   {
     "id": "flyaga-s-samogonom",
     "name": "Фляга с самогоном",
-    "description": ""
+    "description": "",
+    "skill": "morale",
+    "consumable": true
   },
   {
     "id": "sigaret",
     "name": "Сигареты",
-    "description": ""
+    "description": "",
+    "skill": "morale",
+    "consumable": true
   },
   {
     "id": "zhvachka",
     "name": "Жвачка",
-    "description": ""
+    "description": "",
+    "skill": "morale",
+    "consumable": true
   },
   {
     "id": "britva",
     "name": "Бритва",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "zerkaltse",
     "name": "Зеркальце",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "rascheska",
     "name": "Расчёска",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "nozhnits",
     "name": "Ножницы",
-    "description": ""
+    "description": "",
+    "skill": "craft"
   },
   {
     "id": "pintset",
     "name": "Пинцет",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "prisposoblenie-dlya-udaleniya-kleschey",
     "name": "Приспособление для удаления клещей",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   },
   {
     "id": "repellent",
     "name": "Репеллент",
-    "description": ""
+    "description": "",
+    "skill": "survival",
+    "consumable": true
   },
   {
     "id": "ochki-solntsezaschitn-e",
     "name": "Очки солнцезащитные",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "binokl-kompaktn-y",
     "name": "Бинокль компактный",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "lazernaya-ukazka",
     "name": "Лазерная указка",
-    "description": ""
+    "description": "",
+    "skill": "detect"
   },
   {
     "id": "svechi",
     "name": "Свечи",
-    "description": ""
+    "description": "",
+    "skill": "survival",
+    "consumable": true
   },
   {
     "id": "suhoe-goryuchee",
     "name": "Сухое горючее",
-    "description": ""
+    "description": "",
+    "skill": "survival",
+    "consumable": true
   },
   {
     "id": "skladnaya-pila",
     "name": "Складная пила",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "toporik",
     "name": "Топорик",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "lopata-sapernaya",
     "name": "Лопата сапёрная",
-    "description": ""
+    "description": "",
+    "skill": "build"
   },
   {
     "id": "gvozdi-i-skob",
     "name": "Гвозди и скобы",
-    "description": ""
+    "description": "",
+    "skill": "build",
+    "consumable": true
   },
   {
     "id": "provoloka",
     "name": "Проволока",
-    "description": ""
+    "description": "",
+    "skill": "electric",
+    "consumable": true
   },
   {
     "id": "magnit",
     "name": "Магнит",
-    "description": ""
+    "description": "",
+    "skill": "mechanics"
   },
   {
     "id": "udochka-skladnaya",
     "name": "Удочка складная",
-    "description": ""
+    "description": "",
+    "skill": "survival"
   },
   {
     "id": "spasatelnoe-odeyalo",
     "name": "Спасательное одеяло",
-    "description": ""
+    "description": "",
+    "skill": "medicine"
   }
 ]

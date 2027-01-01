@@ -7,5 +7,6 @@ export * from './packs/validate'
 export * from './rules'
 export * from './professions'
 export * from './prompts'
+export * from './skills'
 
 export const BASE_PACK_ID = 'base'

@@ -56,7 +56,7 @@
 Компоненты: `packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,PackSelect,ErrorBoundary,SessionGate}.tsx`
 Утилиты: `packages/client/src/util/safeStorage.ts`, `store.ts`
 Сервер: `packages/server/src/{game,room,sockets,index,professionOps}.ts`
-Shared: `packages/shared/src/{types,protocol,rules,professions,prompts,content,pure,index}.ts`
+Shared: `packages/shared/src/{types,protocol,rules,professions,prompts,skills,content,pure,index}.ts`
 Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 Контент: `packages/shared/src/content/packs/{base,mini}/*.json`
 Тесты: `tests/bunker-migration-smoke.js`, `tests/bunker-round2-test.js`, `tests/bunker-round2-browser.js`
@@ -86,6 +86,10 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - `get_pack_list` → callback с `{ ok, packs }` + событие `pack_list` (манифесты: `id`, `name`, `version`, `counts`, `tags` — без контента)
 
 Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null`. Селектор пака в лобби строится из манифестов, не из `listPacks()`. Селектор — кастомный дропдаун `PackSelect` с фиксированной шириной (`w-56`), бейджами тэгов (`TAG_STYLES`) и вертикальным скроллом списка; поле «Минимум игроков» и селектор пака живут в панели «Настройки партии» лобби (в шапке — только строка статистики). Под селектором — размеры пулов из манифеста (`professions`/`catastrophes`/`bunkerLocations`) и зарезервированный слот подсказки `demo` (`pack-demo-hint` в `pack-demo-slot`, текст только для `demo`-паков). Панель ведущего (`HostPanel`) показывает баннер ошибки `role="alert"` с кнопкой закрытия `×` (`aria-label="Закрыть"`) и автоскрытием через 8 с.
+
+### Новые поля контента и skills
+
+Все новые поля пака опциональны: `professions[].skills`, `abilities[].effect`, `poolEntry.skill`, `poolEntry.consumable`. Схема в `packs/schema.ts`, проверки в `packs/validate.ts` (известные id, дублей в `skills` нет, формат `effect`). Словарь навыков — `packages/shared/src/skills.ts` (18 id, `SKILLS`/`SkillId`/`SKILL_IDS`/`getSkillName`); добавление навыка — правка кода, не JSON. `effect` — ключ/инструкция ведущему, не автоприменение; группы (б) «тайный просмотр», (в) очки/события и неизвестные коды ожидают механиков. Импорт данных — `scripts/import-fork-content.mjs` (не в сборке).
 
 ## Ключевые механики (не ломать)
 

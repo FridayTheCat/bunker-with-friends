@@ -93,6 +93,51 @@ async function testPacksApi() {
   assert(baseErrors.length === 0, 'BASE_PACK валиден: ' + JSON.stringify(baseErrors))
   console.log('  ok: validatePack(BASE_PACK) пуст')
 
+  // НОВОЕ: base-профессии — реальные abilities, skills и effect (из форка)
+  const knownSkills = new Set(shared.SKILLS.map((s) => s.id))
+  assert(knownSkills.size === 18, 'SKILLS: 18 навыков')
+  assert(BASE_PACK.professions.length === 154, 'base: 154 профессии')
+  const placeholder = /тестовое (название|описание)/
+  for (const prof of BASE_PACK.professions) {
+    assert(
+      Array.isArray(prof.skills) && prof.skills.length >= 1 && prof.skills.length <= 3,
+      `base ${prof.id}: skills 1..3`
+    )
+    assert(new Set(prof.skills).size === prof.skills.length, `base ${prof.id}: дублей skills нет`)
+    for (const skill of prof.skills) {
+      assert(knownSkills.has(skill), `base ${prof.id}: неизвестный skill "${skill}"`)
+    }
+    const tiers = Object.keys(prof.abilities)
+    assert(tiers.length === 4, `base ${prof.id}: 4 градации`)
+    for (const tier of tiers) {
+      const ab = prof.abilities[tier]
+      assert(ab.name && ab.description, `base ${prof.id}/${tier}: name/description непустые`)
+      assert(!placeholder.test(ab.name) && !placeholder.test(ab.description), `base ${prof.id}/${tier}: не заглушка`)
+      assert(typeof ab.effect === 'string' && ab.effect.length > 0, `base ${prof.id}/${tier}: effect есть`)
+    }
+  }
+  console.log('  ok: base профессии — реальные abilities, skills, effect')
+
+  // НОВОЕ: skill у рюкзака, крупного инвентаря, хобби и содержимого бункера
+  for (const section of ['backpack', 'bigInventory']) {
+    for (const item of BASE_PACK[section]) {
+      assert(
+        typeof item.skill === 'string' && knownSkills.has(item.skill),
+        `base ${section} ${item.id}: skill известен`
+      )
+    }
+  }
+  for (const item of BASE_PACK.hobbies) {
+    assert(typeof item.skill === 'string' && knownSkills.has(item.skill), `base hobby ${item.id}: skill известен`)
+  }
+  for (const item of BASE_PACK.bunker.contents) {
+    assert(
+      typeof item.skill === 'string' && knownSkills.has(item.skill),
+      `base bunker.content ${item.id}: skill известен`
+    )
+  }
+  console.log('  ok: base backpack/bigInventory/hobbies/bunker.contents — skill')
+
   const clone = (p) => JSON.parse(JSON.stringify(p))
 
   {
@@ -134,6 +179,20 @@ async function testPacksApi() {
     p.professions[0].abilities = { unknownTier: { name: 'x', description: 'y' } }
     assert(validatePack(p).length > 0, 'неизвестный tier должен отклоняться')
     console.log('  ok: неизвестный tier отклонён')
+  }
+  {
+    const p = clone(BASE_PACK)
+    p.professions = [...p.professions]
+    p.professions[0].skills = ['not-a-skill']
+    assert(validatePack(p).length > 0, 'неизвестный skill должен отклоняться')
+    console.log('  ok: неизвестный skill отклонён')
+  }
+  {
+    const p = clone(BASE_PACK)
+    p.professions = [...p.professions]
+    p.professions[0].skills = [p.professions[0].skills[0], p.professions[0].skills[0]]
+    assert(validatePack(p).length > 0, 'дубль skills должен отклоняться')
+    console.log('  ok: дубль skills отклонён')
   }
 
   registerPack(miniPack)
@@ -2222,6 +2281,27 @@ async function testPackDelivery(room) {
     assert(!res.ok, 'get_pack(unknown) should fail')
     assert(String(res.error).includes('Пак не найден'), 'get_pack(unknown) error: ' + res.error)
     console.log('  ok: get_pack unknown packId rejected')
+  }
+
+  // НОВОЕ: фактическая доставка base-пака по get_pack не срезает новые поля
+  {
+    const res = await callRaw(host, 'get_pack', { packId: 'base' })
+    assert(res.ok, 'get_pack(base) ok: ' + (res.error ?? ''))
+    assert(res.pack && res.pack.id === 'base', 'get_pack(base) returns base')
+    const prof = res.pack.professions.find((p) => p.id === 'hirurg')
+    assert(prof, 'get_pack(base) has hirurg')
+    assert(prof.skills && prof.skills.length > 0, 'get_pack(base) keeps profession skills')
+    assert(
+      Object.values(prof.abilities).every((ab) => typeof ab.effect === 'string' && ab.effect.length > 0),
+      'get_pack(base) keeps ability effects'
+    )
+    const backpackItem = res.pack.backpack[0]
+    assert(backpackItem && typeof backpackItem.skill === 'string', 'get_pack(base) keeps backpack skill')
+    const hobby = res.pack.hobbies[0]
+    assert(hobby && typeof hobby.skill === 'string', 'get_pack(base) keeps hobby skill')
+    const content = res.pack.bunker.contents[0]
+    assert(content && typeof content.skill === 'string', 'get_pack(base) keeps bunker content skill')
+    console.log('  ok: get_pack(base) не срезает skills/effect')
   }
 
   // 4. packId preserved after reset_to_lobby

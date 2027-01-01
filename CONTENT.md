@@ -16,13 +16,32 @@
 |---|---|
 | `pack.json` | `{ id, version, name, tags?: string[] }` |
 | `pack.json` tags | опционально, массив слагов `[a-z0-9-]`, до 8 шт., уникальны внутри пака. Рисуются бейджами в `PackSelect` (`TAG_STYLES`); отсутствуют — без бейджей |
-| `professions.json` | `[{ id, name, description?, abilities: { amateur?, experienced?, professional?, expert? } }]` |
+| `professions.json` | `[{ id, name, description?, skills?: SkillId[], abilities: { amateur?, experienced?, professional?, expert? } }]` |
 | `specialCards.json` | `[{ id, name, description, voteAffecting }]` |
 | `catastrophes.json` | `[{ id, name, description, surfaceDanger, survivalRate, stayDuration }]` |
-| `traits`, `hobbies`, `phobias`, `diagnoses`, `orientations`, `builds`, `bigInventory`, `backpack`, `facts` | `[{ id, name, description? }]` |
-| `bunker.json` | `{ locations, contents, features, preferredContents: { <catastropheId>: [<contentName>] } }` |
+| `traits`, `hobbies`, `phobias`, `diagnoses`, `orientations`, `builds`, `bigInventory`, `backpack`, `facts` | `[{ id, name, description?, skill?: SkillId, consumable?: boolean }]` |
+| `bunker.json` | `{ locations, contents, features, preferredContents: { <catastropheId>: [<contentName>] } }`; элементы локаций/содержимого/фич могут содержать `skill?` |
 
-`abilities` — объект `{ name, description }` на каждую градацию. Поле `description` у остальных секций есть в схеме, но пока не заполнено (задел под тултипы).
+`abilities` — объект `{ name, description, effect? }` на каждую градацию. Поле `description` у остальных секций есть в схеме, но пока не заполнено (задел под тултипы); в коммите форка эти поля пустые, поэтому импорт не заполнил ни одного (0/77 диагнозов, 0/54 фобий).
+
+### Авторство и новые опциональные поля
+
+Тексты способностей профессий, словарь навыков и разметка `skill`/`consumable` у предметов, хобби и содержимого бункера импортированы из форка `martitrofan/bunker-with-friends`, коммит `00aa89a07e43ac5ea859b1604b635c671216a401`. Лицензия проекта та же. Импорт — скрипт `scripts/import-fork-content.mjs` (только данные, без cherry-pick и без изменения игрового кода).
+
+Все новые поля опциональны и не влияют на генерацию/правила:
+
+| Поле | Где | Тип | Смысл |
+|---|---|---|---|
+| `skills` | `professions[]` | массив известных `SkillId`, 1–3 | навыки профессии, первый — основной |
+| `effect` | `professions[].abilities[*]` | слаг `[a-z0-9-]` или camelCase id | ключ эффекта/инструкция ведущему, не автоприменение |
+| `skill` | `hobbies`, `diagnoses`, `phobias`, `traits`, `orientations`, `builds`, `bigInventory`, `backpack`, `facts`, `bunker.locations/contents/features` | известный `SkillId` | навык предмета/характеристики |
+| `consumable` | `bigInventory`, `backpack` (и схема `poolEntry`) | boolean | расходуемый предмет (в форке заполнен не у всех) |
+
+Схема `packs/schema.ts` принимает эти поля; `packs/validate.ts` проверяет, что `skills`/`skill` — известные id, дублей в `skills` нет, а `effect` — слаг/camelCase. Поля без форк-данных остаются отсутствующими (например, `skill` у `bunker.features/locations` в форке нет, `consumable` — не у всех предметов). База: `version` 1 → 2 (инвалидация клиентского кэша); `mini` не менялся.
+
+### Словарь навыков (код)
+
+`packages/shared/src/skills.ts` — закрытая таксономия 18 навыков: `medicine` Медицина, `science` Наука, `craft` Ремесло, `psych` Психология, `supply` Снабжение, `survival` Выживание, `security` Безопасность, `farm` Земледелие, `detect` Разведка, `mechanics` Механика, `build` Строительство, `electric` Электрика, `tech` Техника, `talk` Переговоры, `teach` Обучение, `morale` Мораль, `food` Продовольствие, `lead` Лидерство. Это не секция пака: добавление навыка — правка кода (и обновление импортированного контента), а не JSON. Экспорт: `SKILLS`, `SkillId`, `SKILL_IDS`, `getSkillName(id)`.
 
 ## Размеры пулов
 
@@ -162,7 +181,20 @@ JSON-файлы клиент в бандл не тянет — пак прихо
 
 Ручная установка стажа числом или градацией (`monthsForTier`) и ручные уровни хобби не меняются.
 
-Способности профессий пока заглушки: «тестовое название - {профессия}» / «тестовое описание - {градация}». Реальный контент — позже. Порядок силы: `ABILITY_TIERS = amateur, experienced, professional, expert`.
+Способности профессий — реальные данные форка (не заглушки): все 154 профессии имеют 4 градации с `name`, `description` и `effect`, плюс `skills` (1–3 известных id). Тексты группы (в) импортированы как есть; их переработка — отдельно. Порядок силы: `ABILITY_TIERS = amateur, experienced, professional, expert`.
+
+## Effect и известные ограничения
+
+`effect` — ключ эффекта. В текущем коде он интерпретируется как инструкция ведущему (через текст способности), а не как автоприменение; механики очков/событий/тайного просмотра пока нет. Импортированные значения: 616, 45 различных.
+
+| Группа | Смысл | Количество | Коды |
+|---|---|---|---|
+| (а) | исполнимо ведущим руками через существующую панель | 216 | audit 23, ease 23, find 23, fix 23, salvage 22, cure 19, calm 13, group 12, harvest 11, teachSelf 11, repair 10, upgrade 10, garden 9, cureTwo 7 |
+| (б) | требует нового инструмента «тайный просмотр» | 70 | inspectFact 20, inspect 19, investigate 19, readFear 12 |
+| (в) | ждёт механик очков/событий | 253 | master 30, coach 26, peek 24, rescue 22, help 20, rally 20, choose 17, inspire 17, predictFood 17, peekType 13, diagnose 10, saveFood 9, escort 8, guard 8, saveEither 7, saveObject 5 |
+| неизвестные | не угадывать, нужна отдельная проработка | 77 | school 14, inspectBag 12, unity 12, mentor 9, train 9, improvise 5, relief 5, skip 4, therapy 3, defend 2, repel 2 |
+
+Known issue: часть текстов способностей группы (в) ссылается на очки и события, которых в проекте пока нет; их тексты импортированы как есть, вопрос переработки решается отдельно. Тексты группы (б) тоже предполагают новый инструмент тайного просмотра. Описания: в коммите форка поля `description` у диагнозов/фобий и др. пустые, поэтому заполнено 0/77 диагнозов и 0/54 фобий (задел под тултипы сохранён).
 
 ## Уникальность и произвольный текст
 
@@ -201,6 +233,7 @@ JSON-файлы клиент в бандл не тянет — пак прихо
 | Скрипт | Назначение |
 |---|---|
 | `scripts/extract-content-pack.mjs` | извлечь base-пак из кода в JSON (исторический, для сверки) |
+| `scripts/import-fork-content.mjs` | импорт новых данных (`skills`, `effect`, `consumable`, `description`) из форка в base; не в сборке |
 | `scripts/validate-content.mjs` | валидировать все паки (`npm run content:validate`) |
 | `scripts/check.mjs` | lint → format:check → content:validate → build |
 
@@ -208,7 +241,7 @@ JSON-файлы клиент в бандл не тянет — пак прихо
 
 ## Планы по контенту
 
-- Описания болезней, фобий и прочего + тултипы (поле `description` в схеме уже есть)
-- Реальные способности профессий вместо заглушек
+- Описания болезней, фобий и прочего + тултипы: в этом импорте не заполнены (в форке пусто), поле `description` в схеме есть
+- Интерпретация `effect`: механики группы (б) «тайный просмотр» и группы (в) очков/событий; группа (а) — ведущий вручную
 - События раундов (секция `events` в паке — задел)
 - Snapshot-restore (пак обязан попадать в снапшот)

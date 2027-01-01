@@ -1,4 +1,11 @@
 import { z } from 'zod'
+import { SKILL_IDS } from '../skills'
+
+// Форк использует camelCase-коды эффектов (cureTwo, inspectFact, ...),
+// поэтому допускаем и слаг [a-z0-9-], и camelCase.
+export const EFFECT_SLUG_RE = /^(?:[a-z0-9]+(?:[A-Z][a-z0-9]*)*|[a-z0-9-]+)$/
+
+const skillId = z.string().refine((id) => SKILL_IDS.has(id), { message: 'unknown skill id' })
 
 const catEntry = z.object({
   id: z.string().min(1),
@@ -9,12 +16,15 @@ const catEntry = z.object({
 const poolEntry = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  description: z.string().optional()
+  description: z.string().optional(),
+  skill: skillId.optional(),
+  consumable: z.boolean().optional()
 })
 
 const professionAbility = z.object({
   name: z.string().min(1),
-  description: z.string().min(1)
+  description: z.string().min(1),
+  effect: z.string().regex(EFFECT_SLUG_RE, { message: 'effect must be a slug or camelCase id' }).optional()
 })
 
 const professionEntry = z.object({
@@ -28,7 +38,8 @@ const professionEntry = z.object({
       professional: professionAbility.optional(),
       expert: professionAbility.optional()
     })
-    .refine((o) => Object.keys(o).length > 0, { message: 'abilities must have at least one tier' })
+    .refine((o) => Object.keys(o).length > 0, { message: 'abilities must have at least one tier' }),
+  skills: z.array(skillId).min(1).max(3).optional()
 })
 
 const specialCard = z.object({
