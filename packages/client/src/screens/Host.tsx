@@ -353,6 +353,12 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const [removeKey, setRemoveKey] = useState<string>('trait')
 
   useEffect(() => {
+    if (!error) return
+    const timer = setTimeout(() => setError(''), 8000)
+    return () => clearTimeout(timer)
+  }, [error])
+
+  useEffect(() => {
     const onError = (e: { message?: string }) => setError(e.message ?? 'Ошибка')
     socket.on('error', onError)
     return () => {
@@ -487,8 +493,14 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
       </header>
 
       {error && (
-        <div className="mx-2 mb-3 p-3 rounded bg-alarm-500/10 border border-alarm-500/30 text-alarm-400 text-sm">
-          {error}
+        <div
+          role="alert"
+          className="mx-2 mb-3 flex items-start justify-between gap-3 p-3 rounded bg-alarm-500/10 border border-alarm-500/30 text-alarm-400 text-sm"
+        >
+          <span>{error}</span>
+          <button onClick={() => setError('')} className="text-xs underline shrink-0" aria-label="Закрыть">
+            ×
+          </button>
         </div>
       )}
 
