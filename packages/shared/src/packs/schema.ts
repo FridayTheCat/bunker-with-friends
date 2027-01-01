@@ -105,5 +105,7 @@ export interface PackManifest {
     phobias: number
     traits: number
     specialCards: number
+    catastrophes: number
+    bunkerLocations: number
   }
 }

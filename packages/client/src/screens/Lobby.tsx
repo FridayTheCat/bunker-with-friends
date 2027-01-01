@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { PlayerView, Pack, PackManifest } from '@bunker/shared/pure'
+import type { PlayerView, PackManifest } from '@bunker/shared/pure'
 import { seatsFor } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
 import PackSelect from '../components/PackSelect'
@@ -186,6 +186,12 @@ function LobbyView({ view }: { view: PlayerView }) {
                   <span className="text-xs text-slate-500 mono">{selectedManifest?.name ?? packId}</span>
                 )}
               </div>
+              {selectedManifest && (
+                <p className="text-xs text-slate-500">
+                  {selectedManifest.counts.professions} профессий · {selectedManifest.counts.catastrophes} катаклизмов ·{' '}
+                  {selectedManifest.counts.bunkerLocations} локаций бункера
+                </p>
+              )}
               <div className="h-4" data-testid="pack-demo-slot">
                 {selectedManifest?.tags?.includes('demo') && (
                   <p data-testid="pack-demo-hint" className="text-xs text-slate-500">
