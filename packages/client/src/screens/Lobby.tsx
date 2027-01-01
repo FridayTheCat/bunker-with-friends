@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { PlayerView, Pack, PackManifest } from '@bunker/shared/pure'
-import { seatsFor, BASE_PACK_ID } from '@bunker/shared/pure'
+import { seatsFor } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
 import PackSelect from '../components/PackSelect'
 import { useSocket } from '../hooks/useSocket'
-import { useActivePack } from '../hooks/useActivePack'
 import { safeStorage } from '../util/safeStorage'
 
 function LobbyView({ view }: { view: PlayerView }) {
@@ -18,7 +17,7 @@ function LobbyView({ view }: { view: PlayerView }) {
   const [minPlayers, setMinPlayers] = useState(view.settings.minPlayers)
   const [packId, setPackId] = useState(view.settings.packId)
   const [packManifests, setPackManifests] = useState<PackManifest[]>([])
-  const activePack: Pack | null = useActivePack(view.code, packId || BASE_PACK_ID)
+  const selectedManifest = packManifests.find((m) => m.id === packId) ?? null
 
   useEffect(() => {
     setMinPlayers(view.settings.minPlayers)
@@ -115,33 +114,6 @@ function LobbyView({ view }: { view: PlayerView }) {
               <span className="text-acid-400 font-bold mono">{seatsPreview ?? '—'}</span>
             </p>
           </div>
-          {isHost && (
-            <div className="flex items-center gap-3 text-xs text-slate-500">
-              <label className="flex items-center gap-1">
-                Минимум:
-                <input
-                  type="number"
-                  min={4}
-                  max={15}
-                  value={minPlayers}
-                  onChange={(e) => changeMinPlayers(Number(e.target.value))}
-                  className="w-16 px-2 py-1 bg-[#0b0f14] border border-slate-700 rounded text-acid-400 mono"
-                />
-              </label>
-              {allAlive.length < minPlayers ? 'Ожидание минимума' : 'Можно начать игру'}
-            </div>
-          )}
-          {isHost && packManifests.length > 1 && (
-            <div className="flex items-center gap-3 text-xs text-slate-500">
-              <label className="flex items-center gap-1">Пак:</label>
-              <PackSelect packs={packManifests} value={packId} onChange={changePack} />
-              {activePack && (
-                <span className="text-acid-400 mono">
-                  {activePack.professions.length} профессий · {activePack.hobbies.length} хобби
-                </span>
-              )}
-            </div>
-          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -192,23 +164,35 @@ function LobbyView({ view }: { view: PlayerView }) {
             <h2 className="text-sm font-bold text-slate-300 mb-4 uppercase tracking-wider">Настройки партии</h2>
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-300">Катаклизм</span>
-                <span className="text-xs text-slate-500 mono">{view.catastrophe.name}</span>
+                <span className="text-sm text-slate-300">Минимум игроков</span>
+                {isHost ? (
+                  <input
+                    type="number"
+                    min={4}
+                    max={15}
+                    value={minPlayers}
+                    onChange={(e) => changeMinPlayers(Number(e.target.value))}
+                    className="w-16 px-2 py-1 bg-[#0b0f14] border border-slate-700 rounded text-acid-400 mono"
+                  />
+                ) : (
+                  <span className="text-xs text-slate-500 mono">{minPlayers}</span>
+                )}
               </div>
-              {activePack && (
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-300">Пак контента</span>
-                  <span className="text-xs text-slate-500 mono">
-                    {activePack.name} · {activePack.professions.length} профессий · {activePack.hobbies.length} хобби
-                  </span>
-                </div>
-              )}
-              {view.settings.catastropheId == null && (
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-300">Подсказка</span>
-                  <span className="text-xs text-slate-500 mono">случайный · обновится при реванше</span>
-                </div>
-              )}
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-slate-300">Пак контента</span>
+                {isHost && packManifests.length > 1 ? (
+                  <PackSelect packs={packManifests} value={packId} onChange={changePack} />
+                ) : (
+                  <span className="text-xs text-slate-500 mono">{selectedManifest?.name ?? packId}</span>
+                )}
+              </div>
+              <div className="h-4" data-testid="pack-demo-slot">
+                {selectedManifest?.tags?.includes('demo') && (
+                  <p data-testid="pack-demo-hint" className="text-xs text-slate-500">
+                    Демо-пак: маленькие пулы — случайные значения могут закончиться
+                  </p>
+                )}
+              </div>
               <div className="rounded border border-slate-800 p-3 text-xs text-slate-400">
                 Таймеры отключены. Раскрытие доступно в любой момент; голосование запускает и завершает ведущий.
               </div>
