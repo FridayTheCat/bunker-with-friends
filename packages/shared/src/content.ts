@@ -117,7 +117,9 @@ export function listPackManifests(): PackManifest[] {
       diagnoses: p.diagnoses.length,
       phobias: p.phobias.length,
       traits: p.traits.length,
-      specialCards: p.specialCards.length
+      specialCards: p.specialCards.length,
+      catastrophes: p.catastrophes.length,
+      bunkerLocations: p.bunker.locations.length
     }
   }))
 }

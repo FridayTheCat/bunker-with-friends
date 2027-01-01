@@ -15,7 +15,7 @@
 - Windows, **Windows PowerShell 5.1**, не pwsh. Проверка: `$PSVersionTable.PSVersion`.
 - Нет `&&`, `||`, `grep`, `head`, `2>/dev/null`. Использовать `;` или отдельные команды, `Select-String`, `Select-Object -First`.
 - `Set-Content -Encoding utf8` в 5.1 пишет BOM. Файлы репозитория читать/писать только через `[System.IO.File]::ReadAllText` и `WriteAllText` с `UTF8Encoding(false)`.
-- Node >= 20.
+- Node >= 22.\n- Browser e2e depends on global WebSocket (Node 22+); does not run on Node 20.
 - Зависимость на shared в server и client объявлена как `"@bunker/shared": "*"`. npm не поддерживает протокол `workspace:` (это pnpm/yarn); обычный диапазон резолвится в локальный симлинк.
 
 ## Команды
@@ -28,12 +28,16 @@
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run format` / `format:check` | Prettier |
 | `npm run content:validate` | валидация всех контент-паков |
-| `npm run check` | lint → format:check → content:validate → build |
+| `npm run check` | lint → format:check → build → content:validate |
 | `npm run test:smoke` | сокет-смоук, 37 кейсов |
 | `npm run test:socket` | socket e2e |
-| `npm run test:browser` | browser e2e (headless Edge через CDP) |
+| `npm run test:browser` | browser e2e (headless Edge через CDP). Конфигурируется через env: BUNKER_BROWSER, BUNKER_HEADLESS, BUNKER_CDP_PORT, BUNKER_SERVER_URL, BUNKER_CLIENT_URL |
 
-`test:socket` и `test:browser` ожидают **запущенный сервер** на `http://localhost:4000`. Поднять `npm start` перед прогоном.
+`test:socket` и `test:browser` ожидают **запущенный сервер** на `http://localhost:4000`. Локально сервер можно не поднимать вручную: `node scripts/with-server.mjs test:smoke test:socket` поднимет собранный сервер на `PORT` (по умолчанию 4000), дождётся готовности, прогонит скрипты и погасит только свой процесс по PID. Для автономного прогона используйте свободный `PORT`: если на порту уже слушается другой сервер, скрипт дойдёт до готовности по нему и не тронет его. В CI тот же скрипт вызывается из workflow; оба e2e-job'а явно задают `BUNKER_SERVER_URL` и `BUNKER_CLIENT_URL` = `http://127.0.0.1:4000`, а логи уходят артефактами `server-ci-log-socket` и `server-ci-log-browser`. Prettier запинена в `package.json` (`3.10.3`).
+
+## Известные риски CI
+
+- `package-lock.json` сгенерирован на Windows: при `npm ci` на ubuntu возможна нехватка platform-specific optional-зависимостей `rollup`/`esbuild`. Если `static` падает с `Cannot find module '@rollup/rollup-linux-x64-gnu'` — это оно; чинить добавлением явной `optionalDependency` или перегенерацией лока, не отключением job'а.
 
 ## Как читать файлы (важно)
 
@@ -81,7 +85,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - `get_pack` → callback с `{ ok, pack }` + событие `pack_data`
 - `get_pack_list` → callback с `{ ok, packs }` + событие `pack_list` (манифесты: `id`, `name`, `version`, `counts`, `tags` — без контента)
 
-Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null`. Селектор пака в лобби строится из манифестов, не из `listPacks()`. Селектор — кастомный дропдаун `PackSelect` с бейджами тэгов (`TAG_STYLES`); при тэге `demo` показывается приглушённая подсказка.
+Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null`. Селектор пака в лобби строится из манифестов, не из `listPacks()`. Селектор — кастомный дропдаун `PackSelect` с фиксированной шириной (`w-56`), бейджами тэгов (`TAG_STYLES`) и вертикальным скроллом списка; поле «Минимум игроков» и селектор пака живут в панели «Настройки партии» лобби (в шапке — только строка статистики). Под селектором — размеры пулов из манифеста (`professions`/`catastrophes`/`bunkerLocations`) и зарезервированный слот подсказки `demo` (`pack-demo-hint` в `pack-demo-slot`, текст только для `demo`-паков). Панель ведущего (`HostPanel`) показывает баннер ошибки `role="alert"` с кнопкой закрытия `×` (`aria-label="Закрыть"`) и автоскрытием через 8 с.
 
 ## Ключевые механики (не ломать)
 
@@ -112,6 +116,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - `npm run build`
 - `npm run lint` — 0 ошибок
 - `npm run content:validate`
+- `content:validate` и скрипты экстракции контента требуют собранного `@bunker/shared` (dist). `npm run check` теперь идёт lint → format:check → build → content:validate.
 - `npm run test:smoke`
 - `npm run test:socket` — 5 прогонов подряд
 - `npm run test:browser` — 3 прогона подряд
@@ -123,3 +128,5 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 История была один раз переписана снапшотами деревьев (`git commit-tree`): 68 коммитов свёрнуты в 13 логических блоков, промежуточные и нерабочие состояния исключены. Код при этом не менялся.
 
 `.git-blame-ignore-revs` содержит SHA форматирующего коммита Prettier, актуальный для текущей истории. Форматирующий коммит обязан оставаться отдельным: если смешать его с функциональными правками, игнорировать его будет нельзя — вместе с форматированием спрячутся реальные изменения. При новой переписи истории SHA пересчитать и обновить файл.
+
+Browser e2e waits for committed document (origin/pathname/readyState) before touching localStorage; navigations are absolute from CLIENT. This avoids the about:blank race under --headless=new.

@@ -1,6 +1,6 @@
 # Бункер — онлайн-ролевая игра-дискуссия
 
-Монорепозиторий на npm workspaces, TypeScript, Node 20+.
+Монорепозиторий на npm workspaces, TypeScript, Node 22+. CI runs on Node 24. Browser e2e requires global WebSocket (Node 22+).
 Стек: Express + Socket.IO (сервер), React 18 + Vite + Tailwind + zustand (клиент), общие типы/протокол/правила в `@bunker/shared`.
 
 > Карта проекта для разработки и ИИ-агентов: `AGENTS.md` (краткая) и `PROJECT_CONTEXT.md` (подробная).
@@ -59,12 +59,22 @@ npm run dev
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run format` / `format:check` | Prettier |
 | `npm run content:validate` | валидация всех контент-паков |
-| `npm run check` | lint → format:check → content:validate → build |
+| `npm run check` | lint → format:check → build → content:validate |
 | `npm run test:smoke` | сокет-смоук, 37 кейсов |
 | `npm run test:socket` | socket e2e |
 | `npm run test:browser` | browser e2e (headless Edge, CDP) |
 
-`test:socket` и `test:browser` требуют запущенного сервера на :4000 — поднять `npm start` перед прогоном.
+`test:socket` и `test:browser` требуют запущенного сервера на :4000 — поднять `npm start` перед прогоном. Локально можно не поднимать сервер вручную: `node scripts/with-server.mjs test:smoke test:socket` сам поднимет собранный сервер на `PORT` (по умолчанию 4000) и погасит только его процесс по PID.
+
+## CI
+
+Workflow `.github/workflows/ci.yml` запускается на push и pull request в `main` и вручную (`workflow_dispatch`); параллельные запуски одной ветки отменяются.
+
+- `static` — ubuntu-latest, 15 минут: `npm ci` и `npm run check` (lint → format:check → build → content:validate).
+- `e2e-socket` — ubuntu-latest, 15 минут, после `static`: `npm ci`, `npm run build`, затем `node scripts/with-server.mjs test:smoke test:socket`. Скрипт сам поднимает сервер и гасит только его процесс; при падении артефактом уходит `server-ci.log` под именем `server-ci-log-socket` (`if-no-files-found: ignore`). Оба e2e-job'а явно задают `BUNKER_SERVER_URL` и `BUNKER_CLIENT_URL` = `http://127.0.0.1:4000`.
+- `e2e-browser` — windows-latest, 25 минут, после `static`: то же плюс проверка Edge (путь из `BUNKER_BROWSER`, иначе `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`) и `BUNKER_HEADLESS=new`. При падении артефактом уходит `server-ci.log` под именем `server-ci-log-browser` (`if-no-files-found: ignore`).
+
+Браузерный job на Windows, потому что тест по умолчанию запускает `msedge.exe` из `Program Files (x86)`, а на windows-latest он уже есть; на ubuntu-latest потребовался бы отдельный браузер и настройка пути.
 
 ## Хостинг в интернете
 
@@ -132,7 +142,7 @@ Build: `npm run build`, start: `npm start`, при необходимости з
 | Маршрут | Назначение |
 |---|---|
 | `/` | лендинг: создать комнату или войти по коду |
-| `/lobby/:code` | лобби: участники/онлайн, места, минимум игроков, выбор пака, старт |
+| `/lobby/:code` | лобби: участники/онлайн, места, строка статистики в шапке, панель «Настройки партии» (минимум игроков, выбор пака и размеры пулов, подсказка `demo`), старт |
 | `/play/:code` | экран игрока: карта, раскрытие, голосование, заметки |
 | `/host/:code` | панель ведущего (приоритет десктопу) |
 

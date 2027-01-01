@@ -1,3 +1,4 @@
+// Requires a prior build of shared: npm run build --workspace=@bunker/shared
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'

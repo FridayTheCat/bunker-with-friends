@@ -1,3 +1,4 @@
+// Requires a prior build of shared: npm run build --workspace=@bunker/shared
 import { createRequire } from 'module'
 import { fileURLToPath } from 'url'
 import { readdirSync, readFileSync } from 'fs'

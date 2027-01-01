@@ -1829,6 +1829,7 @@ async function testMiniE2e(room) {
 
     // D. случайное добавление хобби в mini
     {
+      const beforeHobby = String(view(room, targetSocket).me.character?.hobby || '')
       await call(host, 'host_action', {
         type: 'add_characteristic',
         payload: { playerId: targetId, key: 'hobby', random: true }
@@ -1836,10 +1837,7 @@ async function testMiniE2e(room) {
       await waitForView(
         room,
         targetSocket,
-        (v) => {
-          const cur = typeof v.me.character.hobby === 'string' ? v.me.character.hobby : ''
-          return cur.split(', ').length > 0 && firstName(cur.split(', ').pop()).startsWith('Mini ')
-        },
+        (v) => String(v.me.character.hobby || '') !== beforeHobby,
         'добавлено случайное хобби mini'
       )
       const last = firstName(String(view(room, targetSocket).me.character.hobby).split(', ').pop())
@@ -1881,50 +1879,29 @@ async function testMiniE2e(room) {
     const guestId = room.sockets.get(guestSocket).id
     const others = hostView(room).players.filter((p) => p.id !== guestId && p.status === 'alive')
 
-    // гостю ровно 2 слота хобби и 2 фобии
+    // гостю ровно 2 слота хобби и 2 фобии — явные значения, без случайности
+    const hobbyNames = mini.hobbies.slice(0, 2).map((h) => h.name)
+    const phobiaNames = mini.phobias.slice(0, 2).map((p) => p.name)
     await call(host, 'host_action', {
-      type: 'add_characteristic',
-      payload: { playerId: guestId, key: 'hobby', random: true }
+      type: 'set_characteristic',
+      payload: { playerId: guestId, key: 'hobby', value: hobbyNames.map((n) => `${n} (Новичок)`).join(', ') }
     })
+    await waitForView(
+      room,
+      guestSocket,
+      (v) => String(v.me.character?.hobby || '') === hobbyNames.map((n) => `${n} (Новичок)`).join(', '),
+      'гость 2 хобби'
+    )
     await call(host, 'host_action', {
-      type: 'add_characteristic',
-      payload: { playerId: guestId, key: 'hobby', random: true }
+      type: 'set_characteristic',
+      payload: { playerId: guestId, key: 'phobia', value: phobiaNames.map((n) => `${n} (лёгкая)`).join(', ') }
     })
-    await call(host, 'host_action', {
-      type: 'add_characteristic',
-      payload: { playerId: guestId, key: 'phobia', random: true }
-    })
-    await call(host, 'host_action', {
-      type: 'add_characteristic',
-      payload: { playerId: guestId, key: 'phobia', random: true }
-    })
-    await waitForView(room, guestSocket, (v) => (v.me.character?.hobby?.split(', ').length ?? 0) >= 2, 'гость 2 хобби')
-    await waitForView(room, guestSocket, (v) => (v.me.character?.phobia?.split(', ').length ?? 0) >= 2, 'гость 2 фобии')
-
-    // генерация пака может дать больше двух слотов; приводим гостя к ровно 2/2
-    const slotCount = (key) =>
-      String(view(room, guestSocket).me.character[key] || '')
-        .split(', ')
-        .filter(Boolean).length
-    for (const key of ['hobby', 'phobia']) {
-      while (slotCount(key) > 2) {
-        const values = String(view(room, guestSocket).me.character[key]).split(', ').filter(Boolean)
-        const value = values[values.length - 1]
-        await call(host, 'host_action', {
-          type: 'remove_characteristic_value',
-          payload: { playerId: guestId, key, value }
-        })
-        await waitForView(
-          room,
-          guestSocket,
-          (v) =>
-            !String(v.me.character[key] || '')
-              .split(', ')
-              .includes(value),
-          `лишнее ${key} убрано`
-        )
-      }
-    }
+    await waitForView(
+      room,
+      guestSocket,
+      (v) => String(v.me.character?.phobia || '') === phobiaNames.map((n) => `${n} (лёгкая)`).join(', '),
+      'гость 2 фобии'
+    )
 
     const hobbyPool = new Set(mini.hobbies.map((h) => h.name))
     const phobiaPool = new Set(mini.phobias.map((p) => p.name))
@@ -1942,14 +1919,16 @@ async function testMiniE2e(room) {
       return [...pool].filter((n) => !taken.has(n))
     }
 
-    // остальным добиваем random: true до состояния, когда свободных имён остаётся ровно 2
+    // остальным добиваем явными значениями до состояния, когда свободных имён остаётся ровно 2
     for (const key of ['hobby', 'phobia']) {
+      const level = key === 'hobby' ? 'Новичок' : 'лёгкая'
       let tries = 0
       while ((await freeNames(key)).length > 2 && tries++ < 300) {
+        const free = (await freeNames(key))[0]
         const target = others[(tries - 1) % others.length]
         await call(host, 'host_action', {
           type: 'add_characteristic',
-          payload: { playerId: target.id, key, random: true }
+          payload: { playerId: target.id, key, value: `${free} (${level})` }
         })
         await sleep(40)
       }
@@ -1980,18 +1959,30 @@ async function testMiniE2e(room) {
     }
 
     for (let round = 0; round < 2; round++) {
+      const beforeHobby = String(view(room, guestSocket).me.character?.hobby || '')
       await call(host, 'host_action', {
         type: 'randomize_characteristic',
         payload: { playerId: guestId, key: 'hobby' }
       })
-      await waitForView(room, guestSocket, (v) => typeof v.me.character?.hobby === 'string', 'randomize hobby')
+      await waitForView(
+        room,
+        guestSocket,
+        (v) => String(v.me.character?.hobby || '') !== beforeHobby,
+        'randomize hobby'
+      )
       assert((await checkUniqueness('hobby')) === 2, 'хобби слотов после рандомизации')
 
+      const beforePhobia = String(view(room, guestSocket).me.character?.phobia || '')
       await call(host, 'host_action', {
         type: 'randomize_characteristic',
         payload: { playerId: guestId, key: 'phobia' }
       })
-      await waitForView(room, guestSocket, (v) => typeof v.me.character?.phobia === 'string', 'randomize phobia')
+      await waitForView(
+        room,
+        guestSocket,
+        (v) => String(v.me.character?.phobia || '') !== beforePhobia,
+        'randomize phobia'
+      )
       assert((await checkUniqueness('phobia')) === 2, 'фобии слотов после рандомизации')
     }
     console.log('  ok: рандомизация хобби/фобии уникальна между слотами и игроками (mini)')

@@ -5,11 +5,19 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
-const SERVER = 'http://localhost:4000'
-const CLIENT = process.argv[2] || 'http://localhost:4000'
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
-const CDP_PORT = 9336
+const SERVER = process.env.BUNKER_SERVER_URL || 'http://localhost:4000'
+const CLIENT = process.env.BUNKER_CLIENT_URL || process.argv[2] || 'http://localhost:4000'
+const BROWSER = process.env.BUNKER_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const HEADLESS = process.env.BUNKER_HEADLESS || 'old'
+const CDP_PORT = Number(process.env.BUNKER_CDP_PORT || 9336)
 const PROFILE = path.join(os.tmpdir(), 'bunker-cdp-profile-round2')
+
+if (typeof WebSocket === 'undefined') {
+  process.stderr.write(
+    'браузерный тест требует Node 22+ (глобальный WebSocket); текущая версия: ' + process.version + '\n'
+  )
+  process.exit(1)
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -68,9 +76,9 @@ async function main() {
 
   fs.rmSync(PROFILE, { recursive: true, force: true })
   const edge = spawn(
-    EDGE,
+    BROWSER,
     [
-      '--headless=old',
+      `--headless=${HEADLESS}`,
       `--remote-debugging-port=${CDP_PORT}`,
       `--user-data-dir=${PROFILE}`,
       '--no-sandbox',
@@ -117,6 +125,25 @@ async function main() {
   await send('Runtime.enable')
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
 
+  const CLIENT_ORIGIN = new URL(CLIENT).origin
+  await waitFor(
+    'app document ready',
+    async () => {
+      const d = await evalJs(
+        `(() => ({ origin: location.origin, path: location.pathname, ready: document.readyState }))()`
+      )
+      return Boolean(
+        d && d.origin === CLIENT_ORIGIN && String(d.path).includes(`/play/${code}`) && d.ready !== 'loading'
+      )
+    },
+    20000
+  )
+
+  const probe = await evalJs(
+    `(() => { try { localStorage.getItem('x'); return { href: location.href, origin: location.origin, readyState: document.readyState, ls: 'ok' } } catch (e) { return { href: location.href, origin: location.origin, readyState: document.readyState, ls: e.name } } })()`
+  )
+  console.log('doc probe:', JSON.stringify(probe))
+
   const bodyText = () => evalJs('document.body.innerText')
   const clickButton = async (text) =>
     evalJs(`(() => {
@@ -127,14 +154,26 @@ async function main() {
     return 'clicked'
   })()`)
 
-  const setSession = (name, token, isHost) =>
-    evalJs(`(() => {
+  const setSession = async (name, token, isHost) => {
+    await evalJs(`(() => {
     localStorage.setItem('bunker_lobby_name', ${JSON.stringify(name)});
     localStorage.removeItem('bunker_host_${code}');
     localStorage.setItem('bunker_${isHost ? 'host' : 'player'}_${code}', ${JSON.stringify(token)});
-    location.href = '/play/${code}?g=' + Date.now();
+    location.href = ${JSON.stringify(CLIENT)} + '/play/${code}?g=' + Date.now();
     return 'ok'
   })()`)
+    await waitForDoc(`/play/${code}`, 'doc after setSession')
+  }
+
+  const waitForDoc = (pathPart, label) =>
+    waitFor(
+      label,
+      async () => {
+        const d = await evalJs(`(() => ({ o: location.origin, p: location.pathname, r: document.readyState }))()`)
+        return Boolean(d && d.o === CLIENT_ORIGIN && String(d.p).includes(pathPart) && d.r !== 'loading')
+      },
+      20000
+    )
 
   const guestRowInfo = () =>
     evalJs(`(() => {
@@ -271,8 +310,9 @@ async function main() {
 
   // Host initial UI
   await evalJs(
-    `localStorage.setItem('bunker_lobby_name','BrowserHost');localStorage.setItem('bunker_host_${code}','${hostToken}');location.href='/play/${code}';'ok'`
+    `localStorage.setItem('bunker_lobby_name','BrowserHost');localStorage.setItem('bunker_host_${code}','${hostToken}');location.href=${JSON.stringify(CLIENT)}+'/play/${code}';'ok'`
   )
+  await waitForDoc(`/play/${code}`, 'doc after host init')
   await waitFor('play UI', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
   await sleep(1500)
 
@@ -1437,7 +1477,10 @@ async function main() {
   }
 
   // Host panel (/host/:code): eliminated player shows only "Вернуть", not "Исключить"
-  await evalJs(`localStorage.setItem('bunker_lobby_name','BrowserHost');location.href='/host/${code}';'ok'`)
+  await evalJs(
+    `localStorage.setItem('bunker_lobby_name','BrowserHost');location.href=${JSON.stringify(CLIENT)}+'/host/${code}';'ok'`
+  )
+  await waitForDoc(`/host/${code}`, 'doc after host panel')
   await sleep(2000)
   await waitFor(
     'host panel post-finish',
@@ -1457,6 +1500,35 @@ async function main() {
   assert(!/Исключить/.test(bp1Buttons), 'eliminated BP1 still shows Исключить: ' + bp1Buttons)
   assert(/Вернуть/.test(bp1Buttons), 'eliminated BP1 missing Вернуть: ' + bp1Buttons)
   console.log('  ok: eliminated player shows only Вернуть, not Исключить')
+
+  // Host error banner: visible, dismissible by ×, auto-hides after 8s
+  await clickButton('Голосование')
+  await waitFor('vote tab rendered', async () => /Начать голосование/.test(await bodyText()), 3000)
+  await clickButton('Начать голосование')
+  await waitFor(
+    'banner after rejected start_voting',
+    async () => Boolean(await evalJs(`!!document.querySelector('[role="alert"]')`)),
+    5000
+  )
+  const bannerVisible = await evalJs(`!!document.querySelector('[role="alert"]')`)
+  assert(bannerVisible, 'error banner with role=alert visible after rejected start_voting')
+  const bannerText = await evalJs(`document.querySelector('[role="alert"]')?.innerText || ''`)
+  assert(bannerText.length > 0, 'error banner has text: ' + JSON.stringify(bannerText))
+  await evalJs(`document.querySelector('[role="alert"] button[aria-label="Закрыть"]')?.click()`)
+  await sleep(400)
+  assert(!(await evalJs(`!!document.querySelector('[role="alert"]')`)), 'banner hidden after × click')
+  console.log('  ok: error banner visible, dismissible by ×')
+
+  // Auto-hide: 8s timer clears the banner without interaction
+  await clickButton('Начать голосование')
+  await waitFor(
+    'banner reappears for auto-hide',
+    async () => Boolean(await evalJs(`!!document.querySelector('[role="alert"]')`)),
+    3000
+  )
+  await sleep(9000)
+  assert(!(await evalJs(`!!document.querySelector('[role="alert"]')`)), 'banner auto-hides after ~8s')
+  console.log('  ok: error banner auto-hides after 8s')
 
   // Guest sees finished state and no final link
   await setSession('BP1', guests[0].token, false)
@@ -1628,7 +1700,7 @@ async function main() {
       localStorage.setItem('bunker_lobby_name', ${JSON.stringify(name)});
       localStorage.removeItem('bunker_host_${mcode}');
       localStorage.setItem('bunker_${isHost ? 'host' : 'player'}_${mcode}', ${JSON.stringify(token)});
-      location.href = '/play/${mcode}?g=' + Date.now();
+       location.href = ${JSON.stringify(CLIENT)} + '/play/${mcode}?g=' + Date.now();
       return 'ok'
     })()`)
 
@@ -1637,9 +1709,10 @@ async function main() {
       await evalJs(`(() => {
         localStorage.setItem('bunker_lobby_name','MiniHost');
         localStorage.setItem('bunker_host_${mcode}','${mhostToken}');
-        location.href = '/lobby/${mcode}?g=' + Date.now();
+        location.href = ${JSON.stringify(CLIENT)} + '/lobby/${mcode}?g=' + Date.now();
         return 'ok'
       })()`)
+      await waitForDoc(`/lobby/${mcode}`, 'doc after mini lobby')
       await waitFor('lobby render', async () => /Лобби/.test(await bodyText()), 10000)
       await waitFor(
         'открыть список паков',
@@ -1733,6 +1806,92 @@ async function main() {
       const noDemo = await evalJs(`(() => !document.querySelector('[data-testid="pack-tag-demo"]'))`)
       assert(noDemo, 'при base бейджа demo нет')
       console.log('  ok: при base нет бейджа demo')
+
+      // лобби: минимум игроков и селектор пака в панели «Настройки партии»; нет катаклизма
+      const panel = await evalJs(`(() => {
+        const h = [...document.querySelectorAll('h2')].find((el) => el.textContent.trim() === 'Настройки партии')
+        if (!h) return null
+        return h.closest('.panel') ? h.closest('.panel').outerHTML : null
+      })()`)
+      assert(panel, 'панель «Настройки партии» найдена')
+      assert(/Минимум игроков/.test(panel), 'в панели есть «Минимум игроков»')
+      assert(/Пак контента/.test(panel), 'в панели есть «Пак контента»')
+      assert(/pack-select/.test(panel), 'в панели есть селектор пака')
+      assert(!/Катаклизм/.test(panel), 'в панели нет строки «Катаклизм»')
+      assert(!/Подсказка/.test(panel), 'в панели нет строки «Подсказка»')
+      assert(!/случайный · обновится при реванше/.test(panel), 'текст «случайный · обновится при реванше» не показан')
+      assert(!(await bodyText()).includes('Ожидание минимума'), 'в лобби нет текста «Ожидание минимума» из шапки')
+      console.log('  ok: минимум и селектор пака в панели; катаклизм/подсказка удалены')
+
+      // выбран mini -> demo-подсказка видна, при base -> исчезает (слот фиксированной высоты)
+      const slotHeight = () =>
+        evalJs(
+          `(() => { const s = document.querySelector('[data-testid="pack-demo-slot"]'); return s ? s.getBoundingClientRect().height : -1 })()`
+        )
+      const hintVisible = () => evalJs(`(!!document.querySelector('[data-testid="pack-demo-hint"]'))`)
+      await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
+      await waitFor(
+        'packId=mini for hint',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'mini')
+        },
+        5000
+      )
+      const hMini = await slotHeight()
+      assert(await hintVisible(), 'при mini demo-подсказка видна в панели')
+      await call(mhost, 'update_settings', { settings: { packId: 'base' } })
+      await waitFor(
+        'packId=base for hint',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'base')
+        },
+        5000
+      )
+      assert(!(await hintVisible()), 'при base demo-подсказка исчезает')
+      const hBase = await slotHeight()
+      assert(Math.abs(hMini - hBase) < 1, `высота слота подсказки стабильна: mini=${hMini} base=${hBase}`)
+      console.log('  ok: demo-подсказка появляется/исчезает, слот не прыгает')
+
+      // фиксированная ширина триггера и отсутствие горизонтального скролла списка
+      const widthOf = () =>
+        evalJs(
+          `(() => { const t = document.querySelector('[data-testid="pack-select"]'); return t ? t.getBoundingClientRect().width : -1 })()`
+        )
+      await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
+      await waitFor(
+        'packId=mini for width',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'mini')
+        },
+        5000
+      )
+      await evalJs(
+        `(() => { const t = document.querySelector('[data-testid="pack-select"]'); if (t && !document.querySelector('[data-testid^="pack-option-"]')) t.click() })()`
+      )
+      const wMini = await widthOf()
+      await call(mhost, 'update_settings', { settings: { packId: 'base' } })
+      await waitFor(
+        'packId=base for width2',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'base')
+        },
+        5000
+      )
+      const wBase = await widthOf()
+      assert(Math.abs(wMini - wBase) <= 1, `ширина триггера одинакова: mini=${wMini} base=${wBase}`)
+      const scroll = await evalJs(`(() => {
+        const list = document.querySelector('[data-testid^="pack-option-"]')
+        if (!list) return null
+        const box = list.closest('.absolute')
+        return box ? { sw: box.scrollWidth, cw: box.clientWidth } : null
+      })()`)
+      assert(scroll, 'открыт список паков')
+      assert(scroll.sw <= scroll.cw, `нет горизонтального скролла: scrollWidth=${scroll.sw} clientWidth=${scroll.cw}`)
+      console.log(`  ok: ширина триггера постоянна (mini=${wMini} base=${wBase}), скролл списка нет`)
     }
     await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
     await waitFor(
@@ -1901,7 +2060,11 @@ async function main() {
   process.exit(0)
 }
 
-main().catch((e) => {
+main().catch(async (e) => {
+  try {
+    const list = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`).then((r) => r.json())
+    console.error('CDP targets:', JSON.stringify(list.map((t) => ({ type: t.type, url: t.url }))))
+  } catch {}
   console.error('BROWSER_E2E_FAIL:', e.message)
   process.exit(1)
 })

@@ -56,18 +56,16 @@ export default function PackSelect({ packs, value, onChange, disabled }: PackSel
     }
   }, [])
 
-  const demoHint = selected?.tags?.includes('demo')
-
   return (
-    <div className="relative inline-block">
+    <div className="relative inline-block w-56">
       <button
         ref={triggerRef}
         data-testid="pack-select"
         onClick={() => (disabled ? false : setOpen(!open))}
-        className="flex items-center gap-2 bg-[#0b0f14] border border-slate-700 rounded text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+        className="flex items-center gap-2 w-full px-2 py-1 bg-[#0b0f14] border border-slate-700 rounded text-xs text-slate-200 focus:outline-none focus:border-acid-500"
         disabled={disabled}
       >
-        <span data-testid="pack-selected-name" className="truncate max-w-[140px]">
+        <span data-testid="pack-selected-name" className="flex-1 min-w-0 truncate">
           {selected?.name ?? value}
         </span>
         {(selected?.tags ?? []).map((tag) => (
@@ -75,12 +73,12 @@ export default function PackSelect({ packs, value, onChange, disabled }: PackSel
             {tag}
           </span>
         ))}
-        <span className="text-slate-500">▾</span>
+        <span className="shrink-0 text-slate-500">▾</span>
       </button>
       {open && !disabled && (
         <div
           ref={listRef}
-          className="absolute z-20 mt-1 w-full rounded border border-slate-700 bg-[#0b0f14] text-slate-200 text-xs max-h-48 overflow-y-auto shadow-lg"
+          className="absolute z-20 mt-1 w-full rounded border border-slate-700 bg-[#0b0f14] text-slate-200 text-xs max-h-48 overflow-y-auto overflow-x-hidden shadow-lg"
         >
           {packs.map((p) => {
             const isSelected = p.id === value
@@ -88,15 +86,17 @@ export default function PackSelect({ packs, value, onChange, disabled }: PackSel
               <div
                 key={p.id}
                 data-testid={`pack-option-${p.id}`}
-                className={`flex items-center justify-between px-2 py-1.5 cursor-pointer ${isSelected ? 'bg-acid-500/10' : 'hover:bg-slate-800/50'}`}
+                className={`flex items-center justify-between gap-2 px-2 py-1.5 cursor-pointer ${isSelected ? 'bg-acid-500/10' : 'hover:bg-slate-800/50'}`}
                 onMouseDown={(e) => {
                   e.preventDefault()
                 }}
                 onClick={() => handleSelect(p.id)}
               >
-                <span data-testid={`pack-name-${p.id}`}>{p.name}</span>
+                <span data-testid={`pack-name-${p.id}`} className="flex-1 min-w-0 truncate">
+                  {p.name}
+                </span>
                 {(p.tags ?? []).map((tag) => (
-                  <span key={tag} data-testid={`pack-tag-${tag}`} className={tagClass(tag)}>
+                  <span key={tag} data-testid={`pack-tag-${tag}`} className={`shrink-0 ${tagClass(tag)}`}>
                     {tag}
                   </span>
                 ))}
@@ -104,11 +104,6 @@ export default function PackSelect({ packs, value, onChange, disabled }: PackSel
             )
           })}
         </div>
-      )}
-      {demoHint && (
-        <p data-testid="pack-demo-hint" className="mt-1 text-xs text-slate-500">
-          Демо-пак: маленькие пулы — случайные значения могут закончиться
-        </p>
       )}
     </div>
   )

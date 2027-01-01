@@ -62,7 +62,7 @@
 | `getPack(id)` | вернуть пак, бросает `Error('Пак не найден')` при неизвестном id |
 | `hasPack(id)` | проверить наличие |
 | `listPacks()` | все зарегистрированные паки (с контентом) |
-| `listPackManifests()` | манифесты: `id`, `name`, `version`, `counts` — без массивов контента |
+| `listPackManifests()` | манифесты: `id`, `name`, `version`, `counts`, `tags` — без массивов контента. `counts` содержит `professions`, `hobbies`, `diagnoses`, `phobias`, `traits`, `specialCards`, `catastrophes`, `bunkerLocations` |
 | `registerPack(pack)` | зарегистрировать с валидацией |
 
 Реестр засеивается `base` и `mini` при загрузке модуля. Оба участвуют в селекторе лобби.
