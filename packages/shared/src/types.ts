@@ -147,6 +147,7 @@ export interface Room {
   hostToken: string
   players: Map<string, Player>
   seats: number
+  seatsOverride?: number | null
   catastrophe: Catastrophe
   bunker: Bunker
   settings: RoomSettings
@@ -209,6 +210,7 @@ export interface PlayerView {
   me: PlayerViewSelf
   players: PlayerViewOther[]
   seats: number
+  seatsOverride: number | null
   catastrophe: Catastrophe
   bunker: Bunker
   settings: RoomSettings

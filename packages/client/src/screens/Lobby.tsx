@@ -13,9 +13,14 @@ function LobbyView({ view }: { view: PlayerView }) {
   const players = [...view.players, view.me]
   const allAlive = players.filter((p) => p.status === 'alive')
   const online = allAlive.filter((p) => !p.offline)
-  const seatsPreview = allAlive.length >= 4 ? seatsFor(allAlive.length) : null
+  const seatsPreview =
+    view.seatsOverride != null ? view.seatsOverride : allAlive.length >= 4 ? seatsFor(allAlive.length) : null
   const [minPlayers, setMinPlayers] = useState(view.settings.minPlayers)
   const [packId, setPackId] = useState(view.settings.packId)
+  const [seatsDraft, setSeatsDraft] = useState(view.seatsOverride != null ? String(view.seatsOverride) : '')
+  useEffect(() => {
+    setSeatsDraft(view.seatsOverride != null ? String(view.seatsOverride) : '')
+  }, [view.seatsOverride])
   const [packManifests, setPackManifests] = useState<PackManifest[]>([])
   const selectedManifest = packManifests.find((m) => m.id === packId) ?? null
 
@@ -101,6 +106,14 @@ function LobbyView({ view }: { view: PlayerView }) {
     })
   }
 
+  const commitSeats = (raw: string) => {
+    const trimmed = raw.trim()
+    const value = trimmed === '' ? null : Number(trimmed)
+    socket.emit('host_action', { type: 'set_seats', payload: { value } }, (res: any) => {
+      if (!res?.ok) setError(res?.error || 'Ошибка')
+    })
+  }
+
   return (
     <div className="min-h-screen p-4 bg-[#0b0f14]">
       <div className="max-w-6xl mx-auto">
@@ -112,6 +125,7 @@ function LobbyView({ view }: { view: PlayerView }) {
               <span className="text-acid-400 font-bold mono">{online.length}</span>· Минимум:{' '}
               <span className="text-acid-400 font-bold mono">{minPlayers}</span>· Мест в бункере:{' '}
               <span className="text-acid-400 font-bold mono">{seatsPreview ?? '—'}</span>
+              {view.seatsOverride != null ? ' (вручную)' : ''}
             </p>
           </div>
         </div>
@@ -177,6 +191,42 @@ function LobbyView({ view }: { view: PlayerView }) {
                 ) : (
                   <span className="text-xs text-slate-500 mono">{minPlayers}</span>
                 )}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-slate-300">Мест в бункере</span>
+                  {isHost ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={2}
+                        max={allAlive.length}
+                        value={seatsDraft}
+                        placeholder="авто"
+                        onChange={(e) => setSeatsDraft(e.target.value)}
+                        onBlur={() => commitSeats(seatsDraft)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            commitSeats(seatsDraft)
+                          }
+                        }}
+                        className="w-16 px-2 py-1 bg-[#0b0f14] border border-slate-700 rounded text-acid-400 mono"
+                      />
+                      <button
+                        onClick={() => {
+                          socket.emit('host_action', { type: 'set_seats', payload: { value: null } }, (res: any) => {
+                            if (!res?.ok) setError(res?.error || 'Ошибка')
+                          })
+                          setSeatsDraft('')
+                        }}
+                        className="px-2 py-1 text-xs border border-slate-600 rounded text-slate-300"
+                      >
+                        Авто
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-500 mono">{view.seatsOverride ?? 'авто'}</span>
+                  )}
+                </div>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-slate-300">Пак контента</span>

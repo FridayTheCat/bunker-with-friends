@@ -262,7 +262,7 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
         room.votes.delete(player.id)
 
         const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive')
-        room.seats = seatsFor(alive.length)
+        room.seats = ge.seatsForRoom(room)
 
         rm.log(room, null, 'Игрок вышел из лобби', player.name)
 
@@ -355,6 +355,7 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
       try {
         const input = SaveNoteSchema.parse(data)
         ge.saveNote(cur.room, cur.player.id, input.playerId ?? null, input.note)
+        broadcastState(cur.room.code)
         if (cb) cb({ ok: true })
         io.to(cur.room.code).emit('note_saved', { playerId: cur.player.id })
       } catch (e: any) {
@@ -499,6 +500,8 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
           ge.resetVoteEffect(cur.room, cur.player.id, String(input.payload.voterId))
         } else if (input.type === 'set_support') {
           ge.setSupport(cur.room, cur.player.id, String(input.payload.playerId), Number(input.payload.value))
+        } else if (input.type === 'set_seats') {
+          ge.setSeats(cur.room, cur.player.id, input.payload.value === null ? null : Number(input.payload.value))
         } else if (input.type === 'private_peek') {
           const sourceId = String(input.payload.sourceId)
           const receiverId = String(input.payload.receiverId)

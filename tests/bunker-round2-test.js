@@ -31,7 +31,7 @@ const miniPack = {
 }
 shared.registerPack(miniPack)
 
-const URL = 'http://localhost:4000'
+const URL = process.env.BUNKER_SERVER_URL || 'http://localhost:4000'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function connect() {
@@ -385,6 +385,102 @@ async function startGame(room) {
   await ensurePlayers(room, hostView(room).settings.minPlayers)
   await call(room.host, 'start_game', {})
   await waitForView(room, room.host, (v) => v.started === true, 'start')
+}
+async function eliminateTo(room, target) {
+  while (aliveCount(room) > target) {
+    const v = hostView(room)
+    const victim = v.players.find((p) => p.status === 'alive' && !p.isHost)
+    assert(victim, 'есть живой гость для исключения')
+    await call(room.host, 'manual_eliminate', { playerId: victim.id })
+    await sleep(50)
+  }
+  return aliveCount(room)
+}
+async function testManualSeatsAndNotes() {
+  console.log('\n-- manual seats and notes --')
+  const shared = require('@bunker/shared')
+  const room = await createRoom(8, 7)
+  try {
+    await ensureLobby(room)
+    assert(hostView(room).seatsOverride === null, 'lobby starts with auto seats')
+
+    await call(room.host, 'host_action', { type: 'set_seats', payload: { value: 3 } })
+    await waitForView(room, room.host, (v) => v.seatsOverride === 3 && v.seats === 3, 'override 3 in lobby')
+    await startGame(room)
+    assert(hostView(room).seats === 3, 'override 3 survives start')
+
+    await ensureLobby(room)
+    assert(hostView(room).seatsOverride === null, 'reset clears override')
+    assert(hostView(room).seats === shared.seatsFor(aliveCount(room)), 'auto seats after reset')
+
+    const participantCount = 1 + hostView(room).players.length
+    await assertFail(
+      callRaw(room.host, 'host_action', { type: 'set_seats', payload: { value: 1 } }),
+      'value 1 rejected',
+      'Мест должно быть от 2'
+    )
+    await assertFail(
+      callRaw(room.host, 'host_action', { type: 'set_seats', payload: { value: participantCount + 1 } }),
+      'value above participants rejected',
+      'Мест должно быть от 2'
+    )
+    await assertFail(
+      callRaw(room.host, 'host_action', { type: 'set_seats', payload: { value: 2.5 } }),
+      'non-integer rejected',
+      'целым'
+    )
+    await call(room.host, 'host_action', { type: 'set_seats', payload: { value: null } })
+    await waitForView(
+      room,
+      room.host,
+      (v) => v.seatsOverride === null && v.seats === shared.seatsFor(aliveCount(room)),
+      'null override clears'
+    )
+
+    await call(room.host, 'host_action', { type: 'set_seats', payload: { value: 2 } })
+    await waitForView(room, room.host, (v) => v.seatsOverride === 2 && v.seats === 2, 'override 2')
+    await startGame(room)
+
+    const guestEntries = [...room.sockets.entries()].filter(([s]) => s !== room.host)
+    const guestA = guestEntries[0][0]
+    const guestB = guestEntries[1][0]
+    const note = `ТЕКСТ_${Date.now()}_${Math.floor(Math.random() * 1e6)}`
+    await call(guestA, 'save_note', { note })
+    await waitForView(room, guestA, (v) => v.me.notes === note, 'guest own note')
+    assert(hostView(room).players.find((p) => p.id === id(room, guestA))?.notes === note, 'host sees guest note')
+    assert(
+      view(room, guestB).players.find((p) => p.id === id(room, guestA))?.notes === '',
+      'other guest sees empty note'
+    )
+
+    await assertFail(
+      callRaw(guestA, 'host_action', { type: 'set_seats', payload: { value: 3 } }),
+      'non-host set_seats rejected',
+      'Только ведущий'
+    )
+
+    assert((await eliminateTo(room, 3)) === 3, 'alive is 3 before finish')
+    await assertFail(callRaw(room.host, 'finish_game', {}), 'finish blocked at alive 3 with seats 2', 'Финал доступен')
+    await eliminateTo(room, 2)
+    await call(room.host, 'finish_game', {})
+    await waitForView(room, room.host, (v) => v.finished === true, 'finish ok at alive 2')
+    await assertFail(
+      callRaw(room.host, 'host_action', { type: 'set_seats', payload: { value: 3 } }),
+      'host set_seats rejected after finish',
+      'Игра завершена'
+    )
+
+    await call(room.host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(room, room.host, (v) => !v.started && !v.finished, 'reset after finish')
+    assert(hostView(room).seatsOverride === null, 'reset clears override')
+    assert(hostView(room).seats === shared.seatsFor(aliveCount(room)), 'reset auto seats')
+
+    await startGame(room)
+    assert(hostView(room).seats === shared.seatsFor(aliveCount(room)), 'restart uses auto seats')
+    console.log('  ok: manual seats bounds, override survival, finish gate, reset/restart, guest notes')
+  } finally {
+    for (const [s] of room.sockets) if (s.connected) s.disconnect()
+  }
 }
 
 async function testPayloadLeaks(room) {
@@ -2082,6 +2178,8 @@ async function main() {
     await testPackDelivery(room)
 
     await testMiniE2e(room)
+
+    await testManualSeatsAndNotes()
 
     // ---------- закрытие комнаты ----------
     const closed = new Map()

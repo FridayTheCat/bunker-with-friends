@@ -2312,6 +2312,227 @@ async function main() {
     console.log('  ok: mini-пак кейсы пройдены')
   }
 
+  const seatsHost = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
+  const seatStates = new Map()
+  seatsHost.on('state', (s) => seatStates.set(seatsHost, s.view))
+  const screated = await call(seatsHost, 'join', { code: '', name: 'SeatsHost' })
+  const scode = screated.code
+  const stoken = screated.token
+  await call(seatsHost, 'update_settings', { settings: { minPlayers: 12 } })
+  const sguests = []
+  for (let i = 1; i <= 11; i++) {
+    const s = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
+    s.on('state', (v) => seatStates.set(s, v.view))
+    const r = await call(s, 'join', { code: scode, name: `SP${i}` })
+    sguests.push({ socket: s, token: r.token, name: `SP${i}` })
+  }
+  console.log(`seats room=${scode} players=12`)
+
+  const setSessionRoom = async (name, token, isHost, roomCode) => {
+    await evalJs(`(() => {
+      localStorage.setItem('bunker_lobby_name', ${JSON.stringify(name)});
+      localStorage.removeItem('bunker_host_${roomCode}');
+      localStorage.setItem('bunker_${isHost ? 'host' : 'player'}_${roomCode}', ${JSON.stringify(token)});
+      location.href = ${JSON.stringify(CLIENT)} + '/lobby/${roomCode}?g=' + Date.now();
+      return 'ok'
+    })()`)
+    await waitForDoc(`/lobby/${roomCode}`, 'doc after setSessionRoom')
+  }
+
+  const setSessionPlayRoom = async (name, token, roomCode) => {
+    await evalJs(`(() => {
+      localStorage.setItem('bunker_lobby_name', ${JSON.stringify(name)});
+      localStorage.removeItem('bunker_host_${roomCode}');
+      localStorage.setItem('bunker_player_${roomCode}', ${JSON.stringify(token)});
+      location.href = ${JSON.stringify(CLIENT)} + '/play/${roomCode}?g=' + Date.now();
+      return 'ok'
+    })()`)
+    await waitForDoc(`/play/${roomCode}`, 'doc after setSessionPlayRoom')
+  }
+
+  const seatsInput = () =>
+    evalJs(`(() => {
+      const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
+      const input = auto?.parentElement?.querySelector('input[type="number"]')
+      return input ? { value: input.value, disabled: input.disabled } : null
+    })()`)
+
+  const focusSeatsInput = () =>
+    evalJs(`(() => {
+      const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
+      const input = auto?.parentElement?.querySelector('input[type="number"]')
+      if (!input) return 'noinput'
+      input.focus()
+      input.select()
+      return 'focused'
+    })()`)
+
+  const setSeatsText = async (text) => {
+    assert((await focusSeatsInput()) === 'focused', 'seat input focused')
+    await send('Input.insertText', { text })
+  }
+
+  const appendSeatsText = async (text) => {
+    await evalJs(`(() => {
+      const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
+      const input = auto?.parentElement?.querySelector('input[type="number"]')
+      input.focus()
+      return 'focused'
+    })()`)
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'End',
+      windowsVirtualKeyCode: 0x23,
+      nativeVirtualKeyCode: 0x23
+    })
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'End',
+      windowsVirtualKeyCode: 0x23,
+      nativeVirtualKeyCode: 0x23
+    })
+    await send('Input.insertText', { text })
+  }
+
+  const seatsLine = () =>
+    evalJs(`(() => {
+      const p = [...document.querySelectorAll('p')].find((el) => el.textContent.includes('Мест в бункере:'))
+      return p ? p.textContent : null
+    })()`)
+
+  await setSessionRoom('SeatsHost', stoken, true, scode)
+  await waitFor('seats lobby render', async () => /Лобби/.test(await bodyText()), 10000)
+  await waitFor('seats input render', async () => Boolean(await seatsInput()), 5000)
+
+  const beforeLine = await seatsLine()
+  assert(beforeLine && !beforeLine.includes('(вручную)'), 'lobby starts in auto mode: ' + JSON.stringify(beforeLine))
+
+  await setSeatsText('1')
+  assert((await seatsInput()).value === '1', 'DOM value after typing 1: ' + JSON.stringify((await seatsInput()).value))
+  await appendSeatsText('2')
+  assert(
+    (await seatsInput()).value === '12',
+    'DOM value after typing 12 without blur: ' + JSON.stringify((await seatsInput()).value)
+  )
+  await evalJs(`(() => {
+    const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
+    auto?.parentElement?.querySelector('input[type="number"]')?.blur()
+    return 'blurred'
+  })()`)
+  await waitFor(
+    'override 12 after blur',
+    () => {
+      const v = seatStates.get(seatsHost)
+      return Boolean(v && v.seatsOverride === 12 && v.seats === 12)
+    },
+    5000
+  )
+  const afterLine = await seatsLine()
+  assert(afterLine?.includes('12 (вручную)'), 'preview shows 12 manual: ' + JSON.stringify(afterLine))
+  console.log('  ok: двузначный ввод 1 -> 2 без blur даёт DOM 12 и override 12')
+
+  await clickButton('Авто')
+  await waitFor(
+    'auto after manual',
+    () => {
+      const v = seatStates.get(seatsHost)
+      return Boolean(v && v.seatsOverride === null && v.seats === shared.seatsFor(12))
+    },
+    5000
+  )
+  await waitFor(
+    'auto DOM updated',
+    async () => {
+      const line = await seatsLine()
+      const inp = await seatsInput()
+      return Boolean(line && !line.includes('(вручную)') && inp?.value === '')
+    },
+    5000
+  )
+  await waitFor('auto input cleared', async () => (await seatsInput())?.value === '', 5000)
+  const autoLine = await seatsLine()
+  assert(autoLine && !autoLine.includes('(вручную)'), 'Авто removes manual marker: ' + JSON.stringify(autoLine))
+  console.log('  ok: Авто снимает override и приписку (вручную)')
+
+  await setSeatsText('12')
+  await evalJs(`(() => {
+    const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
+    auto?.parentElement?.querySelector('input[type="number"]')?.blur()
+    return 'blurred'
+  })()`)
+  await waitFor(
+    'override 12 after refill',
+    () => {
+      const v = seatStates.get(seatsHost)
+      return Boolean(v && v.seatsOverride === 12 && v.seats === 12)
+    },
+    5000
+  )
+  assert((await seatsLine())?.includes('12 (вручную)'), 'refill 12 shows manual marker')
+  console.log('  ok: заполнение 12 через ввод и blur даёт (вручную) и новый превью')
+
+  await call(seatsHost, 'start_game', {})
+  await waitFor(
+    'seats room started',
+    () => {
+      const v = seatStates.get(seatsHost)
+      return Boolean(v && v.started === true && v.finished === false)
+    },
+    5000
+  )
+
+  await setSessionPlayRoom('SP1', sguests[0].token, scode)
+  await waitFor('notes render', async () => /Ваши заметки/i.test(await bodyText()), 10000)
+  const guestNote = 'BROWSER_NOTE_' + Date.now() + '_' + Math.floor(Math.random() * 1e6)
+  assert(
+    (await evalJs(`(() => {
+    const t = [...document.querySelectorAll('textarea')].find((x) => {
+      const sec = x.closest('section')
+      return sec && sec.querySelector('h2')?.textContent.trim() === 'Ваши заметки'
+    })
+    if (!t) return 'notfound'
+    t.focus()
+    t.select()
+    return 'found'
+  })()`)) === 'found',
+    'notes textarea not found'
+  )
+  await send('Input.insertText', { text: guestNote })
+  await sleep(500)
+  const domNote = await evalJs(`(() => {
+    const t = [...document.querySelectorAll('textarea')].find((x) => {
+      const sec = x.closest('section')
+      return sec && sec.querySelector('h2')?.textContent.trim() === 'Ваши заметки'
+    })
+    return t ? t.value : null
+  })()`)
+  assert(domNote === guestNote, 'notes DOM value changed/lost: ' + JSON.stringify(domNote))
+  await setSessionPlayRoom('SP1', sguests[0].token, scode)
+  await waitFor('notes reload render', async () => /Ваши заметки/i.test(await bodyText()), 10000)
+  const savedNote = await evalJs(`(() => {
+    const t = [...document.querySelectorAll('textarea')].find((x) => {
+      const sec = x.closest('section')
+      return sec && sec.querySelector('h2')?.textContent.trim() === 'Ваши заметки'
+    })
+    return t ? t.value : null
+  })()`)
+  assert(savedNote === guestNote, 'note not persisted after reload: ' + JSON.stringify(savedNote))
+  console.log('  ok: заметки гостя сохраняются и восстанавливаются после перезагрузки')
+
+  await call(seatsHost, 'host_action', { type: 'set_seats', payload: { value: 12 } })
+  await call(seatsHost, 'finish_game', {})
+  await waitFor('seats room finished', () => seatStates.get(seatsHost)?.finished === true, 5000)
+  await call(seatsHost, 'host_action', { type: 'reset_to_lobby', payload: {} })
+  await waitFor(
+    'seats room lobby',
+    () => seatStates.get(seatsHost)?.started === false && seatStates.get(seatsHost)?.finished === false,
+    5000
+  )
+  await call(seatsHost, 'host_action', { type: 'close_room', payload: {} })
+  for (const g of sguests) g.socket.close()
+  seatsHost.close()
+  console.log('  ok: 12-player seats lobby and guest notes verified')
+
   ws.close()
   edge.kill()
   for (const g of guests) g.socket.close()

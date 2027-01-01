@@ -87,6 +87,10 @@ function PlayView({ view }: { view: PlayerView }) {
   const pack: Pack | null = useActivePack(view.code, view.settings.packId)
   const [error, setError] = useState('')
   const [hostOpen, setHostOpen] = useState(false)
+  const [noteDraft, setNoteDraft] = useState(view.me.notes)
+  useEffect(() => {
+    setNoteDraft(view.me.notes)
+  }, [view.code])
   useEffect(() => {
     if (!hostOpen) return
     const onKey = (e: KeyboardEvent) => {
@@ -924,8 +928,11 @@ function PlayView({ view }: { view: PlayerView }) {
           <h2 className="text-xs font-bold text-slate-400 uppercase mb-3">Ваши заметки</h2>
           <textarea
             className="w-full h-24 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 focus:outline-none focus:border-acid-500 text-xs"
-            value={me.notes}
-            onChange={(e) => socket.emit('save_note', { note: e.target.value })}
+            value={noteDraft}
+            onChange={(e) => {
+              setNoteDraft(e.target.value)
+              socket.emit('save_note', { note: e.target.value })
+            }}
           />
         </section>
       </main>

@@ -1,6 +1,6 @@
 const { io } = require('socket.io-client')
 
-const URL = 'http://localhost:4000'
+const URL = process.env.BUNKER_SERVER_URL || 'http://localhost:4000'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function connect() {

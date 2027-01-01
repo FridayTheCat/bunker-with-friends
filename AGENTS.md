@@ -97,6 +97,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - Приватность голосования проверяется и в `state` (hostOnly-фильтрация `voteCounts`/`pendingElimination` при `voting`, `voteTarget === null` у чужих), и в исходящих эвентах: цель голоса не транслируется никому во время активного голосования, отдельным `emit` или иначе.
 - Раскрытие/скрытие в любой момент; повтор уже раскрытого ключа запрещён.
 - Состав партии и `seats` считаются по всем `alive`, **включая оффлайн**.
+- **Места:** авто `seatsFor(alive)` или `Room.seatsOverride` (ведущий, 2..participantCount, целое). Override живёт до `reset_to_lobby`, не пересчитывается при выходе/кике и не клампится; финал сравнивает живых с override. `set_seats` — host_action, только ведущий, до финала; `null` возвращает авто. В лобби — локальный draft, commit на blur/Enter, «(вручную)»; пересчёт только через `seatsForRoom`.
 - Наблюдатель: `join` после `started`/`finished`, `character = null`, не голосует и не раскрывает; после `reset_to_lobby` становится `alive`.
 - `reset_to_lobby` только после `finished`; перегенерирует бункер и катастрофу **на сбросе**, первый старт использует текущие значения комнаты.
 - `leave_room` / `kick_from_lobby` / `close_room` только в лобби. Ведущий не может выйти — вместо этого `close_room`.
@@ -119,6 +120,8 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - Проверки способностей в mini-комнате делать с `getPack('mini')`, не с `BASE_PACK`.
 - Жетоны публичны, проверять видимость у всех: `me._supportToken`, записи чужих `players[]._supportToken`, `groupSupportToken` на верхнем уровне view.
 - Приватные события (`private_peek`) не в `state`; проверять отдельным слушателем на получателе и пустыми массивами у источника/наблюдателя. Browser-порядок: сначала `setSession(receiver)` и ожидание рендера, затем триггер отдельным host-сокетом; для UI-блока ведущего держать страницу в receiver-сессии, проверять только рендер блока, а доставку — сокетом.
+- `seats` пересчитывать только через `seatsForRoom` (не руками и не `seatsFor` при override).
+- Контролируемые инпуты с серверным коммитом на keystroke откатывают ввод (например, «1» < 2) — локальный draft + commit на blur/Enter; при ошибке не откатывать draft, синхронизировать по следующему успешному ответу.
 
 ## Проверка перед коммитом
 

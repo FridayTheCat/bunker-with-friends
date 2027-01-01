@@ -77,6 +77,14 @@ function packFor(room: Room): Pack {
 }
 
 export class GameEngine {
+  participantCount(room: Room): number {
+    return Array.from(room.players.values()).filter((p) => p.status !== 'spectator').length
+  }
+  seatsForRoom(room: Room): number {
+    if (room.seatsOverride != null) return room.seatsOverride
+    const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive').length
+    return seatsFor(alive)
+  }
   constructor(private rm: RoomManager) {}
 
   /* ---------------- lifecycle ---------------- */
@@ -117,7 +125,7 @@ export class GameEngine {
     room.speakingOrder = [host, ...alive.filter((p) => p.id !== hostId)].map((p) => p.id)
     room.playerOrder = shuffle(alive.map((p) => p.id))
     room.currentSpeakerIndex = 0
-    room.seats = seatsFor(alive.length)
+    room.seats = this.seatsForRoom(room)
     room.started = true
     room.finished = false
     room.voting = false
@@ -323,8 +331,8 @@ export class GameEngine {
     room.playerOrder = []
     room.currentSpeakerIndex = 0
 
-    const alive = players.filter((p) => p.status === 'alive')
-    room.seats = seatsFor(alive.length)
+    room.seatsOverride = null
+    room.seats = this.seatsForRoom(room)
 
     const pack = packFor(room)
     if (room.settings.catastropheId) {
@@ -352,9 +360,25 @@ export class GameEngine {
     room.votes.delete(playerId)
 
     const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive')
-    room.seats = seatsFor(alive.length)
+    room.seats = this.seatsForRoom(room)
 
     this.rm.log(room, hostId, 'Кикнут из лобби', `${p.name} (${playerId})`)
+  }
+
+  setSeats(room: Room, hostId: string, value: number | null): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
+    if (room.finished) throw new Error('Игра завершена')
+    if (value === null) {
+      room.seatsOverride = null
+    } else {
+      const v = Number(value)
+      if (!Number.isInteger(v)) throw new Error('Мест должно быть целым числом')
+      const max = this.participantCount(room)
+      if (v < 2 || v > max) throw new Error(`Мест должно быть от 2 до ${max}`)
+      room.seatsOverride = v
+    }
+    room.seats = this.seatsForRoom(room)
+    this.rm.log(room, hostId, 'Места изменены', `${value ?? 'авто'}`)
   }
 
   assertCanCloseRoom(room: Room, hostId: string): void {
@@ -1337,6 +1361,7 @@ export class GameEngine {
       },
       players: others,
       seats: room.seats,
+      seatsOverride: room.seatsOverride ?? null,
       catastrophe: room.catastrophe,
       bunker: room.bunker,
       settings: room.settings,
@@ -1378,6 +1403,7 @@ export class GameEngine {
       hostToken: room.hostToken,
       players,
       seats: room.seats,
+      seatsOverride: room.seatsOverride ?? null,
       catastrophe: room.catastrophe,
       bunker: room.bunker,
       settings: room.settings,
