@@ -4,7 +4,7 @@ export type EffectKind = 'manual' | 'inspect' | 'events' | 'rewrite'
 
 const LABELS: Record<EffectKind, string> = {
   manual: 'Применяется ведущим вручную',
-  inspect: 'Тайный просмотр — в разработке',
+  inspect: 'Тайный просмотр через панель ведущего',
   events: 'Требует механики событий — в разработке',
   rewrite: 'Текст будет переработан'
 }

@@ -625,6 +625,140 @@ async function testVoteEventPrivacy(room) {
   await waitForView(room, room.host, (v) => !v.voting, 'voting ended')
 }
 
+async function testPrivatePeek() {
+  console.log('\n-- private peek privacy and delivery --')
+  const room = await createRoom(6, 6)
+  const host = room.host
+  const alive = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+  assert(alive.length >= 4, 'нужно минимум четыре гостя')
+
+  const full = (await call(host, 'get_full_characters', {})).characters
+  const fullById = new Map(full.map((c) => [c.id, c.character]))
+  const hostHealth = hostView(room).me.character?.health ?? ''
+  const candidates = alive.filter((p) => {
+    const h = fullById.get(p.id)?.health
+    return h && h !== hostHealth
+  })
+  assert(candidates.length >= 2, 'есть гости с другим здоровьем')
+  const source = candidates[0]
+  const receiver = candidates.find((p) => p.id !== source.id)
+
+  const fullSource = fullById.get(source.id)
+  assert(fullSource, 'у источника есть полный персонаж')
+  const value = fullSource.health
+  assert(typeof value === 'string' && value.length > 0, 'health источника непустой')
+  const observer = alive.find((p) => p.id !== source.id && p.id !== receiver.id && fullById.get(p.id)?.health !== value)
+  assert(observer, 'есть наблюдатель с другим здоровьем')
+
+  const sourceSocket = await socketForPlayer(room, source.id)
+  const receiverSocket = await socketForPlayer(room, receiver.id)
+  const observerSocket = await socketForPlayer(room, observer.id)
+  const spectatorSocket = connect()
+  watch(spectatorSocket, room.states)
+  const spectator = await call(spectatorSocket, 'join', { code: room.code, name: 'Spec' })
+
+  const sourcePeeks = []
+  const observerPeeks = []
+  const receiverPeeks = []
+  sourceSocket.on('private_peek', (p) => sourcePeeks.push(p))
+  observerSocket.on('private_peek', (p) => observerPeeks.push(p))
+  receiverSocket.on('private_peek', (p) => receiverPeeks.push(p))
+
+  const sourceRevealedBefore = view(room, observerSocket).players.find((p) => p.id === source.id)?.revealed
+  const maskedBefore = view(room, observerSocket).players.find((p) => p.id === source.id)?.character?.health
+  assert(maskedBefore !== value, 'маскированная health не содержит полного значения')
+
+  const res = await call(host, 'host_action', {
+    type: 'private_peek',
+    payload: { sourceId: source.id, receiverId: receiver.id, key: 'health' }
+  })
+  assert(res.ok === true, 'private_peek принят ведущим: ' + JSON.stringify(res))
+
+  await waitFor(() => receiverPeeks.length === 1, 'receiver получил private_peek', 5000)
+  assert(receiverPeeks[0].value === value, 'receiver получил полное значение health')
+  assert(receiverPeeks[0].sourceName === source.name, 'receiver получил имя источника')
+  assert(receiverPeeks[0].key === 'health', 'receiver получил ключ')
+  assert(receiverPeeks[0].expiresAt > Date.now(), 'expiresAt в будущем')
+  assert(receiverPeeks[0].expiresAt <= Date.now() + 61_000, 'expiresAt в разумном TTL')
+
+  await waitForView(room, observerSocket, (v) => v.players.some((p) => p.id === source.id), 'observer view')
+  assert(sourcePeeks.length === 0, 'источник не получил private_peek')
+  assert(observerPeeks.length === 0, 'наблюдатель не получил private_peek')
+
+  const afterHost = hostView(room)
+  const hostSource = afterHost.players.find((p) => p.id === source.id)
+  assert(hostSource && hostSource.character?.health !== value, 'host view не содержит полного health источника')
+  assert(JSON.stringify(afterHost).includes(value) === false, 'host view JSON не содержит приватного значения')
+  const obsView = view(room, observerSocket)
+  const obsSource = obsView.players.find((p) => p.id === source.id)
+  assert(obsSource.character?.health !== value, 'guest view не содержит полного health источника')
+  assert(JSON.stringify(obsView).includes(value) === false, 'guest view JSON не содержит приватного значения')
+  assert(JSON.stringify(sourceRevealedBefore) === JSON.stringify(obsSource.revealed), 'revealed источника не изменился')
+
+  const peekLog = afterHost.log.filter((e) => e.action === 'Тайный просмотр')
+  assert(peekLog.length === 1, 'в журнале хоста одна запись «Тайный просмотр»')
+  assert(peekLog[0].details.includes(`${source.name} → ${receiver.name}: health`), 'журнал содержит факт передачи')
+  assert(!peekLog[0].details.includes(value), 'журнал не содержит приватного значения')
+  assert(peekLog[0].hostOnly === true, 'журнал hostOnly')
+  assert(
+    view(room, receiverSocket).log.filter((e) => e.action === 'Тайный просмотр').length === 0,
+    'у получателя нет записи в журнале'
+  )
+  assert(
+    view(room, sourceSocket).log.filter((e) => e.action === 'Тайный просмотр').length === 0,
+    'у источника нет записи в журнале'
+  )
+
+  await assertFail(
+    call(sourceSocket, 'host_action', {
+      type: 'private_peek',
+      payload: { sourceId: receiver.id, receiverId: observer.id, key: 'health' }
+    }),
+    'не-ведущий не может private_peek',
+    'Только ведущий'
+  )
+  await assertFail(
+    call(host, 'host_action', {
+      type: 'private_peek',
+      payload: { sourceId: receiver.id, receiverId: observer.id, key: 'nope' }
+    }),
+    'недопустимый ключ',
+    'Недопустимый ключ'
+  )
+  await assertFail(
+    call(host, 'host_action', {
+      type: 'private_peek',
+      payload: { sourceId: spectator.playerId, receiverId: receiver.id, key: 'health' }
+    }),
+    'спектатор как источник',
+    'Источник недоступен'
+  )
+  await assertFail(
+    call(host, 'host_action', {
+      type: 'private_peek',
+      payload: { sourceId: receiver.id, receiverId: receiver.id, key: 'health' }
+    }),
+    'источник и получатель совпадают',
+    'Выберите разных игроков'
+  )
+
+  await toFinish(room)
+  await waitForView(room, host, (v) => v.finished === true, 'finished')
+  await assertFail(
+    call(host, 'host_action', {
+      type: 'private_peek',
+      payload: { sourceId: source.id, receiverId: receiver.id, key: 'health' }
+    }),
+    'private_peek после finish',
+    'Игра не идёт'
+  )
+
+  for (const s of [host, sourceSocket, receiverSocket, observerSocket, spectatorSocket]) s.disconnect()
+  console.log(
+    '  ok: private_peek доставлен одному получателю, приватное значение не в state/журнале, негативы отклонены'
+  )
+}
+
 async function main() {
   const shared = require('@bunker/shared')
   const room = await createRoom(7, 6)
@@ -1942,6 +2076,8 @@ async function main() {
     await testPayloadLeaks(room)
 
     await testVoteEventPrivacy(room)
+
+    await testPrivatePeek()
 
     await testPackDelivery(room)
 

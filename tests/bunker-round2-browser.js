@@ -469,12 +469,13 @@ async function main() {
         const list = profs
           .map((e) => ({ e, ab: shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) }))
           .filter((x) => x.ab)
-        const pending = list.filter((x) => ['events', 'inspect'].includes(shared.EFFECTS[x.ab.effect]?.kind))
+        const pending = list.filter((x) => shared.EFFECTS[x.ab.effect]?.kind === 'events')
+        const inspectAbilities = list.filter((x) => shared.EFFECTS[x.ab.effect]?.kind === 'inspect')
         const manual = list.filter((x) => shared.EFFECTS[x.ab.effect]?.kind === 'manual')
         const nonEmpty = profs.filter(
           (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null
         ).length
-        return { g, list, pending, manual, nonEmpty }
+        return { g, list, pending, inspectAbilities, manual, nonEmpty }
       })
       .filter((x) => x.list.length > 0)
     assert(guestWithPending.length > 0, 'case1: нет гостя со способностями для проверки бейджа')
@@ -496,14 +497,22 @@ async function main() {
     )
     if (gp.pending.length > 0) {
       assert(gbadgeCount >= gp.pending.length, `case1: бейджей ${gbadgeCount}, ожидалось минимум ${gp.pending.length}`)
-      for (const x of gp.manual) {
-        assert(!gab.text.includes(x.ab.name + ' — пока как аргумент'), `case1: у ${x.ab.name} появился бейдж аргумента`)
-      }
     } else {
-      for (const x of gp.manual) {
-        assert(!gab.text.includes(x.ab.name + ' — пока как аргумент'), `case1: у ${x.ab.name} появился бейдж аргумента`)
-      }
       assert(!gab.text.includes('пока как аргумент'), 'case1: нет бейджей «пока как аргумент»')
+    }
+    assert(
+      !gab.text.includes('нужен тайный просмотр'),
+      'case1: у inspect-способности бейджа «нужен тайный просмотр» нет'
+    )
+    for (const x of gp.inspectAbilities) {
+      assert(gab.text.includes(x.ab.name), `case1: inspect-способность ${x.ab.name} видна у гостя`)
+      assert(
+        !gab.text.includes(x.ab.name + ' — нужен тайный просмотр'),
+        `case1: у inspect-способности ${x.ab.name} бейджа нет`
+      )
+    }
+    for (const x of gp.manual) {
+      assert(!gab.text.includes(x.ab.name + ' — пока как аргумент'), `case1: у ${x.ab.name} появился бейдж аргумента`)
     }
     const gcm = gab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
     assert(gcm, 'case1: счётчик гостя не найден')
@@ -1555,6 +1564,90 @@ async function main() {
       '  ok: case Z редактирование — нет краша на тайлах, рандомизация/установка/обмен применяются, флаги раскрытия остаются у игроков'
     )
   }
+
+  // ---------- private peek: доставка получателю и приватность ----------
+  const bp1 = guests[0]
+  const bp2 = guests[1]
+  const fullAll = (await call(host, 'get_full_characters', {})).characters
+  const fullBp1 = fullAll.find((c) => c.name === bp1.name)
+  assert(fullBp1, 'BP1 есть в полных характеристиках')
+  const bp1Health = fullBp1.character.health
+  const bp1PeekId = await getId(bp1)
+  const bp2PeekId = await getId(bp2)
+
+  await setSession(bp2.name, bp2.token, false)
+  await sleep(1200)
+  await waitFor('bp2 render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+
+  await call(host, 'host_action', {
+    type: 'private_peek',
+    payload: { sourceId: bp1PeekId, receiverId: bp2PeekId, key: 'health' }
+  })
+  const peek = await waitFor(
+    'private peek notice',
+    async () => {
+      return await evalJs(`(() => {
+      const n = document.querySelector('[data-testid="private-peek-notice"]')
+      if (!n) return null
+      const v = document.querySelector('[data-testid="private-peek-value"]')
+      return { text: n.innerText, value: v ? v.textContent : null }
+    })()`)
+    },
+    10000
+  )
+  assert(peek.value === bp1Health, 'browser: значение совпадает с полным health')
+  assert(peek.text.includes('BP1'), 'browser: в уведомлении имя источника')
+  assert(/ТАЙНЫЙ ПРОСМОТР/i.test(peek.text), 'browser: в уведомлении заголовок: ' + JSON.stringify(peek.text))
+  assert(/\d+\s*с/.test(peek.text), 'browser: есть обратный отсчёт')
+  console.log('  ok: browser: receiver видит полное health со счётчиком')
+
+  await setSession(bp1.name, bp1.token, false)
+  await sleep(1500)
+  await waitFor('bp1 render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+  const sourceNotice = await evalJs(`Boolean(document.querySelector('[data-testid="private-peek-notice"]'))`)
+  assert(sourceNotice === false, 'browser: источник не видит private_peek')
+  console.log('  ok: browser: источник не получает уведомление')
+
+  await setSession(bp2.name, bp2.token, false)
+  await sleep(1200)
+  await waitFor('bp2 rerender', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+  await call(host, 'host_action', {
+    type: 'private_peek',
+    payload: { sourceId: bp1PeekId, receiverId: bp2PeekId, key: 'health' }
+  })
+  await waitFor(
+    'second private peek notice',
+    async () => Boolean(await evalJs(`Boolean(document.querySelector('[data-testid="private-peek-notice"]'))`)),
+    10000
+  )
+  assert((await clickButton('Закрыть')) === 'clicked', 'browser: кнопка Закрыть найдена')
+  await waitFor(
+    'notice closed',
+    async () => !Boolean(await evalJs(`Boolean(document.querySelector('[data-testid="private-peek-notice"]'))`)),
+    5000
+  )
+  console.log('  ok: browser: Закрыть удаляет уведомление')
+
+  // UI-блок ведущего: рендерится и кнопка Показать есть; доставка проверена сокет-триггером
+  await setSession('BrowserHost', hostToken, true)
+  await sleep(1200)
+  await waitFor('host render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+  await openHostDrawer()
+  await ensureEditTab()
+  await sleep(900)
+  const block = await evalJs(`(() => {
+    const panels = [...document.querySelectorAll('div.panel')]
+    const p = panels.find((x) => {
+      const h3 = x.querySelector('h3')
+      return h3 && h3.textContent.trim() === 'Тайный просмотр'
+    })
+    if (!p) return null
+    const show = [...p.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Показать')
+    return Boolean(show)
+  })()`)
+  assert(block === true, 'browser: блок «Тайный просмотр» и кнопка Показать отрендерены')
+  console.log('  ok: browser: блок ведущего «Тайный просмотр» рендерится с кнопкой Показать')
+  await closeHostDrawer()
 
   // ---------- Case 6: ручной финал с отменой и блокировкой изменений ----------
   {

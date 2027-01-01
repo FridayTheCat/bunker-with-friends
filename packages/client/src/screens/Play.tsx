@@ -4,6 +4,7 @@ import { characterTextValue, experienceLabel, getProfessionAbility, getEffect } 
 import SessionGate from '../components/SessionGate'
 import { useSocket } from '../hooks/useSocket'
 import { useActivePack } from '../hooks/useActivePack'
+import PrivatePeekNotice from '../components/PrivatePeekNotice'
 import { HostPanel } from './Host'
 
 const keys: (keyof RevealedFlags)[] = [
@@ -34,8 +35,8 @@ const specialLabels: Record<string, string> = {
 function AbilityPendingBadge({ effectCode }: { effectCode?: string }) {
   const effect = effectCode ? getEffect(effectCode) : undefined
   if (!effect) return null
-  if (effect.kind !== 'inspect' && effect.kind !== 'events') return null
-  const text = effect.kind === 'inspect' ? 'нужен тайный просмотр' : 'пока как аргумент'
+  if (effect.kind !== 'events') return null
+  const text = 'пока как аргумент'
   return (
     <span
       data-testid="ability-pending-badge"
@@ -928,6 +929,7 @@ function PlayView({ view }: { view: PlayerView }) {
           />
         </section>
       </main>
+      <PrivatePeekNotice />
     </div>
   )
 }

@@ -149,6 +149,7 @@ export type ServerToClientEvents = {
   kicked: { reason: string }
   pack_data: PackDataInput
   pack_list: PackListInput
+  private_peek: { id: string; sourceName: string; key: string; value: string; expiresAt: number }
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {

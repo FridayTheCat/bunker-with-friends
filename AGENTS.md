@@ -89,7 +89,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 
 ### Новые поля контента и skills
 
-Все новые поля пака опциональны: `professions[].skills`, `abilities[].effect`, `poolEntry.skill`, `poolEntry.consumable`. Схема в `packs/schema.ts`, проверки в `packs/validate.ts` (известные id, дублей в `skills` нет, формат и наличие `effect` в словаре `EFFECT_IDS`). Словарь навыков — `packages/shared/src/skills.ts` (18 id, `SKILLS`/`SkillId`/`SKILL_IDS`/`getSkillName`), таксономия эффектов — `packages/shared/src/effects.ts` (45 кодов, `EFFECTS`/`EFFECT_IDS`/`getEffect`, виды `manual`/`inspect`/`events`/`rewrite`); добавление навыка или эффекта — правка кода, не JSON. `effect` — ключ/инструкция ведущему, не автоприменение; UI помечает `events`/`rewrite`/`inspect` бейджем «пока как аргумент»/«нужен тайный просмотр». Группы (б) «тайный просмотр», (в) очки/события и неизвестные коды ожидают механиков; разделение `events`/`rewrite` предварительное. Импорт данных — `scripts/import-fork-content.mjs` (не в сборке).
+Все новые поля пака опциональны: `professions[].skills`, `abilities[].effect`, `poolEntry.skill`, `poolEntry.consumable`. Схема в `packs/schema.ts`, проверки в `packs/validate.ts` (известные id, дублей в `skills` нет, формат и наличие `effect` в словаре `EFFECT_IDS`). Словарь навыков — `packages/shared/src/skills.ts` (18 id, `SKILLS`/`SkillId`/`SKILL_IDS`/`getSkillName`), таксономия эффектов — `packages/shared/src/effects.ts` (45 кодов, `EFFECTS`/`EFFECT_IDS`/`getEffect`, виды `manual`/`inspect`/`events`/`rewrite`); добавление навыка или эффекта — правка кода, не JSON. `effect` — ключ/инструкция ведущему, не автоприменение; UI помечает `events`/`rewrite` бейджем «пока как аргумент». `inspect` — рабочий тайный просмотр через панель ведущего, бейджа не имеет. Группы (б) «тайный просмотр», (в) очки/события и неизвестные коды ожидают механиков; разделение `events`/`rewrite` предварительное. Импорт данных — `scripts/import-fork-content.mjs` (не в сборке).
 
 ## Ключевые механики (не ломать)
 
@@ -105,6 +105,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - При обмене характеристикой флаг раскрытия остаётся **у игрока**; исключение — ключи `professionAbility:<entryId>` переезжают вместе с записью профессии.
 - Секретны только нераскрытые характеристики персонажей. Бункер и катаклизм публичны.
 - Жетоны поддержки публичны: `_supportToken` (0/1/2) и `groupSupportToken` видны в view всех игроков и в host view. `set_support` только ведущий, только при started && !finished; личный жетон с value>0 при уже имеющемся — ошибка, value=0 всегда разрешён; исключённый — ошибка; исключение и сброс до лобби обнуляют жетоны. Жетон сгорает при применении эффекта (механика ведущего, не авто).
+- Тайный просмотр (`private_peek`): только ведущий, `started && !finished`, `source.character !== null`, `receiver` существует, `sourceId !== receiverId`, `key ∈ REVEAL_KEYS`. Значение читается из `room.players` (не из маски) и отправляется отдельным событием только сокетам получателя; TTL 60 с, состояния в `Room`/снапшоте нет, `revealed` не ставится. Журнал — `hostOnly` факт без значения. Жетон поддержки = повторная передача.
 - Смена пака открепляет закреплённую катастрофу, если её id нет в новом паке.
 
 ## Грабли тестов
@@ -117,6 +118,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - `syncRevealed` принимает `Character | null` (наблюдатель).
 - Проверки способностей в mini-комнате делать с `getPack('mini')`, не с `BASE_PACK`.
 - Жетоны публичны, проверять видимость у всех: `me._supportToken`, записи чужих `players[]._supportToken`, `groupSupportToken` на верхнем уровне view.
+- Приватные события (`private_peek`) не в `state`; проверять отдельным слушателем на получателе и пустыми массивами у источника/наблюдателя. Browser-порядок: сначала `setSession(receiver)` и ожидание рендера, затем триггер отдельным host-сокетом; для UI-блока ведущего держать страницу в receiver-сессии, проверять только рендер блока, а доставку — сокетом.
 
 ## Проверка перед коммитом
 

@@ -9,7 +9,8 @@ import {
   HEALTHY_TEXT,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
-  HOBBY_LEVELS
+  HOBBY_LEVELS,
+  REVEAL_KEYS
 } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
 import SelectWithSearch from '../components/SelectWithSearch'
@@ -202,7 +203,8 @@ const getCard = (pack: Pack | null, id: string | null | undefined) =>
 function AbilityPendingBadge({ effectCode }: { effectCode?: string }) {
   const effect = effectCode ? getEffect(effectCode) : undefined
   if (!effect) return null
-  const text = effect.kind === 'inspect' ? 'нужен тайный просмотр' : 'пока как аргумент'
+  if (effect.kind !== 'events') return null
+  const text = 'пока как аргумент'
   return (
     <span
       data-testid="ability-pending-badge"
@@ -370,6 +372,10 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const [bunkerValue, setBunkerValue] = useState<string>('')
   const [removeTarget, setRemoveTarget] = useState<string | null>(null)
   const [removeKey, setRemoveKey] = useState<string>('trait')
+  const [peekSource, setPeekSource] = useState<string | null>(null)
+  const [peekKey, setPeekKey] = useState<string>('health')
+  const [peekReceiver, setPeekReceiver] = useState<string | null>(null)
+  const [peekSent, setPeekSent] = useState(false)
 
   useEffect(() => {
     if (!error) return
@@ -456,6 +462,19 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
       if (!res?.ok) setError(res?.error ?? 'Ошибка')
     })
   }
+
+  const sendPeek = () => {
+    if (!peekSource || !peekReceiver || peekSource === peekReceiver) return
+    hostOnly(() => {
+      emit('host_action', {
+        type: 'private_peek',
+        payload: { sourceId: peekSource, receiverId: peekReceiver, key: peekKey }
+      })
+      setPeekSent(true)
+    })
+  }
+
+  const peekPlayers = players.filter((p) => p.character !== null)
 
   const valueFor = (p: (typeof players)[number], key: keyof RevealedFlags) => {
     if (p.id === me.id) return charValue(pack, p.character, key as string)
@@ -1147,6 +1166,64 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                 >
                   Обменять
                 </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="panel p-4 space-y-3">
+            <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Тайный просмотр</h3>
+            <p className="text-[11px] text-slate-500">
+              Значение увидит только Игрок Б, временно. Жетон поддержки: повторите передачу для второго ключа и спишите
+              жетон.
+            </p>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-400">Игрок А (источник):</span>
+                {peekPlayers.map((p) => (
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${peekSource === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setPeekSource(p.id)}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-400">Характеристика:</span>
+                <select
+                  value={peekKey}
+                  onChange={(e) => setPeekKey(e.target.value)}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
+                  {REVEAL_KEYS.map((k) => (
+                    <option key={k} value={k}>
+                      {labels[k] ?? k}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-400">Игрок Б (получатель):</span>
+                {peekPlayers.map((p) => (
+                  <button
+                    key={p.id}
+                    className={`px-2 py-1 rounded text-xs border ${peekReceiver === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                    onClick={() => setPeekReceiver(p.id)}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                  disabled={!peekSource || !peekReceiver || peekSource === peekReceiver}
+                  onClick={sendPeek}
+                >
+                  Показать
+                </button>
+                {peekSent && <span className="text-[11px] text-acid-400">Отправлено</span>}
               </div>
             </div>
           </div>

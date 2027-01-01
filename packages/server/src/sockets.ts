@@ -21,7 +21,10 @@ import {
   CloseRoomSchema,
   seatsFor,
   DEFAULT_SETTINGS,
+  characterTextValue,
+  BASE_PACK,
   getPack,
+  REVEAL_KEYS,
   listPackManifests
 } from '@bunker/shared'
 import { RoomManager } from './room'
@@ -32,6 +35,8 @@ interface SocketInfo {
   playerId: string
   isHost: boolean
 }
+
+const PEEK_TTL_MS = 60_000
 
 export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void {
   const sockets = new Map<string, SocketInfo>()
@@ -494,6 +499,31 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
           ge.resetVoteEffect(cur.room, cur.player.id, String(input.payload.voterId))
         } else if (input.type === 'set_support') {
           ge.setSupport(cur.room, cur.player.id, String(input.payload.playerId), Number(input.payload.value))
+        } else if (input.type === 'private_peek') {
+          const sourceId = String(input.payload.sourceId)
+          const receiverId = String(input.payload.receiverId)
+          const key = String(input.payload.key)
+          const room = cur.room
+          if (!room.started || room.finished) throw new Error('Игра не идёт')
+          // host check
+          if (!cur.info.isHost) throw new Error('Только ведущий')
+          if (!REVEAL_KEYS.includes(key as any)) throw new Error('Недопустимый ключ')
+          if (sourceId === receiverId) throw new Error('Выберите разных игроков')
+          const source = room.players.get(sourceId)
+          const receiver = room.players.get(receiverId)
+          if (!source || source.character === null) throw new Error('Источник недоступен')
+          if (!receiver) throw new Error('Получатель недоступен')
+          const pack = room.settings.packId ? getPack(room.settings.packId) : null
+          const usedPack = pack ?? BASE_PACK
+          const value = source.character ? characterTextValue(source.character as any, key, usedPack) : ''
+          const expiresAt = Date.now() + PEEK_TTL_MS
+          for (const [sid, info] of sockets) {
+            if (info.roomCode !== room.code || info.playerId !== receiverId) continue
+            const sock = io.sockets.sockets.get(sid)
+            if (sock)
+              sock.emit('private_peek', { id: crypto.randomUUID(), sourceName: source.name, key, value, expiresAt })
+          }
+          rm.log(room, cur.player.id, 'Тайный просмотр', `${source.name} → ${receiver.name}: ${key}`, true)
         } else if (input.type === 'remove_characteristic_value') {
           ge.removeCharacteristicValue(
             cur.room,
