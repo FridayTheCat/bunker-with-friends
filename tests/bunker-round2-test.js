@@ -1131,6 +1131,101 @@ async function main() {
     console.log('  ok: vote_ban не блокирует раскрытие, только голосование')
   }
 
+  // НОВОЕ: set_support — жетоны поддержки и общий жетон
+  {
+    await callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: ids.p1, value: 1 } })
+    await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p1)?._supportToken === 1, 'p1 token 1')
+    await waitForView(room, p1, (v) => v.me._supportToken === 1, 'p1 sees own token')
+    await waitForView(room, p2, (v) => v.players.find((p) => p.id === ids.p1)?._supportToken === 1, 'p2 sees p1 token')
+    assert(view(room, p1).me._supportToken === 1, 'p1 me token 1')
+    assert(view(room, p2).players.find((p) => p.id === ids.p1)?._supportToken === 1, 'p2 sees p1 token')
+
+    await callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: ids.p5, value: 2 } })
+    await waitForView(room, host, (v) => v.players.find((p) => p.id === ids.p5)?._supportToken === 2, 'p5 token 2')
+    await waitForView(room, p5, (v) => v.me._supportToken === 2, 'p5 sees own token 2')
+    await waitForView(
+      room,
+      p6,
+      (v) => v.players.find((p) => p.id === ids.p5)?._supportToken === 2,
+      'p6 sees p5 token 2'
+    )
+    assert(view(room, host).players.find((p) => p.id === ids.p5)?._supportToken === 2, 'host sees p5 token 2')
+
+    await assertFail(
+      callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: ids.p1, value: 2 } }),
+      'p1 already has token',
+      'У игрока уже есть жетон поддержки'
+    )
+
+    await callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: ids.p1, value: 0 } })
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.find((p) => p.id === ids.p1)?._supportToken === 0,
+      'p1 token cleared'
+    )
+    await waitForView(room, p1, (v) => v.me._supportToken === 0, 'p1 sees own token cleared')
+
+    await callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: 'group', value: 1 } })
+    await waitForView(room, host, (v) => v.groupSupportToken === true, 'group token active')
+    await waitForView(room, p6, (v) => v.groupSupportToken === true, 'p6 sees group token')
+    await callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: 'group', value: 0 } })
+    await waitForView(room, host, (v) => v.groupSupportToken === false, 'group token cleared')
+
+    await assertFail(
+      callRaw(p1, 'host_action', { type: 'set_support', payload: { playerId: ids.p5, value: 1 } }),
+      'non-host cannot set support',
+      'Только ведущий'
+    )
+    assert(view(room, p1).me._supportToken === 0, 'p1 token still 0 after non-host attempt')
+
+    await call(host, 'manual_eliminate', { playerId: ids.p6 })
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.find((p) => p.id === ids.p6)?._supportToken === 0,
+      'p6 token burned on eliminate'
+    )
+    await assertFail(
+      callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: ids.p6, value: 1 } }),
+      'eliminated cannot receive token',
+      'Игрок исключён'
+    )
+
+    assert(view(room, host).players.find((p) => p.id === ids.p2)?.status === 'eliminated', 'p2 eliminated')
+    console.log('  ok: set_support personal/group tokens, duplicate guard, elimination burn')
+  }
+
+  // НОВОЕ: set_support — очистка личных и общего жетонов при reset_to_lobby и повторном старте
+  {
+    await callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: ids.p1, value: 1 } })
+    await callRaw(host, 'host_action', { type: 'set_support', payload: { playerId: 'group', value: 1 } })
+    await waitForView(
+      room,
+      host,
+      (v) => v.players.find((p) => p.id === ids.p1)?._supportToken === 1 && v.groupSupportToken === true,
+      'tokens before reset'
+    )
+
+    await toFinish(room)
+    await call(host, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitForView(room, host, (v) => !v.started && !v.finished, 'reset to lobby')
+    assert(hostView(room).groupSupportToken === false, 'group token falsy after reset')
+    assert(
+      hostView(room).players.every((p) => !p._supportToken),
+      'personal tokens falsy after reset'
+    )
+
+    await startGame(room)
+    await waitForView(room, host, (v) => v.started === true, 'restart')
+    assert(hostView(room).groupSupportToken === false, 'group token falsy after restart')
+    assert(
+      hostView(room).players.every((p) => !p._supportToken),
+      'personal tokens falsy after restart'
+    )
+    console.log('  ok: set_support tokens cleared on reset_to_lobby and stay empty after restart')
+  }
+
   // НОВОЕ: edit_bunker — числовые поля только числами, нечисловой ввод отвергается
   {
     const b0 = view(room, host).bunker

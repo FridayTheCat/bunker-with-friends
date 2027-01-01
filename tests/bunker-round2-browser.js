@@ -468,14 +468,16 @@ async function main() {
         const profs = v?.me?.character?.professions || []
         const list = profs
           .map((e) => ({ e, ab: shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) }))
-          .filter((x) => x.ab && ['events', 'rewrite'].includes(shared.EFFECTS[x.ab.effect]?.kind))
+          .filter((x) => x.ab)
+        const pending = list.filter((x) => ['events', 'inspect'].includes(shared.EFFECTS[x.ab.effect]?.kind))
+        const manual = list.filter((x) => shared.EFFECTS[x.ab.effect]?.kind === 'manual')
         const nonEmpty = profs.filter(
           (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null
         ).length
-        return { g, list, nonEmpty }
+        return { g, list, pending, manual, nonEmpty }
       })
       .filter((x) => x.list.length > 0)
-    assert(guestWithPending.length > 0, 'case1: нет гостя с способностью events/rewrite для проверки бейджа')
+    assert(guestWithPending.length > 0, 'case1: нет гостя со способностями для проверки бейджа')
     const gp = guestWithPending[0]
     await setSession(gp.g.name, gp.g.token, false)
     await sleep(1200)
@@ -488,11 +490,21 @@ async function main() {
       5000
     )
     const gab = await abilitiesBlock()
-    assert(gab.text.includes(gp.list[0].ab.name), 'case1: способность events/rewrite видна у гостя')
+    assert(gab.text.includes(gp.list[0].ab.name), 'case1: способность видна у гостя')
     const gbadgeCount = await evalJs(
       `(() => document.querySelectorAll('[data-testid="ability-pending-badge"]').length)()`
     )
-    assert(gbadgeCount >= gp.list.length, `case1: бейджей ${gbadgeCount}, ожидалось минимум ${gp.list.length}`)
+    if (gp.pending.length > 0) {
+      assert(gbadgeCount >= gp.pending.length, `case1: бейджей ${gbadgeCount}, ожидалось минимум ${gp.pending.length}`)
+      for (const x of gp.manual) {
+        assert(!gab.text.includes(x.ab.name + ' — пока как аргумент'), `case1: у ${x.ab.name} появился бейдж аргумента`)
+      }
+    } else {
+      for (const x of gp.manual) {
+        assert(!gab.text.includes(x.ab.name + ' — пока как аргумент'), `case1: у ${x.ab.name} появился бейдж аргумента`)
+      }
+      assert(!gab.text.includes('пока как аргумент'), 'case1: нет бейджей «пока как аргумент»')
+    }
     const gcm = gab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
     assert(gcm, 'case1: счётчик гостя не найден')
     assert(Number(gcm[2]) === 2 + gp.nonEmpty, `case1: знаменатель гостя ${gcm[2]} !== 2+${gp.nonEmpty}`)
@@ -501,6 +513,131 @@ async function main() {
     console.log(
       '  ok: case 1 «Ваши возможности»: обе спецкарты без раскрытия, M = 2 + непустых способностей, бейджи механик показаны'
     )
+  }
+
+  // ---------- Case 1b: бейдж поддержки и общий жетон в UI гостя ----------
+  // ---------- Case 1b: UI-клики блока «Поддержка» ----------
+  const ensureVoteTab = async () => {
+    await openHostDrawer()
+    for (let i = 0; i < 10; i++) {
+      await clickButton('Редактирование')
+      await sleep(800)
+      if (/Поддержка/.test(await bodyText())) return true
+    }
+    return false
+  }
+
+  const supportUi = async (mode, opts = {}) =>
+    evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const section = panels.find((p) => {
+        const h = p.querySelector('h3')
+        return h && h.textContent.trim() === 'Поддержка'
+      })
+      if (!section) return 'notfound'
+      if (${JSON.stringify(mode)} === 'group') {
+        const b = [...section.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(opts.label)})
+        if (!b) return 'nobutton'
+        b.click()
+        return 'clicked'
+      }
+      const tile = [...section.querySelectorAll('button')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(opts.player)}))
+      if (!tile) return 'noplayer'
+      tile.click()
+      const sel = section.querySelector('select')
+      if (!sel) return 'nokey'
+      const opt = [...sel.options].find((o) => o.text.trim() === ${JSON.stringify(opts.action)})
+      if (!opt) return 'noaction'
+      sel.value = opt.value
+      sel.dispatchEvent(new Event('change', { bubbles: true }))
+      const apply = [...section.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Применить')
+      if (!apply) return 'noapply'
+      apply.click()
+      return 'clicked'
+    })()`)
+
+  {
+    const bp1Id = await getId(guests[0])
+    const bp1Name = guests[0].name
+
+    await ensureVoteTab()
+    assert(
+      (await supportUi('give', { player: bp1Name, action: 'Выдать жетон' })) === 'clicked',
+      'case1b: выдача жетона через UI не выполнена'
+    )
+    await waitFor(
+      'case1b host token 1 via UI',
+      () => hostStates.get(host)?.players.find((p) => p.id === bp1Id)?._supportToken === 1,
+      5000
+    )
+
+    await setSession(bp1Name, guests[0].token, false)
+    await sleep(1200)
+    await waitFor('case1b guest badge visible', async () => /поддержка/.test(await bodyText()), 5000)
+    assert(
+      (await evalJs(`document.querySelectorAll('[data-testid="support-badge"]').length`)) >= 1,
+      'case1b: бейдж поддержки не найден у гостя'
+    )
+
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await ensureVoteTab()
+    assert(
+      (await supportUi('reset', { player: bp1Name, action: 'Списать' })) === 'clicked',
+      'case1b: списание через UI не выполнено'
+    )
+    await waitFor(
+      'case1b host token 0 via UI',
+      () => hostStates.get(host)?.players.find((p) => p.id === bp1Id)?._supportToken === 0,
+      5000
+    )
+
+    await setSession(bp1Name, guests[0].token, false)
+    await sleep(1200)
+    await waitFor(
+      'case1b badge removed',
+      async () => (await evalJs(`document.querySelectorAll('[data-testid="support-badge"]').length`)) === 0,
+      5000
+    )
+
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await ensureVoteTab()
+    assert(
+      (await supportUi('group', { label: 'Выдать' })) === 'clicked',
+      'case1b: общий жетон выдача через UI не выполнена'
+    )
+    await waitFor('case1b group on via UI', () => hostStates.get(host)?.groupSupportToken === true, 5000)
+
+    await setSession(bp1Name, guests[0].token, false)
+    await sleep(1200)
+    await waitFor(
+      'case1b group support visible',
+      async () => /Общий жетон поддержки активен/.test(await bodyText()),
+      5000
+    )
+    assert(
+      await evalJs(`!!document.querySelector('[data-testid="group-support"]')`),
+      'case1b: group-support testid не найден'
+    )
+
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    await ensureVoteTab()
+    assert(
+      (await supportUi('group', { label: 'Списать' })) === 'clicked',
+      'case1b: общий жетон списание через UI не выполнено'
+    )
+    await waitFor('case1b group off via UI', () => hostStates.get(host)?.groupSupportToken === false, 5000)
+
+    await setSession(bp1Name, guests[0].token, false)
+    await sleep(1200)
+    await waitFor(
+      'case1b group support removed',
+      async () => !/Общий жетон поддержки активен/.test(await bodyText()),
+      5000
+    )
+    console.log('  ok: case 1b UI: выдача/списание жетона и общего жетона через панель ведущего')
   }
 
   // ---------- Case 2: пустая способность при стаже Стажёр ----------

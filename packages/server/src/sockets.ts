@@ -492,6 +492,8 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
           )
         } else if (input.type === 'vote_reset') {
           ge.resetVoteEffect(cur.room, cur.player.id, String(input.payload.voterId))
+        } else if (input.type === 'set_support') {
+          ge.setSupport(cur.room, cur.player.id, String(input.payload.playerId), Number(input.payload.value))
         } else if (input.type === 'remove_characteristic_value') {
           ge.removeCharacteristicValue(
             cur.room,

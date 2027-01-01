@@ -34,6 +34,7 @@ const specialLabels: Record<string, string> = {
 function AbilityPendingBadge({ effectCode }: { effectCode?: string }) {
   const effect = effectCode ? getEffect(effectCode) : undefined
   if (!effect) return null
+  if (effect.kind !== 'inspect' && effect.kind !== 'events') return null
   const text = effect.kind === 'inspect' ? 'нужен тайный просмотр' : 'пока как аргумент'
   return (
     <span
@@ -487,6 +488,11 @@ function PlayView({ view }: { view: PlayerView }) {
               <p className="text-xs text-slate-400">Еда: {view.bunker.foodNote}</p>
               <p className="text-xs text-slate-400">Содержимое: {view.bunker.contents.join(', ')}</p>
               <p className="text-xs text-slate-400">Возможности: {view.bunker.features.join(', ')}</p>
+              {view.groupSupportToken && (
+                <p data-testid="group-support" className="text-xs text-acid-400">
+                  Общий жетон поддержки активен
+                </p>
+              )}
             </section>
           </>
         )}
@@ -706,6 +712,14 @@ function PlayView({ view }: { view: PlayerView }) {
                             {voteEffect}
                           </span>
                         )}
+                        {(p._supportToken || 0) > 0 && (
+                          <span
+                            data-testid="support-badge"
+                            className="ml-1 px-1.5 py-0 rounded text-[10px] bg-acid-900/30 border border-acid-500/30 text-acid-400"
+                          >
+                            {(p._supportToken || 0) === 2 ? 'поддержка ×2' : 'поддержка'}
+                          </span>
+                        )}
                         <span
                           className={`mt-1 flex items-center gap-1 text-[10px] ${spectating || excluded ? 'text-slate-400' : 'text-acid-400'}`}
                         >
@@ -796,6 +810,14 @@ function PlayView({ view }: { view: PlayerView }) {
                             className={`ml-1 px-1.5 py-0 rounded text-[10px] ${voteEffect === 'запрет' ? 'bg-alarm-900/30 border border-alarm-500/30 text-alarm-400' : 'bg-acid-900/30 border border-acid-500/30 text-acid-400'}`}
                           >
                             {voteEffect}
+                          </span>
+                        )}
+                        {(p._supportToken || 0) > 0 && (
+                          <span
+                            data-testid="support-badge"
+                            className="ml-1 px-1.5 py-0 rounded text-[10px] bg-acid-900/30 border border-acid-500/30 text-acid-400"
+                          >
+                            {(p._supportToken || 0) === 2 ? 'поддержка ×2' : 'поддержка'}
                           </span>
                         )}
                         <span

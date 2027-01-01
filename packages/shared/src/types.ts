@@ -88,6 +88,7 @@ export interface Player {
   lastSeen: number
   _voteWeight?: number
   _voteBanned?: boolean
+  _supportToken?: number
 }
 
 export interface Catastrophe {
@@ -160,10 +161,12 @@ export interface Room {
   finished: boolean
   voting: boolean
   finalTally: VoteTally | null
+  groupSupportToken?: boolean
   preFinish?: {
     revealed: Record<string, RevealedFlags>
     voting: boolean
     finalTally: VoteTally | null
+    groupSupportToken?: boolean
   }
 }
 
@@ -182,6 +185,7 @@ export interface PlayerViewSelf {
   lastSeen: number
   _voteWeight?: number
   _voteBanned?: boolean
+  _supportToken?: number
 }
 
 export interface PlayerViewOther {
@@ -197,6 +201,7 @@ export interface PlayerViewOther {
   voteTarget: string | null
   _voteWeight?: number
   _voteBanned?: boolean
+  _supportToken?: number
 }
 
 export interface PlayerView {
@@ -221,6 +226,7 @@ export interface PlayerView {
   started: boolean
   finished: boolean
   voting: boolean
+  groupSupportToken?: boolean
 }
 
 export interface HostView extends Omit<Room, 'players'> {

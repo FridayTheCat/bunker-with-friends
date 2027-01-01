@@ -364,6 +364,8 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const [swapKey, setSwapKey] = useState<string>('profession')
   const [voteVoter, setVoteVoter] = useState<string | null>(null)
   const [voteAction, setVoteAction] = useState<'x2' | 'ban' | 'reset'>('x2')
+  const [supportPlayer, setSupportPlayer] = useState<string | null>(null)
+  const [supportAction, setSupportAction] = useState<'give' | 'give2' | 'reset'>('give')
   const [bunkerField, setBunkerField] = useState<string>('location')
   const [bunkerValue, setBunkerValue] = useState<string>('')
   const [removeTarget, setRemoveTarget] = useState<string | null>(null)
@@ -1333,7 +1335,90 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
           </div>
 
           <div className="panel p-4 space-y-3">
+            <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Поддержка</h3>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-400">Игрок:</span>
+                {alive.map((p) => {
+                  const token = p._supportToken || 0
+                  return (
+                    <button
+                      key={p.id}
+                      className={`px-2 py-1 rounded text-xs border ${supportPlayer === p.id ? 'bg-acid-500/20 border-acid-500 text-acid-300' : 'border-slate-800 text-slate-200 hover:border-slate-600'}`}
+                      onClick={() => setSupportPlayer(p.id)}
+                    >
+                      {p.name}
+                      {token > 0 && <span className="ml-1 text-[10px] text-acid-400">×{token}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">Действие:</span>
+                <select
+                  value={supportAction}
+                  onChange={(e) => setSupportAction(e.target.value as 'give' | 'give2' | 'reset')}
+                  className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
+                >
+                  <option value="give">Выдать жетон</option>
+                  <option value="give2">Выдать усиленный ×2</option>
+                  <option value="reset">Списать</option>
+                </select>
+                <button
+                  className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20 disabled:opacity-50"
+                  disabled={!supportPlayer}
+                  onClick={() =>
+                    hostOnly(() =>
+                      emit('host_action', {
+                        type: 'set_support',
+                        payload: {
+                          playerId: supportPlayer!,
+                          value: supportAction === 'give' ? 1 : supportAction === 'give2' ? 2 : 0
+                        }
+                      })
+                    )
+                  }
+                >
+                  Применить
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-400">Общий жетон:</span>
+                <button
+                  className="py-1 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+                  onClick={() =>
+                    hostOnly(() =>
+                      emit('host_action', { type: 'set_support', payload: { playerId: 'group', value: 1 } })
+                    )
+                  }
+                >
+                  Выдать
+                </button>
+                <button
+                  className="py-1 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
+                  onClick={() =>
+                    hostOnly(() =>
+                      emit('host_action', { type: 'set_support', payload: { playerId: 'group', value: 0 } })
+                    )
+                  }
+                >
+                  Списать
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Жетон усиливает следующий применённый эффект способности: +1 (×2: +2) ступень, цель или предмет — по
+                смыслу. Одноразовый, списывает ведущий. Личный расходуется раньше общего.
+              </p>
+            </div>
+          </div>
+
+          <div className="panel p-4 space-y-3">
             <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Бункер</h3>
+            {view.groupSupportToken && (
+              <p data-testid="group-support" className="text-xs text-acid-400 mb-2">
+                Общий жетон поддержки активен
+              </p>
+            )}
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400">Поле:</span>

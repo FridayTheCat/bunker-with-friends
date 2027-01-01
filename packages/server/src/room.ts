@@ -218,7 +218,8 @@ export class RoomManager {
           revealed: p.revealed,
           cardsUsed: p.cardsUsed,
           notes: p.notes,
-          lastSeen: p.lastSeen
+          lastSeen: p.lastSeen,
+          _supportToken: p._supportToken
         })),
         catastrophe: room.catastrophe,
         bunker: room.bunker,
@@ -227,7 +228,8 @@ export class RoomManager {
         packVersion: getPack(room.settings.packId)?.version ?? null,
         votes: Array.from(room.votes.entries()),
         log: room.log,
-        lastActivity: room.lastActivity
+        lastActivity: room.lastActivity,
+        groupSupportToken: room.groupSupportToken
       }
     }
     fs.writeFileSync(path.join(SNAPSHOT_DIR, 'rooms.json'), JSON.stringify(data, null, 2))

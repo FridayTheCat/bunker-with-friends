@@ -226,6 +226,7 @@ export class GameEngine {
     if (p.status === 'spectator') throw new Error('Наблюдателя нельзя исключить')
     if (p.status !== 'alive') throw new Error('Игрок уже исключён')
     p.status = 'eliminated'
+    p._supportToken = 0
     this.rm.log(room, hostId, 'Исключён', `${p.name} (${playerId})`)
 
     this.maybeAutoEndVoting(room, hostId)
@@ -307,6 +308,7 @@ export class GameEngine {
       p.notes = ''
       p._voteWeight = 1
       p._voteBanned = false
+      p._supportToken = 0
       p.status = 'alive'
     }
 
@@ -315,6 +317,7 @@ export class GameEngine {
     room.preFinish = undefined
     room.voting = false
     room.votes.clear()
+    room.groupSupportToken = false
     room.finalTally = null
     room.speakingOrder = []
     room.playerOrder = []
@@ -697,6 +700,31 @@ export class GameEngine {
     p._voteWeight = 1
     p._voteBanned = false
     this.rm.log(room, hostId, 'Сброс эффекта голосования', `${p.name}`)
+  }
+
+  setSupport(room: Room, hostId: string, playerId: string, value: number): void {
+    if (!this.isHost(room, hostId)) throw new Error('Только ведущий')
+    if (!room.started) throw new Error('Игра ещё не начата')
+    if (room.finished) throw new Error('Игра завершена')
+    if (playerId === 'group') {
+      if (value !== 0 && value !== 1) throw new Error('Неверное значение')
+      const newVal = value === 1
+      room.groupSupportToken = newVal
+      this.rm.log(room, hostId, newVal ? 'Общий жетон выдан' : 'Общий жетон списан', newVal ? 'активен' : '')
+      return
+    }
+    const p = room.players.get(playerId)
+    if (!p) throw new Error('Игрок не найден')
+    if (p.status !== 'alive') throw new Error('Игрок исключён')
+    if (value === 0) {
+      p._supportToken = 0
+      this.rm.log(room, hostId, 'Поддержка списана', `${p.name}`)
+      return
+    }
+    if (value !== 1 && value !== 2) throw new Error('Неверное значение')
+    if ((p._supportToken || 0) > 0) throw new Error('У игрока уже есть жетон поддержки')
+    p._supportToken = value
+    this.rm.log(room, hostId, 'Поддержка выдана', `${p.name} (${value})`)
   }
 
   removeCharacteristicValue(room: Room, hostId: string, playerId: string, key: string, valueToRemove: string): void {
@@ -1120,9 +1148,10 @@ export class GameEngine {
       room.votes.set(voterId, targetId)
       voter.voteTarget = targetId
     }
-    const details = room.voting
-      ? `${voter.name} (${targetId ? 'задан' : 'сброшен'})`
-      : `${voter.name} → ${targetId ?? '—'}`
+    const revealTarget = !room.voting && !!room.finalTally
+    const details = revealTarget
+      ? `${voter.name} → ${targetId ?? '—'}`
+      : `${voter.name} (${targetId ? 'задан' : 'сброшен'})`
     this.rm.log(room, hostId, 'Голос установлен ведущим', details)
   }
 
@@ -1282,7 +1311,8 @@ export class GameEngine {
         notes: me.isHost ? p.notes : '',
         voteTarget: room.voting ? null : p.voteTarget,
         _voteWeight: p._voteWeight,
-        _voteBanned: p._voteBanned
+        _voteBanned: p._voteBanned,
+        _supportToken: p._supportToken
       })
     }
 
@@ -1302,7 +1332,8 @@ export class GameEngine {
         notes: me.notes,
         lastSeen: me.lastSeen,
         _voteWeight: me._voteWeight,
-        _voteBanned: me._voteBanned
+        _voteBanned: me._voteBanned,
+        _supportToken: me._supportToken
       },
       players: others,
       seats: room.seats,
@@ -1322,7 +1353,8 @@ export class GameEngine {
       log,
       started: room.started,
       finished: room.finished,
-      voting: room.voting
+      voting: room.voting,
+      groupSupportToken: room.groupSupportToken
     }
   }
 

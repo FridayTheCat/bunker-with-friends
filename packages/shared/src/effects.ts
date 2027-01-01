@@ -1,5 +1,5 @@
 // Таксономия эффектов способностей.
-// Разделение events/rewrite предварительное, уточняется после ревизии текстов; manual/inspect финальные.
+// rewrite пуст после ревизии очков; events/inspect прежние. manual/inspect финальные.
 export type EffectKind = 'manual' | 'inspect' | 'events' | 'rewrite'
 
 const LABELS: Record<EffectKind, string> = {
@@ -28,19 +28,21 @@ const MANUAL = [
   'mentor',
   'train',
   'therapy',
-  'relief'
+  'relief',
+  'coach',
+  'help',
+  'master',
+  'rally',
+  'inspire',
+  'improvise',
+  'unity'
 ] as const
 const INSPECT = ['inspect', 'inspectFact', 'investigate', 'readFear', 'inspectBag'] as const
-const REWRITE = ['improvise', 'unity'] as const
+const REWRITE = [] as const
 const EVENTS = [
-  'master',
-  'coach',
   'peek',
   'rescue',
-  'help',
-  'rally',
   'choose',
-  'inspire',
   'predictFood',
   'peekType',
   'diagnose',
