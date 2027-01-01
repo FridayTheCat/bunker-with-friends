@@ -33,7 +33,11 @@
 | `npm run test:socket` | socket e2e |
 | `npm run test:browser` | browser e2e (headless Edge через CDP). Конфигурируется через env: BUNKER_BROWSER, BUNKER_HEADLESS, BUNKER_CDP_PORT, BUNKER_SERVER_URL, BUNKER_CLIENT_URL |
 
-`test:socket` и `test:browser` ожидают **запущенный сервер** на `http://localhost:4000`. Локально сервер можно не поднимать вручную: `node scripts/with-server.mjs test:smoke test:socket` поднимет собранный сервер на `PORT` (по умолчанию 4000), дождётся готовности, прогонит скрипты и погасит только свой процесс по PID. Для автономного прогона используйте свободный `PORT`: если на порту уже слушается другой сервер, скрипт дойдёт до готовности по нему и не тронет его. В CI тот же скрипт вызывается из workflow. Prettier запинена в `package.json` (`3.10.3`).
+`test:socket` и `test:browser` ожидают **запущенный сервер** на `http://localhost:4000`. Локально сервер можно не поднимать вручную: `node scripts/with-server.mjs test:smoke test:socket` поднимет собранный сервер на `PORT` (по умолчанию 4000), дождётся готовности, прогонит скрипты и погасит только свой процесс по PID. Для автономного прогона используйте свободный `PORT`: если на порту уже слушается другой сервер, скрипт дойдёт до готовности по нему и не тронет его. В CI тот же скрипт вызывается из workflow; оба e2e-job'а явно задают `BUNKER_SERVER_URL` и `BUNKER_CLIENT_URL` = `http://127.0.0.1:4000`, а логи уходят артефактами `server-ci-log-socket` и `server-ci-log-browser`. Prettier запинена в `package.json` (`3.10.3`).
+
+## Известные риски CI
+
+- `package-lock.json` сгенерирован на Windows: при `npm ci` на ubuntu возможна нехватка platform-specific optional-зависимостей `rollup`/`esbuild`. Если `static` падает с `Cannot find module '@rollup/rollup-linux-x64-gnu'` — это оно; чинить добавлением явной `optionalDependency` или перегенерацией лока, не отключением job'а.
 
 ## Как читать файлы (важно)
 
