@@ -1459,7 +1459,10 @@ async function main() {
   console.log('  ok: eliminated player shows only Вернуть, not Исключить')
 
   // Host error banner: visible, dismissible by ×, auto-hides after 8s
+  await clickButton('Голосование')
+  await waitFor('vote tab rendered', async () => /Начать голосование/.test(await bodyText()), 3000)
   await clickButton('Начать голосование')
+  await waitFor('banner after rejected start_voting', async () => Boolean(await evalJs(`!!document.querySelector('[role="alert"]')`)), 5000)
   const bannerVisible = await evalJs(`!!document.querySelector('[role="alert"]')`)
   assert(bannerVisible, 'error banner with role=alert visible after rejected start_voting')
   const bannerText = await evalJs(`document.querySelector('[role="alert"]')?.innerText || ''`)
@@ -1765,13 +1768,18 @@ async function main() {
       assert(!/Катаклизм/.test(panel), 'в панели нет строки «Катаклизм»')
       assert(!/Подсказка/.test(panel), 'в панели нет строки «Подсказка»')
       assert(!/случайный · обновится при реванше/.test(panel), 'текст «случайный · обновится при реванше» не показан')
-      assert(!document.body.innerText.includes('Ожидание минимума'), 'в лобби нет текста «Ожидание минимума» из шапки')
+      assert(!(await bodyText()).includes('Ожидание минимума'), 'в лобби нет текста «Ожидание минимума» из шапки')
       console.log('  ok: минимум и селектор пака в панели; катаклизм/подсказка удалены')
 
       // выбран mini -> demo-подсказка видна, при base -> исчезает (слот фиксированной высоты)
       const slotHeight = () =>
         evalJs(`(() => { const s = document.querySelector('[data-testid="pack-demo-slot"]'); return s ? s.getBoundingClientRect().height : -1 })()`)
       const hintVisible = () => evalJs(`(!!document.querySelector('[data-testid="pack-demo-hint"]'))`)
+      await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
+      await waitFor('packId=mini for hint', async () => {
+        const v = hostStates.get(mhost)
+        return Boolean(v && v.settings && v.settings.packId === 'mini')
+      }, 5000)
       const hMini = await slotHeight()
       assert(await hintVisible(), 'при mini demo-подсказка видна в панели')
       await call(mhost, 'update_settings', { settings: { packId: 'base' } })
