@@ -5,6 +5,7 @@ import {
   experienceLabel,
   parseHealthString,
   getProfessionAbility,
+  getEffect,
   HEALTHY_TEXT,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
@@ -198,6 +199,21 @@ const renderValueField = (
 const getCard = (pack: Pack | null, id: string | null | undefined) =>
   pack ? pack.specialCards.find((c) => c.id === id) : undefined
 
+function AbilityPendingBadge({ effectCode }: { effectCode?: string }) {
+  const effect = effectCode ? getEffect(effectCode) : undefined
+  if (!effect) return null
+  const text = effect.kind === 'inspect' ? 'нужен тайный просмотр' : 'пока как аргумент'
+  return (
+    <span
+      data-testid="ability-pending-badge"
+      title={effect.label}
+      className="text-[10px] text-slate-500 border border-slate-700 rounded px-1"
+    >
+      {text}
+    </span>
+  )
+}
+
 const renderPlayerAbilities = (pack: Pack | null, p: PlayerViewOther, isMe: boolean) => {
   const ch = p.character
   if (!ch) return null
@@ -251,6 +267,7 @@ const renderPlayerAbilities = (pack: Pack | null, p: PlayerViewOther, isMe: bool
         ) : (
           <div className="space-y-0.5">
             <div className={`text-xs font-bold ${muted}`}>{ability.name}</div>
+            <AbilityPendingBadge effectCode={(ability as any)?.effect as string | undefined} />
             <div className={`text-[10px] ${mutedDim} break-words`}>{ability.description}</div>
           </div>
         )}

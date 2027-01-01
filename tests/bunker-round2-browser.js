@@ -461,7 +461,46 @@ async function main() {
     const cm = ab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
     assert(cm, 'case1: счётчик «Раскрыто: X/M» не найден')
     assert(Number(cm[2]) === 2 + nonEmpty, `case1: знаменатель ${cm ? cm[2] : '?'} !== 2+${nonEmpty}`)
-    console.log('  ok: case 1 «Ваши возможности»: обе спецкарты без раскрытия, M = 2 + непустых способностей')
+    await waitFor('case1 guests characters', () => guests.every((g) => guestStates.get(g.socket)?.me?.character), 5000)
+    const guestWithPending = guests
+      .map((g) => {
+        const v = guestStates.get(g.socket)
+        const profs = v?.me?.character?.professions || []
+        const list = profs
+          .map((e) => ({ e, ab: shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) }))
+          .filter((x) => x.ab && ['events', 'rewrite'].includes(shared.EFFECTS[x.ab.effect]?.kind))
+        const nonEmpty = profs.filter(
+          (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null
+        ).length
+        return { g, list, nonEmpty }
+      })
+      .filter((x) => x.list.length > 0)
+    assert(guestWithPending.length > 0, 'case1: нет гостя с способностью events/rewrite для проверки бейджа')
+    const gp = guestWithPending[0]
+    await setSession(gp.g.name, gp.g.token, false)
+    await sleep(1200)
+    await waitFor(
+      'case1 guest pending abilities',
+      async () => {
+        const b = await abilitiesBlock()
+        return Boolean(b && b.text.includes(gp.list[0].ab.name))
+      },
+      5000
+    )
+    const gab = await abilitiesBlock()
+    assert(gab.text.includes(gp.list[0].ab.name), 'case1: способность events/rewrite видна у гостя')
+    const gbadgeCount = await evalJs(
+      `(() => document.querySelectorAll('[data-testid="ability-pending-badge"]').length)()`
+    )
+    assert(gbadgeCount >= gp.list.length, `case1: бейджей ${gbadgeCount}, ожидалось минимум ${gp.list.length}`)
+    const gcm = gab.text.match(/Раскрыто:\s*(\d+)\s*\/\s*(\d+)/)
+    assert(gcm, 'case1: счётчик гостя не найден')
+    assert(Number(gcm[2]) === 2 + gp.nonEmpty, `case1: знаменатель гостя ${gcm[2]} !== 2+${gp.nonEmpty}`)
+    await setSession('BrowserHost', hostToken, true)
+    await sleep(1200)
+    console.log(
+      '  ok: case 1 «Ваши возможности»: обе спецкарты без раскрытия, M = 2 + непустых способностей, бейджи механик показаны'
+    )
   }
 
   // ---------- Case 2: пустая способность при стаже Стажёр ----------

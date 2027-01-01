@@ -1,5 +1,6 @@
 import { packSchema, EFFECT_SLUG_RE, type Pack } from './schema'
 import { SKILL_IDS } from '../skills'
+import { EFFECT_IDS } from '../effects'
 
 type Section = {
   key: keyof Pack
@@ -138,6 +139,13 @@ export function validatePack(pack: unknown): ValidationError[] {
           section: 'professions',
           id: prof.id,
           message: `ability ${tier} effect "${effect}" is not a slug or camelCase id`
+        })
+      }
+      if (effect !== undefined && !EFFECT_IDS.has(effect)) {
+        errors.push({
+          section: 'professions',
+          id: prof.id,
+          message: `ability ${tier} unknown effect "${effect}"`
         })
       }
     }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { PlayerView, RevealedFlags, Pack } from '@bunker/shared/pure'
-import { characterTextValue, experienceLabel, getProfessionAbility } from '@bunker/shared/pure'
+import { characterTextValue, experienceLabel, getProfessionAbility, getEffect } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
 import { useSocket } from '../hooks/useSocket'
 import { useActivePack } from '../hooks/useActivePack'
@@ -29,6 +29,21 @@ const specialKeys: (keyof RevealedFlags)[] = ['specialCard', 'specialCard2']
 const specialLabels: Record<string, string> = {
   specialCard: 'Спец. возможность 1',
   specialCard2: 'Спец. возможность 2'
+}
+
+function AbilityPendingBadge({ effectCode }: { effectCode?: string }) {
+  const effect = effectCode ? getEffect(effectCode) : undefined
+  if (!effect) return null
+  const text = effect.kind === 'inspect' ? 'нужен тайный просмотр' : 'пока как аргумент'
+  return (
+    <span
+      data-testid="ability-pending-badge"
+      title={effect.label}
+      className="text-[10px] text-slate-500 border border-slate-700 rounded px-1"
+    >
+      {text}
+    </span>
+  )
 }
 
 const labels: Record<string, string> = {
@@ -603,6 +618,7 @@ function PlayView({ view }: { view: PlayerView }) {
                 const tierLabel = experienceLabel(entry.experienceMonths)
                 const ability = entry.ability ?? getProfessionAbility(entry.professionId, entry.experienceMonths, pack)
                 const isEmpty = ability === null
+                const effectCode = (ability as any)?.effect as string | undefined
                 return (
                   <div key={key} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
                     <div className="flex items-center justify-between mb-2">
@@ -629,6 +645,7 @@ function PlayView({ view }: { view: PlayerView }) {
                     ) : (
                       <div className="space-y-1">
                         <div className="text-sm font-semibold text-orange-400">{ability.name}</div>
+                        <AbilityPendingBadge effectCode={effectCode} />
                         <div className="text-xs text-slate-300 break-words">{ability.description}</div>
                       </div>
                     )}
@@ -862,6 +879,7 @@ function PlayView({ view }: { view: PlayerView }) {
                                 <div className={`text-xs font-bold ${excluded ? 'text-slate-600' : 'text-orange-400'}`}>
                                   {ability.name}
                                 </div>
+                                <AbilityPendingBadge effectCode={(ability as any)?.effect as string | undefined} />
                                 <div
                                   className={`text-[10px] ${excluded ? 'text-slate-500' : 'text-slate-300'} break-words`}
                                 >

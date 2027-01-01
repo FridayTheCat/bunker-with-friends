@@ -8,5 +8,6 @@ export * from './rules'
 export * from './professions'
 export * from './prompts'
 export * from './skills'
+export * from './effects'
 
 export const BASE_PACK_ID = 'base'

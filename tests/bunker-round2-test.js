@@ -118,6 +118,23 @@ async function testPacksApi() {
   }
   console.log('  ok: base профессии — реальные abilities, skills, effect')
 
+  const effectIds = shared.EFFECT_IDS
+  const effects = shared.EFFECTS
+  const abilityEntries = BASE_PACK.professions.flatMap((prof) =>
+    Object.entries(prof.abilities).map(([tier, ab]) => ({ prof, tier, ab }))
+  )
+  const unknownEffects = abilityEntries.filter(({ ab }) => !effectIds.has(ab.effect))
+  assert(unknownEffects.length === 0, 'base: все effect известны таксономии')
+  const counts = { manual: 0, inspect: 0, events: 0, rewrite: 0 }
+  for (const { ab } of abilityEntries) counts[effects[ab.effect].kind] += 1
+  const totalAbilities = abilityEntries.length
+  const totalCounts = Object.values(counts).reduce((n, c) => n + c, 0)
+  assert(totalCounts === totalAbilities, 'распределение по kind покрывает все способности')
+  console.log(
+    `  распределение по kind: manual=${counts.manual}, inspect=${counts.inspect}, events=${counts.events}, rewrite=${counts.rewrite} (всего ${totalCounts})`
+  )
+  assert(validatePack(BASE_PACK).length === 0, 'BASE_PACK проходит проверку effect')
+
   // НОВОЕ: skill у рюкзака, крупного инвентаря, хобби и содержимого бункера
   for (const section of ['backpack', 'bigInventory']) {
     for (const item of BASE_PACK[section]) {
@@ -193,6 +210,21 @@ async function testPacksApi() {
     p.professions[0].skills = [p.professions[0].skills[0], p.professions[0].skills[0]]
     assert(validatePack(p).length > 0, 'дубль skills должен отклоняться')
     console.log('  ok: дубль skills отклонён')
+  }
+
+  {
+    const p = clone(BASE_PACK)
+    p.professions = [...p.professions]
+    p.professions[0].abilities = {
+      ...p.professions[0].abilities,
+      professional: { name: 'Тест', description: 'Тест', effect: 'no-such-effect' }
+    }
+    const errs = validatePack(p)
+    assert(
+      errs.some((e) => e.message.includes('unknown effect "no-such-effect"')),
+      'неизвестный effect должен отклоняться валидатором'
+    )
+    console.log('  ok: неизвестный effect отклонён')
   }
 
   registerPack(miniPack)

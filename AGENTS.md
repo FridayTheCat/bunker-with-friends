@@ -56,7 +56,7 @@
 Компоненты: `packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,PackSelect,ErrorBoundary,SessionGate}.tsx`
 Утилиты: `packages/client/src/util/safeStorage.ts`, `store.ts`
 Сервер: `packages/server/src/{game,room,sockets,index,professionOps}.ts`
-Shared: `packages/shared/src/{types,protocol,rules,professions,prompts,skills,content,pure,index}.ts`
+Shared: `packages/shared/src/{types,protocol,rules,professions,prompts,skills,effects,content,pure,index}.ts`
 Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 Контент: `packages/shared/src/content/packs/{base,mini}/*.json`
 Тесты: `tests/bunker-migration-smoke.js`, `tests/bunker-round2-test.js`, `tests/bunker-round2-browser.js`
@@ -89,7 +89,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 
 ### Новые поля контента и skills
 
-Все новые поля пака опциональны: `professions[].skills`, `abilities[].effect`, `poolEntry.skill`, `poolEntry.consumable`. Схема в `packs/schema.ts`, проверки в `packs/validate.ts` (известные id, дублей в `skills` нет, формат `effect`). Словарь навыков — `packages/shared/src/skills.ts` (18 id, `SKILLS`/`SkillId`/`SKILL_IDS`/`getSkillName`); добавление навыка — правка кода, не JSON. `effect` — ключ/инструкция ведущему, не автоприменение; группы (б) «тайный просмотр», (в) очки/события и неизвестные коды ожидают механиков. Импорт данных — `scripts/import-fork-content.mjs` (не в сборке).
+Все новые поля пака опциональны: `professions[].skills`, `abilities[].effect`, `poolEntry.skill`, `poolEntry.consumable`. Схема в `packs/schema.ts`, проверки в `packs/validate.ts` (известные id, дублей в `skills` нет, формат и наличие `effect` в словаре `EFFECT_IDS`). Словарь навыков — `packages/shared/src/skills.ts` (18 id, `SKILLS`/`SkillId`/`SKILL_IDS`/`getSkillName`), таксономия эффектов — `packages/shared/src/effects.ts` (45 кодов, `EFFECTS`/`EFFECT_IDS`/`getEffect`, виды `manual`/`inspect`/`events`/`rewrite`); добавление навыка или эффекта — правка кода, не JSON. `effect` — ключ/инструкция ведущему, не автоприменение; UI помечает `events`/`rewrite`/`inspect` бейджем «пока как аргумент»/«нужен тайный просмотр». Группы (б) «тайный просмотр», (в) очки/события и неизвестные коды ожидают механиков; разделение `events`/`rewrite` предварительное. Импорт данных — `scripts/import-fork-content.mjs` (не в сборке).
 
 ## Ключевые механики (не ломать)
 

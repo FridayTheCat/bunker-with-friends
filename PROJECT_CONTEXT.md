@@ -90,7 +90,7 @@ npm workspaces: `@bunker/shared`, `@bunker/server`, `@bunker/client`.
 
 Профессии — объекты `{ id, name, description?, skills?, abilities }` в JSON-паках; пул-константа `PROFESSIONS` производна от `BASE_PACK` и живёт в `content.ts`. Способности — реальные данные форка: 4 градации с `effect` (ключ/инструкция ведущему, не автоприменение) и `skills` (1–3 известных `SkillId`).
 
-Новые опциональные поля пака: `professions[].skills`, `abilities[].effect`, `poolEntry.skill`, `poolEntry.consumable` (все опциональны; схема и валидатор в `packs/`). Словарь навыков — `shared/src/skills.ts` (18 id), добавление навыка требует правки кода. `effect` — ключ/инструкция ведущему, не автоприменение; группы (б)/(в) и неизвестные коды — ожидающие механиков (см. CONTENT.md).
+Новые опциональные поля пака: `professions[].skills`, `abilities[].effect`, `poolEntry.skill`, `poolEntry.consumable` (все опциональны; схема и валидатор в `packs/`). Словарь навыков — `shared/src/skills.ts` (18 id), таксономия эффектов — `shared/src/effects.ts` (`EFFECTS`, `EFFECT_IDS`, `getEffect`, 45 кодов, виды `manual`/`inspect`/`events`/`rewrite`); добавление кода — правка кода, не JSON. `effect` проверяется валидатором по словарю `EFFECT_IDS`; UI помечает способности, ожидающие механик (`events`/`rewrite`/`inspect`) бейджем. Группы (б)/(в) и неизвестные коды — ожидающие механиков (см. CONTENT.md).
 
 Градации стажа: Новичок 1–3, Стажёр 4–12, Любитель 13–24, Опытный 25–60, Профессионал 61–120, Эксперт 121–180 месяцев. Новичок и Стажёр — без способности.
 
@@ -126,7 +126,7 @@ npm workspaces: `@bunker/shared`, `@bunker/server`, `@bunker/client`.
 
 ## Ключевые файлы
 
-**shared/src:** `types.ts` (включая `LogEntry.hostOnly`), `protocol.ts`, `rules.ts`, `professions.ts`, `prompts.ts`, `skills.ts`, `content.ts`, `pure.ts`, `index.ts`, `packs/schema.ts`, `packs/validate.ts`.
+**shared/src:** `types.ts` (включая `LogEntry.hostOnly`), `protocol.ts`, `rules.ts`, `professions.ts`, `prompts.ts`, `skills.ts`, `effects.ts`, `content.ts`, `pure.ts`, `index.ts`, `packs/schema.ts`, `packs/validate.ts`.
 
 **server/src:** `game.ts` (startGame, reveal, hideReveal, vote, startVoting, endVoting, clearVotes, computeVoteTally, manualEliminate, manualReturn, finishGame, undoFinish, resetToLobby, kickFromLobby, assertCanCloseRoom, randomizeCharacteristic, randomizeMultiCharacteristic, setCharacteristicValue, addCharacteristicValue, removeCharacteristicValue, swapCharacteristic, setVote, resetVoteEffect, voteX2, voteBan, editBunker, updateSettings, saveNote, nextSpeaker, getPlayerView, getFullCharacters, maskCharacter, hiddenCounts, slotCounts), `sockets.ts`, `room.ts`, `professionOps.ts`, `index.ts`.
 

@@ -37,11 +37,26 @@
 | `skill` | `hobbies`, `diagnoses`, `phobias`, `traits`, `orientations`, `builds`, `bigInventory`, `backpack`, `facts`, `bunker.locations/contents/features` | известный `SkillId` | навык предмета/характеристики |
 | `consumable` | `bigInventory`, `backpack` (и схема `poolEntry`) | boolean | расходуемый предмет (в форке заполнен не у всех) |
 
-Схема `packs/schema.ts` принимает эти поля; `packs/validate.ts` проверяет, что `skills`/`skill` — известные id, дублей в `skills` нет, а `effect` — слаг/camelCase. Поля без форк-данных остаются отсутствующими (например, `skill` у `bunker.features/locations` в форке нет, `consumable` — не у всех предметов). База: `version` 1 → 2 (инвалидация клиентского кэша); `mini` не менялся.
+Схема `packs/schema.ts` принимает эти поля; `packs/validate.ts` проверяет, что `skills`/`skill` — известные id, дублей в `skills` нет, а `effect` — слаг/camelCase и код есть в таксономии эффектов (`EFFECT_IDS`). Отсутствие поля `consumable` — неизвестно, требует разметки; НЕ трактовать как `false`. Поля без форк-данных остаются отсутствующими (например, `skill` у `bunker.features/locations` в форке нет, `consumable` — не у всех предметов). База: `version` 1 → 2 (инвалидация клиентского кэша); `mini` не менялся.
 
 ### Словарь навыков (код)
 
 `packages/shared/src/skills.ts` — закрытая таксономия 18 навыков: `medicine` Медицина, `science` Наука, `craft` Ремесло, `psych` Психология, `supply` Снабжение, `survival` Выживание, `security` Безопасность, `farm` Земледелие, `detect` Разведка, `mechanics` Механика, `build` Строительство, `electric` Электрика, `tech` Техника, `talk` Переговоры, `teach` Обучение, `morale` Мораль, `food` Продовольствие, `lead` Лидерство. Это не секция пака: добавление навыка — правка кода (и обновление импортированного контента), а не JSON. Экспорт: `SKILLS`, `SkillId`, `SKILL_IDS`, `getSkillName(id)`.
+
+### Таксономия эффектов (код)
+
+`packages/shared/src/effects.ts` — закрытая таксономия 45 кодов эффектов: `EFFECTS`, `EFFECT_IDS`, `getEffect(code)`, `EffectKind`. 4 вида:
+
+- `manual` (19 кодов) — исполнимо ведущим через существующую панель: `audit`, `calm`, `cure`, `cureTwo`, `ease`, `find`, `fix`, `garden`, `group`, `harvest`, `mentor`, `relief`, `repair`, `salvage`, `school`, `teachSelf`, `therapy`, `train`, `upgrade`.
+- `inspect` (5 кодов) — ждёт механики тайного просмотра: `inspect`, `inspectBag`, `inspectFact`, `investigate`, `readFear`.
+- `events` (19 кодов) — ждёт дизайна событий: `choose`, `coach`, `diagnose`, `defend`, `escort`, `help`, `guard`, `inspire`, `master`, `peek`, `peekType`, `predictFood`, `rally`, `repel`, `rescue`, `saveEither`, `saveFood`, `saveObject`, `skip`.
+- `rewrite` (2 кода) — ссылается на механики, которых не планируется (очки, групповой кризис), текст подлежит переработке: `improvise`, `unity`.
+
+Метка (`label`) — короткая подсказка для ведущего: `manual` → «Применяется ведущим вручную», `inspect` → «Тайный просмотр — в разработке», `events` → «Требует механики событий — в разработке», `rewrite` → «Текст будет переработан».
+
+Добавление кода — правка кода (`effects.ts`), а не JSON; `packs/validate.ts` отвергает `effect`, отсутствующий в `EFFECT_IDS`, с ошибкой `unknown effect "<code>"`. Разделение `events`/`rewrite` предварительное, уточняется после ревизии текстов; `manual`/`inspect` финальные. UI показывает бейдж для `events`/`rewrite`/`inspect` («пока как аргумент» / «нужен тайный просмотр») и не меняет тексты способностей.
+
+В `base/professions.json` 616 способностей: manual 256, events 261, inspect 82, rewrite 17; все `effect` известны словарю, сирот нет. Сводка по кодам — `docs/effects-review.md`.
 
 ## Размеры пулов
 
