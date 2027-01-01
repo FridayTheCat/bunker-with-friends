@@ -15,7 +15,7 @@
 - Windows, **Windows PowerShell 5.1**, не pwsh. Проверка: `$PSVersionTable.PSVersion`.
 - Нет `&&`, `||`, `grep`, `head`, `2>/dev/null`. Использовать `;` или отдельные команды, `Select-String`, `Select-Object -First`.
 - `Set-Content -Encoding utf8` в 5.1 пишет BOM. Файлы репозитория читать/писать только через `[System.IO.File]::ReadAllText` и `WriteAllText` с `UTF8Encoding(false)`.
-- Node >= 20.
+- Node >= 22.\n- Browser e2e depends on global WebSocket (Node 22+); does not run on Node 20.
 - Зависимость на shared в server и client объявлена как `"@bunker/shared": "*"`. npm не поддерживает протокол `workspace:` (это pnpm/yarn); обычный диапазон резолвится в локальный симлинк.
 
 ## Команды

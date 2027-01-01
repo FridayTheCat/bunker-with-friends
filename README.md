@@ -1,6 +1,6 @@
 # Бункер — онлайн-ролевая игра-дискуссия
 
-Монорепозиторий на npm workspaces, TypeScript, Node 20+.
+Монорепозиторий на npm workspaces, TypeScript, Node 22+. CI runs on Node 24. Browser e2e requires global WebSocket (Node 22+).
 Стек: Express + Socket.IO (сервер), React 18 + Vite + Tailwind + zustand (клиент), общие типы/протокол/правила в `@bunker/shared`.
 
 > Карта проекта для разработки и ИИ-агентов: `AGENTS.md` (краткая) и `PROJECT_CONTEXT.md` (подробная).
