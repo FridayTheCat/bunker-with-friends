@@ -1458,6 +1458,24 @@ async function main() {
   assert(/Вернуть/.test(bp1Buttons), 'eliminated BP1 missing Вернуть: ' + bp1Buttons)
   console.log('  ok: eliminated player shows only Вернуть, not Исключить')
 
+  // Host error banner: visible, dismissible by ×, auto-hides after 8s
+  await clickButton('Начать голосование')
+  const bannerVisible = await evalJs(`!!document.querySelector('[role="alert"]')`)
+  assert(bannerVisible, 'error banner with role=alert visible after rejected start_voting')
+  const bannerText = await evalJs(`document.querySelector('[role="alert"]')?.innerText || ''`)
+  assert(bannerText.length > 0, 'error banner has text: ' + JSON.stringify(bannerText))
+  await evalJs(`document.querySelector('[role="alert"] button[aria-label="Закрыть"]')?.click()`)
+  await sleep(400)
+  assert(!(await evalJs(`!!document.querySelector('[role="alert"]')`)), 'banner hidden after × click')
+  console.log('  ok: error banner visible, dismissible by ×')
+
+  // Auto-hide: 8s timer clears the banner without interaction
+  await clickButton('Начать голосование')
+  await waitFor('banner reappears for auto-hide', async () => Boolean(await evalJs(`!!document.querySelector('[role="alert"]')`)), 3000)
+  await sleep(9000)
+  assert(!(await evalJs(`!!document.querySelector('[role="alert"]')`)), 'banner auto-hides after ~8s')
+  console.log('  ok: error banner auto-hides after 8s')
+
   // Guest sees finished state and no final link
   await setSession('BP1', guests[0].token, false)
   await sleep(1200)
@@ -1733,6 +1751,65 @@ async function main() {
       const noDemo = await evalJs(`(() => !document.querySelector('[data-testid="pack-tag-demo"]'))`)
       assert(noDemo, 'при base бейджа demo нет')
       console.log('  ok: при base нет бейджа demo')
+
+      // лобби: минимум игроков и селектор пака в панели «Настройки партии»; нет катаклизма
+      const panel = await evalJs(`(() => {
+        const h = [...document.querySelectorAll('h2')].find((el) => el.textContent.trim() === 'Настройки партии')
+        if (!h) return null
+        return h.closest('.panel') ? h.closest('.panel').outerHTML : null
+      })()`)
+      assert(panel, 'панель «Настройки партии» найдена')
+      assert(/Минимум игроков/.test(panel), 'в панели есть «Минимум игроков»')
+      assert(/Пак контента/.test(panel), 'в панели есть «Пак контента»')
+      assert(/pack-select/.test(panel), 'в панели есть селектор пака')
+      assert(!/Катаклизм/.test(panel), 'в панели нет строки «Катаклизм»')
+      assert(!/Подсказка/.test(panel), 'в панели нет строки «Подсказка»')
+      assert(!/случайный · обновится при реванше/.test(panel), 'текст «случайный · обновится при реванше» не показан')
+      assert(!document.body.innerText.includes('Ожидание минимума'), 'в лобби нет текста «Ожидание минимума» из шапки')
+      console.log('  ok: минимум и селектор пака в панели; катаклизм/подсказка удалены')
+
+      // выбран mini -> demo-подсказка видна, при base -> исчезает (слот фиксированной высоты)
+      const slotHeight = () =>
+        evalJs(`(() => { const s = document.querySelector('[data-testid="pack-demo-slot"]'); return s ? s.getBoundingClientRect().height : -1 })()`)
+      const hintVisible = () => evalJs(`(!!document.querySelector('[data-testid="pack-demo-hint"]'))`)
+      const hMini = await slotHeight()
+      assert(await hintVisible(), 'при mini demo-подсказка видна в панели')
+      await call(mhost, 'update_settings', { settings: { packId: 'base' } })
+      await waitFor('packId=base for hint', async () => {
+        const v = hostStates.get(mhost)
+        return Boolean(v && v.settings && v.settings.packId === 'base')
+      }, 5000)
+      assert(!(await hintVisible()), 'при base demo-подсказка исчезает')
+      const hBase = await slotHeight()
+      assert(Math.abs(hMini - hBase) < 1, `высота слота подсказки стабильна: mini=${hMini} base=${hBase}`)
+      console.log('  ok: demo-подсказка появляется/исчезает, слот не прыгает')
+
+      // фиксированная ширина триггера и отсутствие горизонтального скролла списка
+      const widthOf = () =>
+        evalJs(`(() => { const t = document.querySelector('[data-testid="pack-select"]'); return t ? t.getBoundingClientRect().width : -1 })()`)
+      await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
+      await waitFor('packId=mini for width', async () => {
+        const v = hostStates.get(mhost)
+        return Boolean(v && v.settings && v.settings.packId === 'mini')
+      }, 5000)
+      await evalJs(`(() => { const t = document.querySelector('[data-testid="pack-select"]'); if (t && !document.querySelector('[data-testid^="pack-option-"]')) t.click() })()`)
+      const wMini = await widthOf()
+      await call(mhost, 'update_settings', { settings: { packId: 'base' } })
+      await waitFor('packId=base for width2', async () => {
+        const v = hostStates.get(mhost)
+        return Boolean(v && v.settings && v.settings.packId === 'base')
+      }, 5000)
+      const wBase = await widthOf()
+      assert(Math.abs(wMini - wBase) <= 1, `ширина триггера одинакова: mini=${wMini} base=${wBase}`)
+      const scroll = await evalJs(`(() => {
+        const list = document.querySelector('[data-testid^="pack-option-"]')
+        if (!list) return null
+        const box = list.closest('.absolute')
+        return box ? { sw: box.scrollWidth, cw: box.clientWidth } : null
+      })()`)
+      assert(scroll, 'открыт список паков')
+      assert(scroll.sw <= scroll.cw, `нет горизонтального скролла: scrollWidth=${scroll.sw} clientWidth=${scroll.cw}`)
+      console.log(`  ok: ширина триггера постоянна (mini=${wMini} base=${wBase}), скролл списка нет`)
     }
     await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
     await waitFor(
