@@ -125,6 +125,25 @@ async function main() {
   await send('Runtime.enable')
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
 
+  const CLIENT_ORIGIN = new URL(CLIENT).origin
+  await waitFor(
+    'app document ready',
+    async () => {
+      const d = await evalJs(
+        `(() => ({ origin: location.origin, path: location.pathname, ready: document.readyState }))()`
+      )
+      return Boolean(
+        d && d.origin === CLIENT_ORIGIN && String(d.path).includes(`/play/${code}`) && d.ready !== 'loading'
+      )
+    },
+    20000
+  )
+
+  const probe = await evalJs(
+    `(() => { try { localStorage.getItem('x'); return { href: location.href, origin: location.origin, readyState: document.readyState, ls: 'ok' } } catch (e) { return { href: location.href, origin: location.origin, readyState: document.readyState, ls: e.name } } })()`
+  )
+  console.log('doc probe:', JSON.stringify(probe))
+
   const bodyText = () => evalJs('document.body.innerText')
   const clickButton = async (text) =>
     evalJs(`(() => {
@@ -135,14 +154,26 @@ async function main() {
     return 'clicked'
   })()`)
 
-  const setSession = (name, token, isHost) =>
-    evalJs(`(() => {
+  const setSession = async (name, token, isHost) => {
+    await evalJs(`(() => {
     localStorage.setItem('bunker_lobby_name', ${JSON.stringify(name)});
     localStorage.removeItem('bunker_host_${code}');
     localStorage.setItem('bunker_${isHost ? 'host' : 'player'}_${code}', ${JSON.stringify(token)});
-    location.href = '/play/${code}?g=' + Date.now();
+    location.href = ${JSON.stringify(CLIENT)} + '/play/${code}?g=' + Date.now();
     return 'ok'
   })()`)
+    await waitForDoc(`/play/${code}`, 'doc after setSession')
+  }
+
+  const waitForDoc = (pathPart, label) =>
+    waitFor(
+      label,
+      async () => {
+        const d = await evalJs(`(() => ({ o: location.origin, p: location.pathname, r: document.readyState }))()`)
+        return Boolean(d && d.o === CLIENT_ORIGIN && String(d.p).includes(pathPart) && d.r !== 'loading')
+      },
+      20000
+    )
 
   const guestRowInfo = () =>
     evalJs(`(() => {
@@ -279,8 +310,9 @@ async function main() {
 
   // Host initial UI
   await evalJs(
-    `localStorage.setItem('bunker_lobby_name','BrowserHost');localStorage.setItem('bunker_host_${code}','${hostToken}');location.href='/play/${code}';'ok'`
+    `localStorage.setItem('bunker_lobby_name','BrowserHost');localStorage.setItem('bunker_host_${code}','${hostToken}');location.href=${JSON.stringify(CLIENT)}+'/play/${code}';'ok'`
   )
+  await waitForDoc(`/play/${code}`, 'doc after host init')
   await waitFor('play UI', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
   await sleep(1500)
 
@@ -1445,7 +1477,10 @@ async function main() {
   }
 
   // Host panel (/host/:code): eliminated player shows only "Вернуть", not "Исключить"
-  await evalJs(`localStorage.setItem('bunker_lobby_name','BrowserHost');location.href='/host/${code}';'ok'`)
+  await evalJs(
+    `localStorage.setItem('bunker_lobby_name','BrowserHost');location.href=${JSON.stringify(CLIENT)}+'/host/${code}';'ok'`
+  )
+  await waitForDoc(`/host/${code}`, 'doc after host panel')
   await sleep(2000)
   await waitFor(
     'host panel post-finish',
@@ -1665,7 +1700,7 @@ async function main() {
       localStorage.setItem('bunker_lobby_name', ${JSON.stringify(name)});
       localStorage.removeItem('bunker_host_${mcode}');
       localStorage.setItem('bunker_${isHost ? 'host' : 'player'}_${mcode}', ${JSON.stringify(token)});
-      location.href = '/play/${mcode}?g=' + Date.now();
+       location.href = ${JSON.stringify(CLIENT)} + '/play/${mcode}?g=' + Date.now();
       return 'ok'
     })()`)
 
@@ -1674,9 +1709,10 @@ async function main() {
       await evalJs(`(() => {
         localStorage.setItem('bunker_lobby_name','MiniHost');
         localStorage.setItem('bunker_host_${mcode}','${mhostToken}');
-        location.href = '/lobby/${mcode}?g=' + Date.now();
+        location.href = ${JSON.stringify(CLIENT)} + '/lobby/${mcode}?g=' + Date.now();
         return 'ok'
       })()`)
+      await waitForDoc(`/lobby/${mcode}`, 'doc after mini lobby')
       await waitFor('lobby render', async () => /Лобби/.test(await bodyText()), 10000)
       await waitFor(
         'открыть список паков',
@@ -2024,7 +2060,11 @@ async function main() {
   process.exit(0)
 }
 
-main().catch((e) => {
+main().catch(async (e) => {
+  try {
+    const list = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`).then((r) => r.json())
+    console.error('CDP targets:', JSON.stringify(list.map((t) => ({ type: t.type, url: t.url }))))
+  } catch {}
   console.error('BROWSER_E2E_FAIL:', e.message)
   process.exit(1)
 })

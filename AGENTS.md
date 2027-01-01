@@ -128,3 +128,5 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 История была один раз переписана снапшотами деревьев (`git commit-tree`): 68 коммитов свёрнуты в 13 логических блоков, промежуточные и нерабочие состояния исключены. Код при этом не менялся.
 
 `.git-blame-ignore-revs` содержит SHA форматирующего коммита Prettier, актуальный для текущей истории. Форматирующий коммит обязан оставаться отдельным: если смешать его с функциональными правками, игнорировать его будет нельзя — вместе с форматированием спрячутся реальные изменения. При новой переписи истории SHA пересчитать и обновить файл.
+
+Browser e2e waits for committed document (origin/pathname/readyState) before touching localStorage; navigations are absolute from CLIENT. This avoids the about:blank race under --headless=new.
