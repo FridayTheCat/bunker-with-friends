@@ -1,4 +1,4 @@
-import { packSchema, type Pack, type PackManifest } from './packs/schema'
+import { packSchema, type Pack, type PackManifest, type PackMeta } from './packs/schema'
 import { validatePack } from './packs/validate'
 import type { Profession } from './professions'
 
@@ -38,6 +38,7 @@ export const BASE_PACK: Pack = {
   id: basePackJson.id,
   version: basePackJson.version,
   name: basePackJson.name,
+  tags: (basePackJson as PackMeta).tags ?? [],
   professions: baseProfessions as Pack['professions'],
   specialCards: baseSpecialCards as Pack['specialCards'],
   catastrophes: baseCatastrophes as Pack['catastrophes'],
@@ -62,6 +63,7 @@ const miniPack: Pack = {
   id: miniPackJson.id,
   version: miniPackJson.version,
   name: miniPackJson.name,
+  tags: (miniPackJson as PackMeta).tags ?? [],
   professions: miniProfessions as Pack['professions'],
   specialCards: miniSpecialCards as Pack['specialCards'],
   catastrophes: miniCatastrophes as Pack['catastrophes'],
@@ -108,6 +110,7 @@ export function listPackManifests(): PackManifest[] {
     id: p.id,
     name: p.name,
     version: p.version,
+    tags: p.tags ?? [],
     counts: {
       professions: p.professions.length,
       hobbies: p.hobbies.length,

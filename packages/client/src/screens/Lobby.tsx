@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PlayerView, Pack, PackManifest } from '@bunker/shared/pure'
 import { seatsFor, BASE_PACK_ID } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
+import PackSelect from '../components/PackSelect'
 import { useSocket } from '../hooks/useSocket'
 import { useActivePack } from '../hooks/useActivePack'
 import { safeStorage } from '../util/safeStorage'
@@ -133,17 +134,7 @@ function LobbyView({ view }: { view: PlayerView }) {
           {isHost && packManifests.length > 1 && (
             <div className="flex items-center gap-3 text-xs text-slate-500">
               <label className="flex items-center gap-1">Пак:</label>
-              <select
-                value={packId}
-                onChange={(e) => changePack(e.target.value)}
-                className="bg-[#0b0f14] border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-acid-500"
-              >
-                {packManifests.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <PackSelect packs={packManifests} value={packId} onChange={changePack} />
               {activePack && (
                 <span className="text-acid-400 mono">
                   {activePack.professions.length} профессий · {activePack.hobbies.length} хобби

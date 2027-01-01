@@ -16,7 +16,7 @@ npm workspaces: `@bunker/shared`, `@bunker/server`, `@bunker/client`.
 
 **server** — Socket.IO; `room.ts` (RoomManager), `game.ts` (GameEngine), `professionOps.ts`, `index.ts` (статика `client/dist` на :4000), `sockets.ts`.
 
-**client** — React 18 + Vite + Tailwind + zustand. Экраны Landing / Lobby / Play / Host, компоненты `PromptsTab`, `SelectWithSearch`, `CompositeSelect`, `ErrorBoundary`, `SessionGate`, хуки `useSocket.tsx`, `useRoomSession.ts`, `useActivePack.ts`, `util/safeStorage.ts`.
+**client** — React 18 + Vite + Tailwind + zustand. Экраны Landing / Lobby / Play / Host, компоненты `PromptsTab`, `SelectWithSearch`, `CompositeSelect`, `PackSelect`, `ErrorBoundary`, `SessionGate`, хуки `useSocket.tsx`, `useRoomSession.ts`, `useActivePack.ts`, `util/safeStorage.ts`.
 
 Клиент импортирует **исключительно** из `@bunker/shared/pure`. Пак передаётся явно во все функции shared; молчаливый fallback на base при `pack === null` не допускается — показывается «Загрузка пака…».
 
@@ -36,11 +36,11 @@ npm workspaces: `@bunker/shared`, `@bunker/server`, `@bunker/client`.
 Сервер хранит только `settings.packId` (дефолт `'base'`). Полный пак клиент получает по запросу:
 
 - `get_pack` → callback `{ ok, pack }` + событие `pack_data`
-- `get_pack_list` → callback `{ ok, packs }` + событие `pack_list`; манифесты содержат `id`, `name`, `version`, `counts` — без массивов контента
+- `get_pack_list` → callback `{ ok, packs }` + событие `pack_list`; манифесты содержат `id`, `name`, `version`, `counts`, `tags` — без массивов контента
 
 Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null` через `usePack()`. Ответы для чужого `packId` игнорируются.
 
-Селектор пака в лобби (только ведущий) строится из манифестов. Смена через `update_settings({ settings: { packId } })`; неизвестный id → ошибка «Пак не найден». `packId` сохраняется после `reset_to_lobby`.
+Селектор пака в лобби (только ведущий) строится из манифестов — кастомный дропдаун `PackSelect` с бейджами тэгов (`TAG_STYLES`); нативный `select` не используется. При выбранном паке с тэгом `demo` под селектором показывается приглушённая подсказка о маленьких пулах. Смена через `update_settings({ settings: { packId } })`; неизвестный id → ошибка «Пак не найден». `packId` сохраняется после `reset_to_lobby`.
 
 Смена пака открепляет закреплённую катастрофу, если её id отсутствует в новом паке, и перегенерирует катастрофу с бункером.
 
@@ -150,7 +150,7 @@ ESLint flat config + Prettier в корне. Отключено или пони�
 
 Вне скоупа: husky, lint-staged, CI, prettier-plugin-tailwindcss, .gitattributes.
 
-Форматирующий коммит зафиксирован в `.git-blame-ignore-revs` — SHA не менять, историю не переписывать.
+Форматирующий коммит зафиксирован в `.git-blame-ignore-revs` и остаётся отдельным от функциональных правок. SHA актуален для текущей истории; при переписи истории пересчитывается.
 
 ## Не ломать
 
@@ -158,7 +158,9 @@ ESLint flat config + Prettier в корне. Отключено или пони�
 
 ## Git-процесс
 
-Ветки сливаются в `main` через squash. После squash ветку продолжать нельзя — новая ветка от свежего `main`.
+`main` — линейная история рабочих состояний, слияние через squash. После squash ветку продолжать нельзя — новая ветка от свежего `main`.
+
+История один раз переписана снапшотами деревьев (`git commit-tree`): 68 → 13 логических блоков, промежуточные состояния исключены, код не менялся. Форматирующий коммит Prettier сохранён отдельным, его SHA зарегистрирован в `.git-blame-ignore-revs`.
 
 ## Планы
 
@@ -166,6 +168,5 @@ ESLint flat config + Prettier в корне. Отключено или пони�
 - Реальные способности профессий вместо заглушек.
 - События раундов: запускает ведущий, эффекты применяет вручную через панель.
 - Snapshot-restore: защита от краша сервера без потери партии; пак обязан попадать в снапшот. Старые снапшоты можно удалить, миграция не нужна.
-- Объединение двух реализаций `randomizeCharacteristic` (в `rules.ts` и `game.ts`).
 
 Мультиязычность не планируется.

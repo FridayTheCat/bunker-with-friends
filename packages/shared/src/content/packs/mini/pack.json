@@ -1,5 +1,6 @@
 {
   "id": "mini",
-  "version": 1,
-  "name": "Мини"
+  "version": 2,
+  "name": "Мини",
+  "tags": ["demo"]
 }

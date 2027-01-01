@@ -88,6 +88,17 @@ export function validatePack(pack: unknown): ValidationError[] {
     }
   }
 
+  // tags: uniqueness within pack
+  if (p.tags) {
+    const seen = new Set<string>()
+    for (const tag of p.tags) {
+      if (seen.has(tag)) {
+        errors.push({ section: 'tags', id: tag, message: `duplicate tag "${tag}"` })
+      }
+      seen.add(tag)
+    }
+  }
+
   // abilities keys
   const allowedTiers = new Set(['amateur', 'experienced', 'professional', 'expert'])
   for (const prof of p.professions) {

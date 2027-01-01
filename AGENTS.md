@@ -49,7 +49,7 @@
 - `packages/client/src/hooks/useRoomSession.ts`, `useActivePack.ts` — без JSX, `.ts`
 
 Экраны: `packages/client/src/screens/{Landing,Lobby,Play,Host}.tsx`
-Компоненты: `packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,ErrorBoundary,SessionGate}.tsx`
+Компоненты: `packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,PackSelect,ErrorBoundary,SessionGate}.tsx`
 Утилиты: `packages/client/src/util/safeStorage.ts`, `store.ts`
 Сервер: `packages/server/src/{game,room,sockets,index,professionOps}.ts`
 Shared: `packages/shared/src/{types,protocol,rules,professions,prompts,content,pure,index}.ts`
@@ -79,9 +79,9 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 Сервер хранит только `settings.packId`. Полный пак клиент получает по запросу:
 
 - `get_pack` → callback с `{ ok, pack }` + событие `pack_data`
-- `get_pack_list` → callback с `{ ok, packs }` + событие `pack_list` (манифесты: `id`, `name`, `version`, `counts` — без контента)
+- `get_pack_list` → callback с `{ ok, packs }` + событие `pack_list` (манифесты: `id`, `name`, `version`, `counts`, `tags` — без контента)
 
-Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null`. Селектор пака в лобби строится из манифестов, не из `listPacks()`.
+Хук `useActivePack(roomCode, packId)` эмитит `get_pack`, слушает `pack_data`, кеширует в `localStorage` по `packId` + `version`, отдаёт `Pack | null`. Селектор пака в лобби строится из манифестов, не из `listPacks()`. Селектор — кастомный дропдаун `PackSelect` с бейджами тэгов (`TAG_STYLES`); при тэге `demo` показывается приглушённая подсказка.
 
 ## Ключевые механики (не ломать)
 
@@ -118,6 +118,8 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 
 ## Git
 
-Ветки сливаются в `main` через **squash**. После squash ветку нельзя продолжать — её коммиты не стали предками `main`. Всегда новая ветка от свежего `main`.
+`main` — линейная история рабочих состояний. Ветки сливаются через **squash**; после squash ветку продолжать нельзя (её коммиты не стали предками `main`) — всегда новая ветка от свежего `main`.
 
-`.git-blame-ignore-revs` содержит SHA форматирующего коммита Prettier. **Не переписывать историю** — иначе SHA исчезнет и blame-ignore перестанет работать.
+История была один раз переписана снапшотами деревьев (`git commit-tree`): 68 коммитов свёрнуты в 13 логических блоков, промежуточные и нерабочие состояния исключены. Код при этом не менялся.
+
+`.git-blame-ignore-revs` содержит SHA форматирующего коммита Prettier, актуальный для текущей истории. Форматирующий коммит обязан оставаться отдельным: если смешать его с функциональными правками, игнорировать его будет нельзя — вместе с форматированием спрячутся реальные изменения. При новой переписи истории SHA пересчитать и обновить файл.

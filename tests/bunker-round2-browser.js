@@ -439,7 +439,8 @@ async function main() {
     const bp1FullBefore = guestStates.get(bp1Socket).me.character
     const prof0Before = (bp1FullBefore.professions || [])[0]
     const prof0HadAbility =
-      prof0Before && shared.getProfessionAbility(prof0Before.professionId, prof0Before.experienceMonths, shared.BASE_PACK) !== null
+      prof0Before &&
+      shared.getProfessionAbility(prof0Before.professionId, prof0Before.experienceMonths, shared.BASE_PACK) !== null
     const nonEmptyBp1Before = (bp1FullBefore.professions || []).filter(
       (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null
     ).length
@@ -1190,8 +1191,16 @@ async function main() {
         return Boolean(
           c1 &&
           c2 &&
-          shared.getProfessionAbility(c1.professions[0].professionId, c1.professions[0].experienceMonths, shared.BASE_PACK) !== null &&
-          shared.getProfessionAbility(c2.professions[0].professionId, c2.professions[0].experienceMonths, shared.BASE_PACK) !== null
+          shared.getProfessionAbility(
+            c1.professions[0].professionId,
+            c1.professions[0].experienceMonths,
+            shared.BASE_PACK
+          ) !== null &&
+          shared.getProfessionAbility(
+            c2.professions[0].professionId,
+            c2.professions[0].experienceMonths,
+            shared.BASE_PACK
+          ) !== null
         )
       },
       5000
@@ -1486,13 +1495,22 @@ async function main() {
     console.log('  ok: сброс — все сессии в лобби той же комнаты')
 
     // Pack selector UI в лобби
-    const hasSelector = await evalJs(`(!!document.querySelector('select'))`)
-    assert(hasSelector, 'селектор пака присутствует в лобби')
+    await waitFor(
+      'селектор пака в лобби',
+      async () => Boolean(await evalJs(`(!!document.querySelector('[data-testid="pack-select"]'))`)),
+      8000
+    )
+    const hasSelector = Boolean(await evalJs(`(!!document.querySelector('[data-testid="pack-select"]'))`))
+    assert(hasSelector, 'селектор пака (PackSelect) присутствует в лобби')
     await call(host, 'update_settings', { settings: { packId: 'mini' } })
-    await waitFor('packId=mini in state', async () => {
-      const v = hostStates.get(host)
-      return Boolean(v && v.settings && v.settings.packId === 'mini')
-    }, 5000)
+    await waitFor(
+      'packId=mini in state',
+      async () => {
+        const v = hostStates.get(host)
+        return Boolean(v && v.settings && v.settings.packId === 'mini')
+      },
+      5000
+    )
     console.log('  ok: селектор пака в лобби, смена packId отражается в state')
 
     // Гость выходит → лендинг
@@ -1580,7 +1598,10 @@ async function main() {
   // ---------- Mini-пак: селектор, reveal способностей, редактор ----------
   {
     const mini = shared.getPack('mini')
-    const miniProfNames = mini.professions.map((p) => p.name).slice().sort()
+    const miniProfNames = mini.professions
+      .map((p) => p.name)
+      .slice()
+      .sort()
 
     // новая комната: хост + 3 гостя, packId=mini
     const mhost = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
@@ -1620,24 +1641,114 @@ async function main() {
         return 'ok'
       })()`)
       await waitFor('lobby render', async () => /Лобби/.test(await bodyText()), 10000)
-      const opts = await evalJs(`(() => {
-        const sel = document.querySelector('select')
-        return sel ? [...sel.options].map((o) => o.text.trim()) : null
-      })()`)
-      assert(opts, 'селектор пака найден')
-      assert(opts.includes('Базовый'), 'селектор содержит «Базовый»: ' + JSON.stringify(opts))
-      assert(opts.includes('Мини'), 'селектор содержит «Мини»: ' + JSON.stringify(opts))
-      assert(new Set(opts).size === opts.length, 'в селекторе нет дублей имён: ' + JSON.stringify(opts))
+      await waitFor(
+        'открыть список паков',
+        async () =>
+          Boolean(
+            await evalJs(`(() => {
+              const t = document.querySelector('[data-testid="pack-select"]')
+              if (!t) return false
+              if (document.querySelector('[data-testid^="pack-option-"]')) return true
+              t.click()
+              return Boolean(document.querySelector('[data-testid^="pack-option-"]'))
+            })()`)
+          ),
+        5000
+      )
+      const names = await waitFor(
+        'список паков отрисован',
+        async () => {
+          const list = await evalJs(`(() => {
+            const names = [...document.querySelectorAll('[data-testid^="pack-name-"]')].map((el) => el.textContent.trim())
+            if (names.length > 0) return names
+            const t = document.querySelector('[data-testid="pack-select"]')
+            if (!t) return null
+            if (!document.querySelector('[data-testid^="pack-option-"]')) t.click()
+            return null
+          })()`)
+          return Array.isArray(list) && list.length > 0 ? list : null
+        },
+        5000
+      )
+      assert(names, 'селектор пака найден')
+      assert(names.includes('Базовый'), 'селектор содержит «Базовый»: ' + JSON.stringify(names))
+      assert(names.includes('Мини'), 'селектор содержит «Мини»: ' + JSON.stringify(names))
+      assert(new Set(names).size === names.length, 'в селекторе нет дублей имён: ' + JSON.stringify(names))
       console.log('  ok: селектор пака в лобби — «Базовый» и «Мини»')
     }
 
+    // выбор мини через строку PackSelect + demo-бейдж и подсказка
+    {
+      await waitFor(
+        'открыть список паков для выбора мини',
+        async () =>
+          Boolean(
+            await evalJs(`(() => {
+              const t = document.querySelector('[data-testid="pack-select"]')
+              if (!t) return false
+              if (document.querySelector('[data-testid^="pack-option-"]')) return true
+              t.click()
+              return Boolean(document.querySelector('[data-testid^="pack-option-"]'))
+            })()`)
+          ),
+        5000
+      )
+      await waitFor(
+        'опция мини присутствует',
+        async () => Boolean(await evalJs(`(!!document.querySelector('[data-testid="pack-option-mini"]'))`)),
+        5000
+      )
+      await evalJs(`(() => {
+        const opt = document.querySelector('[data-testid="pack-option-mini"]')
+        if (!opt) return
+        opt.click()
+      })()`)
+      await waitFor(
+        'packId=mini',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'mini')
+        },
+        5000
+      )
+      const demo = await evalJs(`(() => {
+        const trigger = document.querySelector('[data-testid="pack-select"]')
+        return trigger && !!trigger.querySelector('[data-testid="pack-tag-demo"]')
+      })()`)
+      assert(demo, 'при выбранном mini в триггере виден бейдж demo')
+      const hint = await evalJs(`(!!document.querySelector('[data-testid="pack-demo-hint"]'))`)
+      assert(hint, 'при выбранном mini видна demo-подсказка')
+      console.log('  ok: выбор мини через PackSelect, demo-бейдж и подсказка')
+
+      // при base бейджа demo нет
+      await call(mhost, 'update_settings', { settings: { packId: 'base' } })
+      await waitFor(
+        'packId=base',
+        async () => {
+          const v = hostStates.get(mhost)
+          return Boolean(v && v.settings && v.settings.packId === 'base')
+        },
+        5000
+      )
+      const noDemo = await evalJs(`(() => !document.querySelector('[data-testid="pack-tag-demo"]'))`)
+      assert(noDemo, 'при base бейджа demo нет')
+      console.log('  ok: при base нет бейджа demo')
+    }
     await call(mhost, 'update_settings', { settings: { packId: 'mini' } })
-    await waitFor('packId=mini', () => {
-      const v = hostStates.get(mhost)
-      return Boolean(v && v.settings && v.settings.packId === 'mini')
-    }, 5000)
+    await waitFor(
+      'packId=mini',
+      () => {
+        const v = hostStates.get(mhost)
+        return Boolean(v && v.settings && v.settings.packId === 'mini')
+      },
+      5000
+    )
     await call(mhost, 'start_game', {})
-    await waitFor('mstarted', () => hostStates.get(mhost)?.started === true && hostStates.get(mhost)?.finished === false, 5000)
+    await waitFor(
+      'mstarted',
+      () => hostStates.get(mhost)?.started === true && hostStates.get(mhost)?.finished === false,
+      5000
+    )
 
     // гостю MP1 стаж Профессионал (детерминированно entry 0)
     const mp1 = mguests[0]
@@ -1651,7 +1762,9 @@ async function main() {
       () => {
         const v = guestStates.get(mp1.socket)
         const ps = v && v.me && v.me.character && v.me.character.professions
-        return Boolean(ps && ps.length > 0 && shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths, mini) !== null)
+        return Boolean(
+          ps && ps.length > 0 && shared.getProfessionAbility(ps[0].professionId, ps[0].experienceMonths, mini) !== null
+        )
       },
       5000
     )
@@ -1692,7 +1805,10 @@ async function main() {
     const caps = await oppTableRows()
     const row = caps.rows.find((r) => r[0] && r[0].includes('MP1'))
     assert(row, 'строка MP1 в таблице «Возможности»')
-    assert(row[3].includes(mp1Ability.name), `способность ${mp1Ability.name} в «Возможность профессии»: ${JSON.stringify(row)}`)
+    assert(
+      row[3].includes(mp1Ability.name),
+      `способность ${mp1Ability.name} в «Возможность профессии»: ${JSON.stringify(row)}`
+    )
     console.log('  ok: «Раскрыть всё» — X === M, способность видима хосту')
 
     // «Скрыть всё» → X === 0

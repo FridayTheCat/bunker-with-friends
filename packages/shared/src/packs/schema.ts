@@ -65,6 +65,16 @@ export const packSchema = z.object({
   bigInventory: z.array(poolEntry).nonempty(),
   backpack: z.array(poolEntry).nonempty(),
   facts: z.array(poolEntry).nonempty(),
+  tags: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .max(24)
+        .regex(/^[a-z0-9-]+$/)
+    )
+    .max(8)
+    .optional(),
   bunker: z.object({
     locations: z.array(bunkerContent).nonempty(),
     contents: z.array(bunkerContent).nonempty(),
@@ -75,10 +85,19 @@ export const packSchema = z.object({
 
 export type Pack = z.infer<typeof packSchema>
 
+/** Метаданные pack.json: id/version/name + опциональные tags. */
+export type PackMeta = {
+  id: string
+  version: number
+  name: string
+  tags?: string[]
+}
+
 export interface PackManifest {
   id: string
   name: string
   version: number
+  tags: string[]
   counts: {
     professions: number
     hobbies: number

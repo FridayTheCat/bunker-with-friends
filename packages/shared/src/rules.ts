@@ -364,75 +364,25 @@ export function randomizeCharacteristic(char: Character, key: string, pack: Pack
       char.orientation = randomPick(names(pack.orientations), r)
       break
     case 'trait':
-      char.trait = randomPick(names(pack.traits), r)
+    case 'profession':
+    case 'health':
+    case 'hobby':
+    case 'phobia':
+    case 'bigInventory':
+    case 'backpack':
+    case 'fact':
+      // мульти-ключи обслуживает game.randomizeMultiCharacteristic (учитывает других игроков, сохраняет число слотов)
       break
-    case 'profession': {
-      const used = new Set<string>()
-      const entries = char.professions || []
-      if (entries.length === 0) {
-        const p = randomPick(pack.professions, r)
-        used.add(p.id)
-        char.professions = [
-          { entryId: crypto.randomUUID(), professionId: p.id, experienceMonths: randomExperienceMonths(r) }
-        ]
-      } else {
-        char.professions = entries.map((e: any) => {
-          const pool = pack.professions.filter((pr) => !used.has(pr.id))
-          const pick = randomPick(pool.length ? pool : pack.professions, r)
-          used.add(pick.id)
-          return { entryId: e.entryId, professionId: pick.id, experienceMonths: randomExperienceMonths(r) }
-        })
-      }
-      break
-    }
     case 'стаж': {
       char.professions = (char.professions || []).map((e) => ({ ...e, experienceMonths: randomExperienceMonths(r) }))
       break
     }
     case 'professionAbility':
       break // computed from profession + стаж, direct randomize prohibited
-    case 'health': {
-      const existing = parseHealthString(char.health ?? '')
-      const build = existing.bodyBuild ?? randomPick(names(pack.builds), r)
-      const count = splitEntries(existing.diagnoses).length || 1
-      const diags = Array.from(
-        { length: count },
-        () => `${randomPick(names(pack.diagnoses), r)} (${randomPick(HEALTH_SEVERITIES, r)})`
-      )
-      char.health = `${diags.join(', ')} · телосложение: ${build}`
-      const first = splitEntries(diags.join(', ')).find((d) => d.includes('('))
-      char.healthSeverity = first
-        ? ((first.match(/\((лёгкая|средняя|тяжелая|критическая)\)/)?.[1] as HealthSeverity) ?? null)
-        : null
-      break
-    }
     case 'степень болезни': {
       const sev = randomPick(HEALTH_SEVERITIES)
       char.healthSeverity = sev
       char.health = updateHealthSeverities(char.health ?? '', sev)
-      break
-    }
-    case 'hobby': {
-      const cur =
-        typeof char.hobby === 'string'
-          ? char.hobby
-          : (char.hobby as any)?.name
-            ? `${(char.hobby as any).name} (${(char.hobby as any).level})`
-            : ''
-      const count = splitEntries(cur).length || 1
-      char.hobby = Array.from(
-        { length: count },
-        () => `${randomPick(names(pack.hobbies), r)} (${randomHobbyLevel(r)})`
-      ).join(', ')
-      break
-    }
-    case 'phobia': {
-      const cur = toPhobiaString(char.phobia)
-      const count = splitEntries(cur).length || 1
-      char.phobia = Array.from(
-        { length: count },
-        () => `${randomPick(names(pack.phobias), r)} (${randomPick(PHOBIA_DEGREES, r)})`
-      ).join(', ')
       break
     }
     case 'степень фобии': {
@@ -447,15 +397,6 @@ export function randomizeCharacteristic(char: Character, key: string, pack: Pack
       }
       break
     }
-    case 'bigInventory':
-      char.bigInventory = randomPick(names(pack.bigInventory), r)
-      break
-    case 'backpack':
-      char.backpack = randomPick(names(pack.backpack), r)
-      break
-    case 'fact':
-      char.fact = randomPick(names(pack.facts), r)
-      break
     case 'specialCard':
       char.specialCardId = randomPick(pack.specialCards, r).id
       break

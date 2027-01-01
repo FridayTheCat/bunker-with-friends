@@ -18,7 +18,6 @@ import {
   newRevealedFlags,
   generateCharacter,
   randomPick,
-  experienceLabel,
   generateCatastrophe,
   generateBunker,
   randomizeCharacteristic,
@@ -26,23 +25,17 @@ import {
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
   randomCharacteristicValue,
-  randomDiagnosisValue,
   shuffle,
   parseHealthString,
-  isPerfectlyHealthy,
   stripHealthyIfDiagnosed,
   updatePhobiaDegrees,
   updateHealthSeverities,
   toPhobiaString,
   getProfessionById,
-  getProfessionByName,
   getProfessionAbility,
-  formatProfessionAbility,
-  getExperienceTier,
   splitList,
   joinList,
   isMultiKey,
-  MULTI_KEYS,
   parseHobbyText,
   parsePhobiaText,
   HEALTHY_CHANCE,
@@ -82,8 +75,6 @@ function packFor(room: Room): Pack {
   const pack = room.settings.packId ? getPack(room.settings.packId) : null
   return pack ?? BASE_PACK
 }
-
-type CharKey = keyof ReturnType<typeof newRevealedFlags>
 
 export class GameEngine {
   constructor(private rm: RoomManager) {}
@@ -338,7 +329,7 @@ export class GameEngine {
     } else {
       room.catastrophe = generateCatastrophe(pack)
     }
-      room.bunker = generateBunker(pack, undefined, room.catastrophe.id)
+    room.bunker = generateBunker(pack, undefined, room.catastrophe.id)
 
     room.log = []
     this.rm.log(room, hostId, 'Новая игра', 'Ведущий запустил новую игру в той же комнате')
@@ -943,6 +934,12 @@ export class GameEngine {
       return
     }
 
+    const compareName = (k: string, v: string): string => {
+      if (k === 'hobby') return parseHobbyText(v).name
+      if (k === 'phobia') return parsePhobiaText(v).name
+      return v.trim()
+    }
+
     const used = new Set<string>()
     for (const pp of room.players.values()) {
       if (pp.id === p.id) continue
@@ -955,13 +952,18 @@ export class GameEngine {
 
     const pool: string[] = (() => {
       switch (key) {
-        case 'hobby': return pack.hobbies.map((h) => h.name)
-        case 'phobia': return pack.phobias.map((p) => p.name)
-        case 'health': return pack.diagnoses.map((d) => d.name)
-        case 'trait': return pack.traits.map((t) => t.name)
-        case 'bigInventory': return pack.bigInventory.map((b) => b.name)
-        case 'backpack': return pack.backpack.map((b) => b.name)
-        default: return pack.facts.map((f) => f.name)
+        case 'hobby':
+          return pack.hobbies.map((h) => h.name)
+        case 'phobia':
+          return pack.phobias.map((p) => p.name)
+        case 'trait':
+          return pack.traits.map((t) => t.name)
+        case 'bigInventory':
+          return pack.bigInventory.map((b) => b.name)
+        case 'backpack':
+          return pack.backpack.map((b) => b.name)
+        default:
+          return pack.facts.map((f) => f.name)
       }
     })()
 
@@ -975,26 +977,17 @@ export class GameEngine {
           val = `${randomPick(pool)} (${randomHobbyLevel()})`
         } else if (key === 'phobia') {
           val = `${randomPick(pool)} (${randomPick(PHOBIA_DEGREES)})`
-        } else if (key === 'health') {
-          val = `${randomPick(pool)} (${randomPick(HEALTH_SEVERITIES)})`
         } else {
           val = randomPick(pool)
         }
         attempts++
         if (attempts > 200) throw new Error(`Не удалось сгенерировать уникальные значения для ${key}`)
-      } while (used.has(val))
+      } while (used.has(compareName(key, val)))
       newParts.push(val)
-      used.add(val)
+      used.add(compareName(key, val))
     }
 
-    if (key === 'health') {
-      const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '')
-      const bodyBuild = existing.bodyBuild
-      const diag = newParts.join(', ')
-      ch.health = bodyBuild ? `${diag} · телосложение: ${bodyBuild}` : diag
-    } else {
-      ch[key] = joinList(newParts)
-    }
+    ch[key] = joinList(newParts)
   }
 
   swapCharacteristic(room: Room, hostId: string, playerIdA: string, playerIdB: string, key: string): void {

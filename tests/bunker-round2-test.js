@@ -748,6 +748,7 @@ async function main() {
       'after: p1 profession visible (флаг остался у P1)'
     )
     assert(afterMaskP2.profession === null, 'after: p2 profession hidden (флаг остался у P2)')
+    await waitForView(room, p1, (v) => v.me.revealed.profession === true, 'p1 own reveal flag after swap')
     assert(view(room, p1).me.revealed.profession === true, 'after: p1 own flag revealed.profession === true (остался)')
     assert(
       view(room, p2).me.revealed.profession !== true,
@@ -762,6 +763,7 @@ async function main() {
     await waitForView(room, host, (v) => v.voting === true, 'voting started')
     await callRaw(host, 'host_action', { type: 'vote_ban', payload: { voterId: ids.p1 } })
     await waitForView(room, host, (v) => v.players.find((pl) => pl.id === ids.p1)?._voteBanned === true, 'p1 banned')
+    await waitForView(room, p1, (v) => v.me._voteBanned === true, 'p1 sees own ban')
     assert(view(room, p1).me._voteBanned === true, 'p1 sees own ban')
     await assertFail(callRaw(p1, 'vote', { targetId: ids.p3 }), 'banned p1 cannot vote', 'запрещено')
     await callRaw(host, 'host_action', { type: 'vote_reset', payload: { voterId: ids.p1 } })
@@ -774,6 +776,7 @@ async function main() {
       },
       'p1 effect reset'
     )
+    await waitForView(room, p1, (v) => v.me._voteBanned === false && v.me._voteWeight === 1, 'p1 sees own reset')
     assert(view(room, p1).me._voteBanned === false && view(room, p1).me._voteWeight === 1, 'p1 sees own reset')
     await call(p1, 'vote', { targetId: ids.p5 })
     await waitForView(room, host, (v) => (v.voteCounts[ids.p5] ?? 0) > 0, 'p1 vote counted after reset')
@@ -785,6 +788,7 @@ async function main() {
     await waitForView(room, host, (v) => v.voting === true, 'voting is active')
     await callRaw(host, 'host_action', { type: 'vote_ban', payload: { voterId: ids.p1 } })
     await waitForView(room, host, (v) => v.players.find((pl) => pl.id === ids.p1)?._voteBanned === true, 'p1 banned')
+    await waitForView(room, p1, (v) => v.me._voteBanned === true, 'p1 sees own ban')
     assert(view(room, p1).me._voteBanned === true, 'p1 sees own ban')
     // раскрытие и скрытие работают несмотря на бан голосования
     await callRaw(p1, 'hide_reveal', { keys: ['age'] })
@@ -1602,8 +1606,14 @@ async function testMiniE2e(room) {
   }
 
   // бункер и катаклизм из mini
-  assert(mini.catastrophes.some((c) => c.id === hv.catastrophe.id), 'катастрофа из mini: ' + hv.catastrophe.id)
-  assert(mini.bunker.locations.some((l) => l.name === hv.bunker.location), 'бункер из mini: ' + hv.bunker.location)
+  assert(
+    mini.catastrophes.some((c) => c.id === hv.catastrophe.id),
+    'катастрофа из mini: ' + hv.catastrophe.id
+  )
+  assert(
+    mini.bunker.locations.some((l) => l.name === hv.bunker.location),
+    'бункер из mini: ' + hv.bunker.location
+  )
 
   // НОВОЕ: reveal/hide professionAbility через mini-пак
   {
@@ -1633,7 +1643,10 @@ async function testMiniE2e(room) {
     )
     const profs = view(room, targetSocket).me.character.professions
     const e = profs[0]
-    assert(shared.getProfessionAbility(e.professionId, e.experienceMonths, mini) !== null, 'способность не пуста (mini)')
+    assert(
+      shared.getProfessionAbility(e.professionId, e.experienceMonths, mini) !== null,
+      'способность не пуста (mini)'
+    )
     const key = 'professionAbility:' + e.entryId
 
     await call(targetSocket, 'reveal', { keys: [key] })
@@ -1645,7 +1658,9 @@ async function testMiniE2e(room) {
       (v) => {
         const pl = v.players.find((p) => p.id === targetId)
         return Boolean(
-          pl && pl.character && pl.character.professions &&
+          pl &&
+          pl.character &&
+          pl.character.professions &&
           pl.character.professions.some((ent) => ent.entryId === e.entryId && ent.ability && ent.ability.name)
         )
       },
@@ -1661,7 +1676,9 @@ async function testMiniE2e(room) {
       (v) => {
         const pl = v.players.find((p) => p.id === targetId)
         return Boolean(
-          !pl || !pl.character || !pl.character.professions ||
+          !pl ||
+          !pl.character ||
+          !pl.character.professions ||
           !pl.character.professions.some((ent) => ent.entryId === e.entryId && ent.ability && ent.ability.name)
         )
       },
@@ -1697,9 +1714,17 @@ async function testMiniE2e(room) {
           `randomize ${key} установлен`
         )
         const val = firstName(String(view(room, targetSocket).me.character[key] || ''))
-        const poolMap = { hobby: 'hobbies', phobia: 'phobias', trait: 'traits', bigInventory: 'bigInventory', backpack: 'backpack', fact: 'facts' }
+        const poolMap = {
+          hobby: 'hobbies',
+          phobia: 'phobias',
+          trait: 'traits',
+          bigInventory: 'bigInventory',
+          backpack: 'backpack',
+          fact: 'facts'
+        }
         assert(miniIds[poolMap[key]].has(val), `randomize ${key} из mini: ${val}`)
-        if (key === 'hobby' || key === 'bigInventory') assert(val.startsWith('Mini '), `randomize ${key} префикс Mini: ${val}`)
+        if (key === 'hobby' || key === 'bigInventory')
+          assert(val.startsWith('Mini '), `randomize ${key} префикс Mini: ${val}`)
       }
       await call(host, 'host_action', {
         type: 'randomize_characteristic',
@@ -1722,12 +1747,22 @@ async function testMiniE2e(room) {
         type: 'set_characteristic',
         payload: { playerId: targetId, key: 'hobby', value: `${mini.hobbies[0].name} (Любитель)` }
       })
-      await waitForView(room, targetSocket, (v) => v.me.character.hobby.includes(mini.hobbies[0].name), 'hobby установлен')
+      await waitForView(
+        room,
+        targetSocket,
+        (v) => v.me.character.hobby.includes(mini.hobbies[0].name),
+        'hobby установлен'
+      )
       await call(host, 'host_action', {
         type: 'add_characteristic',
         payload: { playerId: targetId, key: 'hobby', value: `${mini.hobbies[1].name} (Опытный)` }
       })
-      await waitForView(room, targetSocket, (v) => v.me.character.hobby.includes(mini.hobbies[1].name), 'хобби добавлен')
+      await waitForView(
+        room,
+        targetSocket,
+        (v) => v.me.character.hobby.includes(mini.hobbies[1].name),
+        'хобби добавлен'
+      )
       await assertFail(
         call(host, 'host_action', {
           type: 'set_characteristic',
@@ -1740,23 +1775,31 @@ async function testMiniE2e(room) {
         type: 'set_characteristic',
         payload: { playerId: targetId, key: 'health', value: `${mini.diagnoses[0].name} (лёгкая)` }
       })
-      await waitForView(room, targetSocket, (v) => v.me.character.health.includes(mini.diagnoses[0].name), 'диагноз установлен')
+      await waitForView(
+        room,
+        targetSocket,
+        (v) => v.me.character.health.includes(mini.diagnoses[0].name),
+        'диагноз установлен'
+      )
       await call(host, 'host_action', {
         type: 'set_characteristic',
         payload: { playerId: targetId, key: 'телосложение', value: mini.builds[0].name }
       })
-      await waitForView(room, targetSocket, (v) => v.me.character.health.includes(mini.builds[0].name), 'телосложение установлено')
-      await call(host, 'host_action', {
-        type: 'set_characteristic',
-        payload: { playerId: targetId, key: 'specialCard', value: mini.specialCards[0].name }
-      })
       await waitForView(
         room,
         targetSocket,
-        (v) => v.me.character.specialCardId === mini.specialCards[0].id,
-        'спецкарта установлена'
+        (v) => v.me.character.health.includes(mini.builds[0].name),
+        'телосложение установлено'
       )
-      assert(view(room, targetSocket).me.character.specialCardId === mini.specialCards[0].id, 'specialCardId совпадает с mini')
+      const curSpecial = view(room, targetSocket).me.character
+      const card1 = mini.specialCards.find((c) => c.id !== curSpecial.specialCardId2)
+      assert(card1, 'в mini есть спецкарта, не занятая в specialCard2')
+      await call(host, 'host_action', {
+        type: 'set_characteristic',
+        payload: { playerId: targetId, key: 'specialCard', value: card1.name }
+      })
+      await waitForView(room, targetSocket, (v) => v.me.character.specialCardId === card1.id, 'спецкарта установлена')
+      assert(view(room, targetSocket).me.character.specialCardId === card1.id, 'specialCardId совпадает с mini')
     }
     console.log('  ok: mini ручной ввод справочника')
 
@@ -1772,10 +1815,15 @@ async function testMiniE2e(room) {
         type: 'remove_characteristic_value',
         payload: { playerId: targetId, key: 'profession', value: profName }
       })
-      await waitForView(room, targetSocket, (v) => {
-        const ps = v.me.character?.professions || []
-        return ps.length === before - 1
-      }, 'профессия удалена по имени (mini)')
+      await waitForView(
+        room,
+        targetSocket,
+        (v) => {
+          const ps = v.me.character?.professions || []
+          return ps.length === before - 1
+        },
+        'профессия удалена по имени (mini)'
+      )
     }
     console.log('  ok: mini удаление профессии по имени')
 
@@ -1805,11 +1853,149 @@ async function testMiniE2e(room) {
   const res = await callRaw(host, 'get_pack_list', {})
   assert(res.ok, 'get_pack_list ok: ' + (res.error ?? ''))
   assert(Array.isArray(res.packs), 'get_pack_list возвращает паки')
+  const byId = Object.fromEntries(res.packs.map((m) => [m.id, m]))
+  const miniManifest = byId['mini']
+  const baseManifest = byId['base']
+  assert(miniManifest, 'манифест mini есть')
+  assert(baseManifest, 'манифест base есть')
+  assert(
+    Array.isArray(miniManifest.tags) && miniManifest.tags.includes('demo'),
+    'mini.tags содержит demo: ' + JSON.stringify(miniManifest.tags)
+  )
+  assert(
+    Array.isArray(baseManifest.tags) && baseManifest.tags.length === 0,
+    'base.tags пуст: ' + JSON.stringify(baseManifest.tags)
+  )
   for (const m of res.packs) {
     assert(m.counts && typeof m.counts.professions === 'number', 'манифест с counts: ' + m.id)
+    assert(Array.isArray(m.tags), 'у манифеста есть массив tags: ' + m.id)
     assert(!('professions' in m) && !('hobbies' in m) && !('diagnoses' in m), 'манифест без полей контента: ' + m.id)
   }
-  console.log('  ok: get_pack_list манифесты только с counts')
+  console.log('  ok: get_pack_list манифесты с tags, только counts')
+
+  // НОВОЕ: уникальность рандомизации хобби/фобии (mini-пак, пул детерминированно до 2 свободных имён)
+  {
+    const live = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+    assert(live.length >= 1, 'нужен минимум один живой онлайн-гость')
+    const guestSocket = await socketForPlayer(room, live[0].id)
+    const guestId = room.sockets.get(guestSocket).id
+    const others = hostView(room).players.filter((p) => p.id !== guestId && p.status === 'alive')
+
+    // гостю ровно 2 слота хобби и 2 фобии
+    await call(host, 'host_action', {
+      type: 'add_characteristic',
+      payload: { playerId: guestId, key: 'hobby', random: true }
+    })
+    await call(host, 'host_action', {
+      type: 'add_characteristic',
+      payload: { playerId: guestId, key: 'hobby', random: true }
+    })
+    await call(host, 'host_action', {
+      type: 'add_characteristic',
+      payload: { playerId: guestId, key: 'phobia', random: true }
+    })
+    await call(host, 'host_action', {
+      type: 'add_characteristic',
+      payload: { playerId: guestId, key: 'phobia', random: true }
+    })
+    await waitForView(room, guestSocket, (v) => (v.me.character?.hobby?.split(', ').length ?? 0) >= 2, 'гость 2 хобби')
+    await waitForView(room, guestSocket, (v) => (v.me.character?.phobia?.split(', ').length ?? 0) >= 2, 'гость 2 фобии')
+
+    // генерация пака может дать больше двух слотов; приводим гостя к ровно 2/2
+    const slotCount = (key) =>
+      String(view(room, guestSocket).me.character[key] || '')
+        .split(', ')
+        .filter(Boolean).length
+    for (const key of ['hobby', 'phobia']) {
+      while (slotCount(key) > 2) {
+        const values = String(view(room, guestSocket).me.character[key]).split(', ').filter(Boolean)
+        const value = values[values.length - 1]
+        await call(host, 'host_action', {
+          type: 'remove_characteristic_value',
+          payload: { playerId: guestId, key, value }
+        })
+        await waitForView(
+          room,
+          guestSocket,
+          (v) =>
+            !String(v.me.character[key] || '')
+              .split(', ')
+              .includes(value),
+          `лишнее ${key} убрано`
+        )
+      }
+    }
+
+    const hobbyPool = new Set(mini.hobbies.map((h) => h.name))
+    const phobiaPool = new Set(mini.phobias.map((p) => p.name))
+
+    const freeNames = async (key) => {
+      const full = (await call(host, 'get_full_characters', {})).characters
+      const pool = key === 'hobby' ? hobbyPool : phobiaPool
+      const taken = new Set()
+      for (const c of full) {
+        for (const p of String(c.character?.[key] || '').split(', ')) {
+          const n = p.split(' (')[0]
+          if (n) taken.add(n)
+        }
+      }
+      return [...pool].filter((n) => !taken.has(n))
+    }
+
+    // остальным добиваем random: true до состояния, когда свободных имён остаётся ровно 2
+    for (const key of ['hobby', 'phobia']) {
+      let tries = 0
+      while ((await freeNames(key)).length > 2 && tries++ < 300) {
+        const target = others[(tries - 1) % others.length]
+        await call(host, 'host_action', {
+          type: 'add_characteristic',
+          payload: { playerId: target.id, key, random: true }
+        })
+        await sleep(40)
+      }
+      assert(
+        (await freeNames(key)).length === 2,
+        `не удалось оставить ровно 2 свободных ${key}: осталось ${(await freeNames(key)).length}`
+      )
+    }
+
+    const checkUniqueness = async (key) => {
+      const full = (await call(host, 'get_full_characters', {})).characters
+      const byId = Object.fromEntries(full.map((c) => [c.id, c]))
+      const g = byId[guestId]
+      const parts = String(g.character[key] || '')
+        .split(', ')
+        .map((p) => p.split(' (')[0])
+        .filter(Boolean)
+      assert(new Set(parts).size === parts.length, `${key}: имена гостя дублируются: ${JSON.stringify(parts)}`)
+      const othersNames = new Set()
+      for (const c of full) {
+        if (c.id === guestId) continue
+        for (const p of String(c.character?.[key] || '').split(', ')) othersNames.add(p.split(' (')[0])
+      }
+      for (const name of parts) {
+        assert(!othersNames.has(name), `${key}: имя гостя "${name}" пересекается с другими`)
+      }
+      return parts.length
+    }
+
+    for (let round = 0; round < 2; round++) {
+      await call(host, 'host_action', {
+        type: 'randomize_characteristic',
+        payload: { playerId: guestId, key: 'hobby' }
+      })
+      await waitForView(room, guestSocket, (v) => typeof v.me.character?.hobby === 'string', 'randomize hobby')
+      assert((await checkUniqueness('hobby')) === 2, 'хобби слотов после рандомизации')
+
+      await call(host, 'host_action', {
+        type: 'randomize_characteristic',
+        payload: { playerId: guestId, key: 'phobia' }
+      })
+      await waitForView(room, guestSocket, (v) => typeof v.me.character?.phobia === 'string', 'randomize phobia')
+      assert((await checkUniqueness('phobia')) === 2, 'фобии слотов после рандомизации')
+    }
+    console.log('  ok: рандомизация хобби/фобии уникальна между слотами и игроками (mini)')
+  }
 
   // финиш, сброс сохраняет packId, повторный старт снова из mini
   await toFinish(room)
@@ -1818,8 +2004,14 @@ async function testMiniE2e(room) {
   assert(hostView(room).settings.packId === 'mini', 'packId сохранён после сброса')
   await startGame(room)
   const hv2 = hostView(room)
-  assert(mini.catastrophes.some((c) => c.id === hv2.catastrophe.id), 'катаклизм из mini после рестарта')
-  assert(mini.bunker.locations.some((l) => l.name === hv2.bunker.location), 'бункер из mini после рестарта')
+  assert(
+    mini.catastrophes.some((c) => c.id === hv2.catastrophe.id),
+    'катаклизм из mini после рестарта'
+  )
+  assert(
+    mini.bunker.locations.some((l) => l.name === hv2.bunker.location),
+    'бункер из mini после рестарта'
+  )
   await ensureLobby(room)
 
   console.log('-- mini e2e tests done --')
