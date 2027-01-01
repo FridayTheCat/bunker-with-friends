@@ -31,7 +31,7 @@
 | `npm run check` | lint → format:check → content:validate → build |
 | `npm run test:smoke` | сокет-смоук, 37 кейсов |
 | `npm run test:socket` | socket e2e |
-| `npm run test:browser` | browser e2e (headless Edge через CDP) |
+| `npm run test:browser` | browser e2e (headless Edge через CDP). Конфигурируется через env: BUNKER_BROWSER, BUNKER_HEADLESS, BUNKER_CDP_PORT, BUNKER_SERVER_URL, BUNKER_CLIENT_URL |
 
 `test:socket` и `test:browser` ожидают **запущенный сервер** на `http://localhost:4000`. Поднять `npm start` перед прогоном.
 

@@ -170,3 +170,4 @@ ESLint flat config + Prettier в корне. Отключено или пони�
 - Snapshot-restore: защита от краша сервера без потери партии; пак обязан попадать в снапшот. Старые снапшоты можно удалить, миграция не нужна.
 
 Мультиязычность не планируется.
+Браузерный тест конфигурируется через BUNKER_BROWSER, BUNKER_HEADLESS, BUNKER_CDP_PORT, BUNKER_SERVER_URL, BUNKER_CLIENT_URL. Версия prettier запинена.\n
