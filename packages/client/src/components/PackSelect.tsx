@@ -56,8 +56,6 @@ export default function PackSelect({ packs, value, onChange, disabled }: PackSel
     }
   }, [])
 
-  const demoHint = selected?.tags?.includes('demo')
-
   return (
     <div className="relative inline-block w-56">
       <button
