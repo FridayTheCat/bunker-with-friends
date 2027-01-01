@@ -28,7 +28,7 @@
 | `npm run lint` / `lint:fix` | ESLint |
 | `npm run format` / `format:check` | Prettier |
 | `npm run content:validate` | валидация всех контент-паков |
-| `npm run check` | lint → format:check → content:validate → build |
+| `npm run check` | lint → format:check → build → content:validate |
 | `npm run test:smoke` | сокет-смоук, 37 кейсов |
 | `npm run test:socket` | socket e2e |
 | `npm run test:browser` | browser e2e (headless Edge через CDP). Конфигурируется через env: BUNKER_BROWSER, BUNKER_HEADLESS, BUNKER_CDP_PORT, BUNKER_SERVER_URL, BUNKER_CLIENT_URL |
@@ -116,6 +116,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - `npm run build`
 - `npm run lint` — 0 ошибок
 - `npm run content:validate`
+- `content:validate` и скрипты экстракции контента требуют собранного `@bunker/shared` (dist). `npm run check` теперь идёт lint → format:check → build → content:validate.
 - `npm run test:smoke`
 - `npm run test:socket` — 5 прогонов подряд
 - `npm run test:browser` — 3 прогона подряд
