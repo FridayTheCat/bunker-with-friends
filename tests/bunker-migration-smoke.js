@@ -150,7 +150,12 @@ async function case1(room) {
   const profs = view(room, p1).me.character.professions
   const abilityKey = (e) => 'professionAbility:' + e.entryId
   const revealable = profs.filter(
-    (e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths, require('@bunker/shared').BASE_PACK) !== null
+    (e) =>
+      require('@bunker/shared').getProfessionAbility(
+        e.professionId,
+        e.experienceMonths,
+        require('@bunker/shared').BASE_PACK
+      ) !== null
   )
   const others = profs.filter((e) => e.entryId !== revealable[0].entryId)
 
@@ -212,7 +217,12 @@ async function case2(room) {
   // Убеждаемся, что у профессии есть способность (опыт Опытный = 36 месяцев > 12)
   const profs = view(room, p1).me.character.professions
   const revealable = profs.filter(
-    (e) => require('@bunker/shared').getProfessionAbility(e.professionId, e.experienceMonths, require('@bunker/shared').BASE_PACK) !== null
+    (e) =>
+      require('@bunker/shared').getProfessionAbility(
+        e.professionId,
+        e.experienceMonths,
+        require('@bunker/shared').BASE_PACK
+      ) !== null
   )
   assert(revealable.length > 0, 'at least one revealable profession')
 
@@ -383,7 +393,9 @@ async function case6(room) {
     'стаж обеих профессий установлен'
   )
   const profs = view(room, p1).me.character.professions
-  const revealable = profs.filter((e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null)
+  const revealable = profs.filter(
+    (e) => shared.getProfessionAbility(e.professionId, e.experienceMonths, shared.BASE_PACK) !== null
+  )
   assert(revealable.length > 0, 'at least one revealable profession')
   const entryId = revealable[0].entryId
   const key = 'professionAbility:' + entryId
@@ -1407,7 +1419,10 @@ async function case35(room) {
   const { generateCharacter, experienceLabel } = shared
   const seen = new Set()
   for (let i = 0; i < 200; i++) {
-    const ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() }, shared.BASE_PACK)
+    const ch = generateCharacter(
+      { professions: new Set(), hobbies: new Set(), bigInventory: new Set() },
+      shared.BASE_PACK
+    )
     const label = experienceLabel(ch.professions[0].experienceMonths)
     seen.add(label)
   }

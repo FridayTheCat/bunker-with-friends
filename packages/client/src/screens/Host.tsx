@@ -229,7 +229,9 @@ const renderPlayerAbilities = (pack: Pack | null, p: PlayerViewOther, isMe: bool
   const profEls = (ch.professions || []).map((e: any) => {
     const shown = isMe || !!p.revealed['professionAbility:' + e.entryId]
     if (!shown) return null
-    const ability = isMe ? (e.ability ?? (pack ? getProfessionAbility(e.professionId, e.experienceMonths, pack) : null)) : e.ability
+    const ability = isMe
+      ? (e.ability ?? (pack ? getProfessionAbility(e.professionId, e.experienceMonths, pack) : null))
+      : e.ability
     const isEmpty = !ability || ability.name === ''
     let signature: string | null = null
     if (e.professionName && e.tierLabel) {

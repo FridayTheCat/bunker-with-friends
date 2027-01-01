@@ -601,8 +601,7 @@ function PlayView({ view }: { view: PlayerView }) {
                 const prof = pack ? pack.professions.find((p) => p.id === entry.professionId) : undefined
                 const profName = prof?.name ?? entry.professionId
                 const tierLabel = experienceLabel(entry.experienceMonths)
-                const ability =
-                  entry.ability ?? getProfessionAbility(entry.professionId, entry.experienceMonths, pack)
+                const ability = entry.ability ?? getProfessionAbility(entry.professionId, entry.experienceMonths, pack)
                 const isEmpty = ability === null
                 return (
                   <div key={key} className="rounded border border-slate-800/80 bg-[#0b0f14]/40 p-3">
@@ -835,7 +834,7 @@ function PlayView({ view }: { view: PlayerView }) {
                           .filter((e: any) => p.revealed?.['professionAbility:' + e.entryId])
                           .map((e: any) => {
                             const prof = pack ? pack.professions.find((x) => x.id === e.professionId) : undefined
-      const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths, pack)
+                            const ability = e.ability ?? getProfessionAbility(e.professionId, e.experienceMonths, pack)
                             if (!ability) {
                               const tierLabel = experienceLabel(e.experienceMonths)
                               return (

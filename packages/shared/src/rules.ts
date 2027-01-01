@@ -294,11 +294,7 @@ export function stripHealthyIfDiagnosed(diagnoses: string[]): string[] {
   return diagnoses
 }
 
-export function generateHealthElements(
-  count: number,
-  pack: Pack,
-  rng: () => number = Math.random
-): string[] {
+export function generateHealthElements(count: number, pack: Pack, rng: () => number = Math.random): string[] {
   const elements: string[] = []
   for (let i = 0; i < count; i++) {
     elements.push(randomPick([HEALTHY_TEXT, ...names(pack.diagnoses)], rng))
@@ -310,11 +306,7 @@ export function sanitizeHealthElements(diagnoses: string[]): string[] {
   return stripHealthyIfDiagnosed(diagnoses)
 }
 
-export function regenerateHealth(
-  currentHealth: string,
-  pack: Pack,
-  rng: () => number = Math.random
-): string {
+export function regenerateHealth(currentHealth: string, pack: Pack, rng: () => number = Math.random): string {
   const { diagnoses, bodyBuild } = parseHealthString(currentHealth)
   const parts = splitList(diagnoses).filter(Boolean)
   const count = parts.length || 1
@@ -406,11 +398,7 @@ export function randomizeCharacteristic(char: Character, key: string, pack: Pack
   }
 }
 
-export function randomCharacteristicValue(
-  key: string,
-  pack: Pack,
-  rng: () => number = Math.random
-): string {
+export function randomCharacteristicValue(key: string, pack: Pack, rng: () => number = Math.random): string {
   const r = () => Math.random()
   switch (key) {
     case 'gender':

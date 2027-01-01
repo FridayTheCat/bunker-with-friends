@@ -110,9 +110,11 @@ export const GetPackListSchema = z.object({})
 export type GetPackListInput = z.infer<typeof GetPackListSchema>
 
 export const PackListSchema = z.object({
-  packs: z.array(z.custom<PackManifest>((val) => Boolean(val && typeof val === 'object' && 'id' in val), {
-    message: 'packs must be an array of PackManifest objects'
-  }))
+  packs: z.array(
+    z.custom<PackManifest>((val) => Boolean(val && typeof val === 'object' && 'id' in val), {
+      message: 'packs must be an array of PackManifest objects'
+    })
+  )
 })
 export type PackListInput = z.infer<typeof PackListSchema>
 

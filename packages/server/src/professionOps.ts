@@ -70,11 +70,7 @@ export function parseProfessionInput(text: string, pack: Pack): { professionId: 
   return out
 }
 
-export function syncRevealed(
-  character: Character | null,
-  revealed: RevealedFlags,
-  pack: Pack
-): RevealedFlags {
+export function syncRevealed(character: Character | null, revealed: RevealedFlags, pack: Pack): RevealedFlags {
   const next: RevealedFlags = { ...revealed }
   if (!character) {
     for (const k of Object.keys(next)) {

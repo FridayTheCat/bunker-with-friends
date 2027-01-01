@@ -1,5 +1,13 @@
 import { useState, useEffect } from 'react'
-import type { PlayerView, FullCharacterData, Bunker, Catastrophe, Character, PlayerStatus, Pack } from '@bunker/shared/pure'
+import type {
+  PlayerView,
+  FullCharacterData,
+  Bunker,
+  Catastrophe,
+  Character,
+  PlayerStatus,
+  Pack
+} from '@bunker/shared/pure'
 import { getProfessionById, experienceLabel, parseHealthString, generateSurvivalPrompt } from '@bunker/shared/pure'
 import type { Socket } from 'socket.io-client'
 import { usePack } from '../hooks/useActivePack'
@@ -54,7 +62,12 @@ function generateCharacterPrompt(character: Character, pack: Pack | null): strin
   return `Сгенерируй изображение персонажа в полный рост:\n${describeCharacter(character, pack)}\n${STYLE_SUFFIX}`
 }
 
-function generateSurvivorsPrompt(characters: Character[], bunker: Bunker, catastrophe: Catastrophe, pack: Pack | null): string {
+function generateSurvivorsPrompt(
+  characters: Character[],
+  bunker: Bunker,
+  catastrophe: Catastrophe,
+  pack: Pack | null
+): string {
   const blocks = characters.map((c, i) => `Персонаж ${i + 1}:\n${describeCharacter(c, pack)}`).join('\n\n')
   return `Сгенерируй изображение:\nГруппа выживших, ${characters.length} человек, в бункере "${bunker.location}" (построен в ${bunker.year} году) после катаклизма "${catastrophe.name}":\n\n${blocks}\n\n${STYLE_SUFFIX}`
 }
