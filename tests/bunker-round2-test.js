@@ -296,6 +296,188 @@ async function startGame(room) {
   await waitForView(room, room.host, (v) => v.started === true, 'start')
 }
 
+async function testPayloadLeaks(room) {
+  console.log('\n-- payload leak regressions --')
+
+  async function resetAndStart() {
+    await ensureLobby(room)
+    await ensurePlayers(room, hostView(room).settings.minPlayers)
+    await call(room.host, 'start_game', {})
+    await waitForView(room, room.host, (v) => v.started === true && v.finished === false, 'fresh game started')
+  }
+
+  async function syncGuest(socket) {
+    const v = view(room, socket)
+    const hidden = shared.REVEAL_KEYS.find((k) => v.me.revealed[k] !== true)
+    assert(hidden, 'есть скрытая характеристика для синхронизации')
+    await call(socket, 'reveal', { keys: [hidden] })
+    await waitForView(
+      room,
+      socket,
+      (x) => x.log.some((e) => e.action === 'Раскрытие характеристик' && e.details.includes(hidden)),
+      'гость догнал состояние'
+    )
+  }
+
+  async function assertNoSecret(socket, secret, label) {
+    assert(!JSON.stringify(view(room, socket).log).includes(secret), label + ': значение утекло в журнал гостя')
+  }
+
+  // 1. Журнал: hostOnly скрывает скрытые значения у не-ведущего
+  await resetAndStart()
+  {
+    const live = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+    assert(live.length >= 3, 'нужно минимум три живых игрока')
+    const target = live[0]
+    const observer = live[1]
+    const targetSocket = await socketForPlayer(room, target.id)
+    const observerSocket = await socketForPlayer(room, observer.id)
+
+    const targetView = view(room, targetSocket)
+    if (targetView.me.revealed.hobby === true) {
+      await call(targetSocket, 'hide_reveal', { keys: ['hobby'] })
+      await waitForView(room, targetSocket, (v) => v.me.revealed.hobby === false, 'hobby скрыт')
+    }
+
+    const unique = (prefix) => `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`
+    const setSecret = unique('СЕТ')
+    const pack = shared.getPack(hostView(room).settings.packId)
+    const currentHobby = view(room, targetSocket).me.character?.hobby ?? ''
+    const hobbyName = pack.hobbies.map((h) => h.name).find((n) => !currentHobby.includes(n))
+    assert(hobbyName, 'есть свободное хобби')
+    const hobbyValue = `${hobbyName} (Новичок)`
+
+    await call(room.host, 'host_action', {
+      type: 'set_characteristic',
+      payload: { playerId: target.id, key: 'trait', value: setSecret }
+    })
+    await waitForView(room, room.host, (v) => JSON.stringify(v.log).includes(setSecret), 'host log set')
+    await syncGuest(observerSocket)
+    assert(
+      view(room, room.host).log.some((e) => e.hostOnly === true && e.details.includes(setSecret)),
+      'host set log entry has hostOnly'
+    )
+    assertNoSecret(observerSocket, setSecret, 'set_characteristic')
+
+    await call(room.host, 'host_action', {
+      type: 'add_characteristic',
+      payload: { playerId: target.id, key: 'hobby', value: hobbyValue }
+    })
+    await waitForView(room, room.host, (v) => JSON.stringify(v.log).includes(hobbyValue), 'host log add')
+    await syncGuest(observerSocket)
+    assert(
+      view(room, room.host).log.some((e) => e.hostOnly === true && e.details.includes(hobbyValue)),
+      'host add log entry has hostOnly'
+    )
+    assertNoSecret(observerSocket, hobbyValue, 'add_characteristic')
+
+    await call(room.host, 'host_action', {
+      type: 'remove_characteristic_value',
+      payload: { playerId: target.id, key: 'hobby', value: hobbyValue }
+    })
+    await waitForView(
+      room,
+      room.host,
+      (v) => JSON.stringify(v.log).includes(`убрано '${hobbyValue}'`),
+      'host log remove'
+    )
+    await syncGuest(observerSocket)
+    assert(
+      view(room, room.host).log.some((e) => e.hostOnly === true && e.details.includes(`убрано '${hobbyValue}'`)),
+      'host remove log entry has hostOnly'
+    )
+    assertNoSecret(observerSocket, hobbyValue, 'remove_characteristic_value')
+  }
+
+  // 2. Заметки: чужие заметки видны только ведущему
+  await resetAndStart()
+  {
+    const live = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+    assert(live.length >= 2, 'нужно минимум два живых игрока')
+    const target = live[0]
+    const observer = live[1]
+    assert(target.id !== observer.id, 'наблюдатель и цель — разные игроки')
+    const observerSocket = await socketForPlayer(room, observer.id)
+
+    const note = `ЗАМЕТКА_${Date.now()}_${Math.floor(Math.random() * 1e6)}`
+    await call(room.host, 'save_note', { playerId: target.id, note })
+    await syncGuest(observerSocket)
+
+    assert(view(room, room.host).players.find((p) => p.id === target.id)?.notes === note, 'host sees note')
+    assert(
+      view(room, observerSocket).players.find((p) => p.id === target.id)?.notes === '',
+      'guest sees empty note for other'
+    )
+    assert(view(room, observerSocket).me.notes === '', 'guest own notes untouched')
+  }
+
+  // 3. Голосование: цели и распределение скрыты и у гостя, и у ведущего
+  await resetAndStart()
+  {
+    const live = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+    assert(live.length >= 3, 'нужно минимум три живых игрока')
+    const voter = live[0]
+    const target = live[1]
+    const observer = live[2]
+    assert(new Set([voter.id, target.id, observer.id]).size === 3, 'голосующий, цель и наблюдатель — разные игроки')
+    const voterSocket = await socketForPlayer(room, voter.id)
+    const observerSocket = await socketForPlayer(room, observer.id)
+
+    await call(room.host, 'host_action', { type: 'start_voting', payload: {} })
+    await waitForView(room, room.host, (v) => v.voting === true && v.votedCount === 0, 'voting started')
+    await call(voterSocket, 'vote', { targetId: target.id })
+    await waitForView(
+      room,
+      voterSocket,
+      (v) => v.myVote === target.id && v.voters.includes(voter.id) && v.votedCount === 1,
+      'vote recorded'
+    )
+
+    const checkHidden = (v, label) => {
+      assert(Object.keys(v.voteCounts).length === 0, label + ': voteCounts visible during voting')
+      assert(v.pendingElimination.length === 0, label + ': pendingElimination visible during voting')
+      assert(
+        v.players.every((p) => p.voteTarget === null),
+        label + ': other voteTarget visible during voting'
+      )
+      assert(v.voters.includes(voter.id), label + ': voter missing from voters')
+      assert(v.votedCount === 1, label + ': votedCount wrong')
+      assert(!JSON.stringify(v.log).includes(target.name), label + ': target name in log')
+    }
+    checkHidden(view(room, voterSocket), 'guest voter')
+    checkHidden(view(room, observerSocket), 'guest observer')
+    checkHidden(view(room, room.host), 'host')
+
+    await call(room.host, 'host_action', { type: 'end_voting', payload: {} })
+    await waitForView(room, room.host, (v) => !v.voting && Object.keys(v.voteCounts).length > 0, 'voting ended')
+    await waitForView(
+      room,
+      voterSocket,
+      (v) => !v.voting && v.voteCounts[target.id] === 1 && v.pendingElimination.includes(target.id),
+      'guest sees final tally'
+    )
+    const h = view(room, room.host)
+    assert(h.voteCounts[target.id] === 1, 'host final vote count')
+    assert(h.pendingElimination.includes(target.id), 'host final candidates')
+    const gv = view(room, voterSocket)
+    assert(gv.voteCounts[target.id] === 1, 'guest final vote count')
+    assert(gv.pendingElimination.includes(target.id), 'guest final candidates')
+    assert(gv.myVote === target.id, 'guest keeps own vote after end')
+    assert(!JSON.stringify(gv.log).includes(target.name), 'target name absent from log after end')
+
+    const full = (await call(room.host, 'get_full_characters', {})).characters
+    assert(full.length > 0, 'host gets full characters')
+    await assertFail(
+      call(observerSocket, 'get_full_characters', {}),
+      'guest get_full_characters rejected',
+      'Только ведущий'
+    )
+  }
+
+  await ensureLobby(room)
+  console.log('  ok: журнал hostOnly, чужие заметки, приватность голосования, get_full_characters')
+}
+
 async function main() {
   const shared = require('@bunker/shared')
   const room = await createRoom(7, 6)
@@ -351,7 +533,7 @@ async function main() {
   await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
   await waitForView(room, host, (v) => v.voting === true && v.votedCount === 0, 'voting started')
   await call(p2, 'vote', { targetId: ids.p3 })
-  await waitForView(room, host, (v) => (v.voteCounts[ids.p3] ?? 0) > 0, 'vote counted while active')
+  await waitForView(room, host, (v) => v.voters.includes(ids.p2) && v.votedCount === 1, 'vote counted while active')
   console.log('  ok: voting starts on host command and accepts votes')
 
   // 3. host ends voting; votes locked, can start a new round
@@ -360,19 +542,14 @@ async function main() {
   await callRaw(host, 'host_action', { type: 'start_voting', payload: {} })
   await waitForView(room, host, (v) => v.voting === true && v.votedCount === 0, 'new voting round started and cleared')
   await call(p3, 'vote', { targetId: ids.p4 })
-  await waitForView(room, host, (v) => (v.voteCounts[ids.p4] ?? 0) > 0, 'vote in new round')
+  await waitForView(room, host, (v) => v.voters.includes(ids.p3) && v.votedCount === 1, 'vote in new round')
   console.log('  ok: host ends voting and starts a new round')
 
   // 4. host can reset votes inside active voting
   await call(host, 'clear_votes', {})
-  await waitForView(
-    room,
-    host,
-    (v) => v.voting === true && Object.values(v.voteCounts).every((c) => c === 0),
-    'votes reset inside active voting'
-  )
+  await waitForView(room, host, (v) => v.voting === true && v.voters.length === 0, 'votes reset inside active voting')
   await call(p4, 'vote', { targetId: ids.p5 })
-  await waitForView(room, host, (v) => (v.voteCounts[ids.p5] ?? 0) > 0, 'vote after reset')
+  await waitForView(room, host, (v) => v.voters.includes(ids.p4) && v.votedCount === 1, 'vote after reset')
   console.log('  ok: host resets votes while voting is active')
 
   // 6. old phase action rejected
@@ -779,7 +956,7 @@ async function main() {
     await waitForView(room, p1, (v) => v.me._voteBanned === false && v.me._voteWeight === 1, 'p1 sees own reset')
     assert(view(room, p1).me._voteBanned === false && view(room, p1).me._voteWeight === 1, 'p1 sees own reset')
     await call(p1, 'vote', { targetId: ids.p5 })
-    await waitForView(room, host, (v) => (v.voteCounts[ids.p5] ?? 0) > 0, 'p1 vote counted after reset')
+    await waitForView(room, host, (v) => v.voters.includes(ids.p1), 'p1 vote counted after reset')
     console.log('  ok: vote_reset unbans player and they can vote again')
   }
 
@@ -1519,6 +1696,8 @@ async function main() {
       await ensureLobby(room)
       console.log('  ok: регресс двойного финиша')
     }
+
+    await testPayloadLeaks(room)
 
     await testPackDelivery(room)
 

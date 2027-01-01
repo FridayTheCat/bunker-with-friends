@@ -211,7 +211,7 @@ export class GameEngine {
     if (voterId === targetId) throw new Error('Нельзя голосовать за себя')
     room.votes.set(voterId, targetId)
     voter.voteTarget = targetId
-    this.rm.log(room, voterId, 'Голос', `за ${target.name}`)
+    this.rm.log(room, voterId, 'Голос', 'проголосовал')
     this.maybeAutoEndVoting(room, voterId)
   }
 
@@ -553,7 +553,7 @@ export class GameEngine {
     } else {
       throw new Error(`Характеристика „${key}“ недоступна для редактирования`)
     }
-    this.rm.log(room, hostId, 'Характеристика установлена', `${p.name}: ${key} = '${value}'`)
+    this.rm.log(room, hostId, 'Характеристика установлена', `${p.name}: ${key} = '${value}'`, true)
   }
 
   addCharacteristicValue(
@@ -581,7 +581,7 @@ export class GameEngine {
         if (!pick) throw new Error('Профессии в комнате закончились')
         ch.professions = [...(ch.professions || []), makeEntry(pick.id, randomExperienceMonths())]
         p.revealed = syncRevealed(ch, p.revealed, pack) as any
-        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`, true)
         return
       }
       if (key === 'hobby') {
@@ -599,7 +599,7 @@ export class GameEngine {
         const parts = splitList(cur)
         parts.push(`${pick.name} (${randomHobbyLevel()})`)
         ch.hobby = joinList(parts)
-        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`, true)
         return
       }
       if (key === 'bigInventory') {
@@ -615,7 +615,7 @@ export class GameEngine {
         const parts = splitList(cur)
         parts.push(pick.name)
         ch.bigInventory = joinList(parts)
-        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`)
+        this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${pick.name}'`, true)
         return
       }
       entry = randomCharacteristicValue(key, pack)
@@ -662,7 +662,7 @@ export class GameEngine {
     } else {
       throw new Error(`Характеристика „${key}“ недоступна для добавления`)
     }
-    this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${entry}'`)
+    this.rm.log(room, hostId, 'Характеристика добавлена', `${p.name}: ${key} += '${entry}'`, true)
   }
 
   voteX2(room: Room, hostId: string, voterId: string): void {
@@ -735,7 +735,7 @@ export class GameEngine {
         ch.professions = profs.filter((_: any, i: any) => i !== targetIdx)
       }
       p.revealed = syncRevealed(ch, p.revealed, pack) as any
-      this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: профессия убрана`)
+      this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: профессия убрана`, true)
       return
     }
     if (
@@ -776,7 +776,7 @@ export class GameEngine {
           const cur = typeof ch[key] === 'string' ? ch[key] : ''
           if (idx === 0 && cur !== '') ch[key] = ''
         }
-        this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано по индексу ${idx}`)
+        this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано по индексу ${idx}`, true)
         return
       }
       if (key === 'hobby' || key === 'phobia') {
@@ -803,7 +803,7 @@ export class GameEngine {
           .filter((v: string) => v !== valueToRemove)
         ch[key] = parts.length > 0 ? parts.join(', ') : null
       }
-      this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`)
+      this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`, true)
       return
     }
     if (key === 'степень болезни') {
@@ -833,7 +833,7 @@ export class GameEngine {
         .filter((v: string) => v !== valueToRemove)
       ch[key] = parts.length > 0 ? parts.join(', ') : null
     }
-    this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`)
+    this.rm.log(room, hostId, 'Характеристика удалена', `${p.name}: ${key} убрано '${valueToRemove}'`, true)
   }
 
   randomizeCharacteristic(
@@ -1120,7 +1120,10 @@ export class GameEngine {
       room.votes.set(voterId, targetId)
       voter.voteTarget = targetId
     }
-    this.rm.log(room, hostId, 'Голос установлен ведущим', `${voter.name} → ${targetId ?? '—'}`)
+    const details = room.voting
+      ? `${voter.name} (${targetId ? 'задан' : 'сброшен'})`
+      : `${voter.name} → ${targetId ?? '—'}`
+    this.rm.log(room, hostId, 'Голос установлен ведущим', details)
   }
 
   editBunker(room: Room, hostId: string, field: string, value: string): void {
@@ -1258,6 +1261,9 @@ export class GameEngine {
     const speakers = room.speakingOrder
     const currentSpeakerId = speakers[room.currentSpeakerIndex] ?? null
 
+    const fullLog = this.rm.getLog(room)
+    const log = me.isHost ? fullLog : fullLog.filter((e) => !e.hostOnly)
+
     const others: PlayerViewOther[] = []
     const order = room.playerOrder.length > 0 ? room.playerOrder : Array.from(room.players.keys())
     for (const pid of order) {
@@ -1273,8 +1279,8 @@ export class GameEngine {
         character: this.maskCharacter(p.character, p.revealed, false, packFor(room)),
         revealed: p.revealed,
         cardsUsed: p.cardsUsed,
-        notes: p.notes,
-        voteTarget: p.voteTarget,
+        notes: me.isHost ? p.notes : '',
+        voteTarget: room.voting ? null : p.voteTarget,
         _voteWeight: p._voteWeight,
         _voteBanned: p._voteBanned
       })
@@ -1309,11 +1315,11 @@ export class GameEngine {
       votesCount: tally.voted,
       voters: Array.from(room.votes.keys()),
       myVote: me.voteTarget,
-      voteCounts: tally.counts,
-      pendingElimination: tally.candidates,
+      voteCounts: room.voting ? {} : tally.counts,
+      pendingElimination: room.voting ? [] : tally.candidates,
       eligibleVoters: tally.eligible,
       votedCount: tally.voted,
-      log: this.rm.getLog(room),
+      log,
       started: room.started,
       finished: room.finished,
       voting: room.voting

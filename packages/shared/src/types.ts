@@ -123,6 +123,7 @@ export interface LogEntry {
   actorName: string | null
   action: string
   details: string
+  hostOnly?: boolean
 }
 
 export interface SpecialCard {

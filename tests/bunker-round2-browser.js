@@ -139,11 +139,6 @@ async function main() {
     20000
   )
 
-  const probe = await evalJs(
-    `(() => { try { localStorage.getItem('x'); return { href: location.href, origin: location.origin, readyState: document.readyState, ls: 'ok' } } catch (e) { return { href: location.href, origin: location.origin, readyState: document.readyState, ls: e.name } } })()`
-  )
-  console.log('doc probe:', JSON.stringify(probe))
-
   const bodyText = () => evalJs('document.body.innerText')
   const clickButton = async (text) =>
     evalJs(`(() => {
@@ -410,18 +405,14 @@ async function main() {
   const bp1Id = await getId(guests[0])
   const bp2Id = await getId(guests[1])
   await call(guests[0].socket, 'vote', { targetId: bp2Id })
-  await waitFor('vote before reset', () => (hostStates.get(host)?.voteCounts[bp2Id] ?? 0) > 0)
+  await waitFor('vote before reset', () => hostStates.get(host)?.voters.includes(bp1Id) === true)
 
   assert((await clickButton('Сбросить голоса')) === 'clicked', 'host reset votes button not found')
   await waitFor('host voting still active after reset', async () => /Голосование активно/.test(await bodyText()), 5000)
-  await waitFor(
-    'votes cleared after reset',
-    () => Object.values(hostStates.get(host).voteCounts).every((c) => c === 0),
-    5000
-  )
+  await waitFor('votes cleared after reset', () => hostStates.get(host)?.voters.length === 0, 5000)
 
   await call(guests[0].socket, 'vote', { targetId: bp2Id })
-  await waitFor('vote before end', () => (hostStates.get(host)?.voteCounts[bp2Id] ?? 0) > 0)
+  await waitFor('vote before end', () => hostStates.get(host)?.voters.includes(bp1Id) === true)
 
   assert((await clickButton('Закончить голосование')) === 'clicked', 'host end voting button not found')
   await waitFor('host voting finished', async () => /Голосование завершено/.test(await bodyText()), 5000)
@@ -2060,11 +2051,7 @@ async function main() {
   process.exit(0)
 }
 
-main().catch(async (e) => {
-  try {
-    const list = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`).then((r) => r.json())
-    console.error('CDP targets:', JSON.stringify(list.map((t) => ({ type: t.type, url: t.url }))))
-  } catch {}
+main().catch((e) => {
   console.error('BROWSER_E2E_FAIL:', e.message)
   process.exit(1)
 })

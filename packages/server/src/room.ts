@@ -181,15 +181,17 @@ export class RoomManager {
     }
   }
 
-  log(room: Room, actorId: string | null, action: string, details: string): void {
+  log(room: Room, actorId: string | null, action: string, details: string, hostOnly = false): void {
     const actor = actorId ? room.players.get(actorId) : null
-    room.log.push({
+    const entry: LogEntry = {
       t: Date.now(),
       actor: actorId,
       actorName: actor ? actor.name : null,
       action,
       details
-    })
+    }
+    if (hostOnly) entry.hostOnly = true
+    room.log.push(entry)
     if (room.log.length > 500) room.log.shift()
   }
 

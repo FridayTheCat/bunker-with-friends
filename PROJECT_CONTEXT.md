@@ -66,6 +66,8 @@ npm workspaces: `@bunker/shared`, `@bunker/server`, `@bunker/client`.
 
 Приватность: во время активного голосования и игроки, и панель ведущего видят только счётчик «N из M» и отметки «голосовал». Цели, кандидаты, `voteCounts`, `pendingElimination` скрыты до завершения.
 
+Дополнительно: журнал `log` фильтруется по `LogEntry.hostOnly` для не-ведущего; чужие `notes` в `players[]` не-ведущему не передаются (пустая строка), свои — в `me.notes`. Во время активного голосования `voteCounts`/`pendingElimination` пусты, чужие `voteTarget` — `null` и у игрока, и у ведущего; `voters`, `votedCount`, `myVote` сохраняются. Метод `vote` пишет в журнал details `проголосовал` без цели; `set_vote` во время активного голосования тоже не пишет цель.
+
 Эффекты: голос x2, запрет голосовать. Сбрасываются после завершения голосования.
 
 **Финал.** Ручной: кнопка активна при живых ≤ мест и `!finished`. Ручное исключение игру не завершает. Сохраняется `preFinish` (флаги раскрытия всех игроков, `voting`, `finalTally`), затем раскрывается всё у всех — ключи характеристик, рост и все `professionAbility:<entryId>`.
@@ -122,7 +124,7 @@ npm workspaces: `@bunker/shared`, `@bunker/server`, `@bunker/client`.
 
 ## Ключевые файлы
 
-**shared/src:** `types.ts`, `protocol.ts`, `rules.ts`, `professions.ts`, `prompts.ts`, `content.ts`, `pure.ts`, `index.ts`, `packs/schema.ts`, `packs/validate.ts`.
+**shared/src:** `types.ts` (включая `LogEntry.hostOnly`), `protocol.ts`, `rules.ts`, `professions.ts`, `prompts.ts`, `content.ts`, `pure.ts`, `index.ts`, `packs/schema.ts`, `packs/validate.ts`.
 
 **server/src:** `game.ts` (startGame, reveal, hideReveal, vote, startVoting, endVoting, clearVotes, computeVoteTally, manualEliminate, manualReturn, finishGame, undoFinish, resetToLobby, kickFromLobby, assertCanCloseRoom, randomizeCharacteristic, randomizeMultiCharacteristic, setCharacteristicValue, addCharacteristicValue, removeCharacteristicValue, swapCharacteristic, setVote, resetVoteEffect, voteX2, voteBan, editBunker, updateSettings, saveNote, nextSpeaker, getPlayerView, getFullCharacters, maskCharacter, hiddenCounts, slotCounts), `sockets.ts`, `room.ts`, `professionOps.ts`, `index.ts`.
 
@@ -155,7 +157,7 @@ ESLint flat config + Prettier в корне. Отключено или пони�
 
 ## Не ломать
 
-Нет фаз и автопереходов (кроме автозавершения голосования). Раскрытие в любое время, повтор ключа запрещён. Голосование под управлением ведущего, приватность целей во время активного. Таблица широкая, с переносом, только раскрытые значения включая свои. Секретность: ведущий не видит скрытое. Action-ошибки без редиректа. Клиент — только `pure`, пак явным параметром.
+Нет фаз и автопереходов (кроме автозавершения голосования). Раскрытие в любое время, повтор ключа запрещён. Голосование под управлением ведущего, приватность целей во время активного. Журнал фильтруется по `hostOnly` для не-ведущего, чужие заметки видны только ведущему, во время активного голосования скрыты распределение, кандидаты и цели — и у игроков, и у ведущего; цель голоса не пишется в журнал. Таблица широкая, с переносом, только раскрытые значения включая свои. Секретность: ведущий не видит скрытое. Action-ошибки без редиректа. Клиент — только `pure`, пак явным параметром.
 
 ## Git-процесс
 
