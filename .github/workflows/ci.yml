@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  e2e-socket:
+    runs-on: ubuntu-latest
+    needs: static
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Socket e2e
+        run: node scripts/with-server.mjs test:smoke test:socket
+      - name: Upload server log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-ci-log
+          path: server-ci.log
+
+  e2e-browser:
+    runs-on: windows-latest
+    needs: static
+    timeout-minutes: 25
+    env:
+      BUNKER_HEADLESS: new
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check Edge browser
+        shell: pwsh
+        run: |
+          $browser = $env:BUNKER_BROWSER
+          if ([string]::IsNullOrWhiteSpace($browser)) {
+            $browser = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+          }
+          if (-not (Test-Path -LiteralPath $browser)) {
+            Write-Error "Edge browser not found at: $browser"
+            exit 1
+          }
+          & $browser --version
+      - name: Browser e2e
+        run: node scripts/with-server.mjs test:browser
+      - name: Upload server log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-ci-log
+          path: server-ci.log
