@@ -1888,12 +1888,22 @@ async function testMiniE2e(room) {
       type: 'set_characteristic',
       payload: { playerId: guestId, key: 'hobby', value: hobbyNames.map((n) => `${n} (Новичок)`).join(', ') }
     })
-    await waitForView(room, guestSocket, (v) => String(v.me.character?.hobby || '') === hobbyNames.map((n) => `${n} (Новичок)`).join(', '), 'гость 2 хобби')
+    await waitForView(
+      room,
+      guestSocket,
+      (v) => String(v.me.character?.hobby || '') === hobbyNames.map((n) => `${n} (Новичок)`).join(', '),
+      'гость 2 хобби'
+    )
     await call(host, 'host_action', {
       type: 'set_characteristic',
       payload: { playerId: guestId, key: 'phobia', value: phobiaNames.map((n) => `${n} (лёгкая)`).join(', ') }
     })
-    await waitForView(room, guestSocket, (v) => String(v.me.character?.phobia || '') === phobiaNames.map((n) => `${n} (лёгкая)`).join(', '), 'гость 2 фобии')
+    await waitForView(
+      room,
+      guestSocket,
+      (v) => String(v.me.character?.phobia || '') === phobiaNames.map((n) => `${n} (лёгкая)`).join(', '),
+      'гость 2 фобии'
+    )
 
     const hobbyPool = new Set(mini.hobbies.map((h) => h.name))
     const phobiaPool = new Set(mini.phobias.map((p) => p.name))
@@ -1956,7 +1966,12 @@ async function testMiniE2e(room) {
         type: 'randomize_characteristic',
         payload: { playerId: guestId, key: 'hobby' }
       })
-      await waitForView(room, guestSocket, (v) => String(v.me.character?.hobby || '') !== beforeHobby, 'randomize hobby')
+      await waitForView(
+        room,
+        guestSocket,
+        (v) => String(v.me.character?.hobby || '') !== beforeHobby,
+        'randomize hobby'
+      )
       assert((await checkUniqueness('hobby')) === 2, 'хобби слотов после рандомизации')
 
       const beforePhobia = String(view(room, guestSocket).me.character?.phobia || '')
@@ -1964,7 +1979,12 @@ async function testMiniE2e(room) {
         type: 'randomize_characteristic',
         payload: { playerId: guestId, key: 'phobia' }
       })
-      await waitForView(room, guestSocket, (v) => String(v.me.character?.phobia || '') !== beforePhobia, 'randomize phobia')
+      await waitForView(
+        room,
+        guestSocket,
+        (v) => String(v.me.character?.phobia || '') !== beforePhobia,
+        'randomize phobia'
+      )
       assert((await checkUniqueness('phobia')) === 2, 'фобии слотов после рандомизации')
     }
     console.log('  ok: рандомизация хобби/фобии уникальна между слотами и игроками (mini)')
