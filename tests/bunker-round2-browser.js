@@ -13,7 +13,9 @@ const CDP_PORT = Number(process.env.BUNKER_CDP_PORT || 9336)
 const PROFILE = path.join(os.tmpdir(), 'bunker-cdp-profile-round2')
 
 if (typeof WebSocket === 'undefined') {
-  process.stderr.write('браузерный тест требует Node 22+ (глобальный WebSocket); текущая версия: ' + process.version + '\n')
+  process.stderr.write(
+    'браузерный тест требует Node 22+ (глобальный WebSocket); текущая версия: ' + process.version + '\n'
+  )
   process.exit(1)
 }
 
