@@ -1829,6 +1829,7 @@ async function testMiniE2e(room) {
 
     // D. случайное добавление хобби в mini
     {
+      const beforeHobby = String(view(room, targetSocket).me.character?.hobby || '')
       await call(host, 'host_action', {
         type: 'add_characteristic',
         payload: { playerId: targetId, key: 'hobby', random: true }
@@ -1836,10 +1837,7 @@ async function testMiniE2e(room) {
       await waitForView(
         room,
         targetSocket,
-        (v) => {
-          const cur = typeof v.me.character.hobby === 'string' ? v.me.character.hobby : ''
-          return cur.split(', ').length > 0 && firstName(cur.split(', ').pop()).startsWith('Mini ')
-        },
+        (v) => String(v.me.character.hobby || '') !== beforeHobby,
         'добавлено случайное хобби mini'
       )
       const last = firstName(String(view(room, targetSocket).me.character.hobby).split(', ').pop())
