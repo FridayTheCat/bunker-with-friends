@@ -215,14 +215,7 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
         const input = VoteSchema.parse(data)
         ge.vote(cur.room, cur.player.id, input.targetId)
         if (cb) cb({ ok: true })
-        const target = cur.room.players.get(input.targetId)!
         broadcastState(cur.room.code)
-        io.to(cur.room.code).emit('vote_cast', {
-          voterId: cur.player.id,
-          votedFor: input.targetId,
-          count: cur.room.votes.size,
-          total: ge.eligibleVoters(cur.room).length
-        })
       } catch (e: any) {
         if (cb) cb({ ok: false, error: e.message })
         emitError(socket, e.message, 'VOTE_ERROR')

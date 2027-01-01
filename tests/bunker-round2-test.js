@@ -501,7 +501,11 @@ async function testPayloadLeaks(room) {
       )
       assert(v.voters.includes(voter.id), label + ': voter missing from voters')
       assert(v.votedCount === 1, label + ': votedCount wrong')
-      assert(!JSON.stringify(v.log).includes(target.name), label + ': target name in log')
+      const voteEntries = v.log.filter((e) => e.action === 'Голос' || e.action === 'Голос установлен ведущим')
+      assert(
+        voteEntries.every((e) => !e.details.includes(target.name) && !e.details.includes(target.id)),
+        label + ': цель голоса в журнале'
+      )
     }
     checkHidden(view(room, voterSocket), 'guest voter')
     checkHidden(view(room, observerSocket), 'guest observer')
@@ -535,6 +539,58 @@ async function testPayloadLeaks(room) {
 
   await ensureLobby(room)
   console.log('  ok: журнал hostOnly, чужие заметки, приватность голосования, get_full_characters')
+}
+
+async function testVoteEventPrivacy(room) {
+  console.log('\n-- vote event privacy (outgoing events) --')
+
+  await ensureLobby(room)
+  await ensurePlayers(room, hostView(room).settings.minPlayers)
+  await call(room.host, 'start_game', {})
+  await waitForView(room, room.host, (v) => v.started === true && v.finished === false, 'fresh game started')
+
+  const live = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
+  assert(live.length >= 3, 'нужно минимум три живых игрока')
+  const voter = live[0]
+  const target = live[1]
+  const observer = live[2]
+  assert(new Set([voter.id, target.id, observer.id]).size === 3, 'голосующий, цель и наблюдатель — разные игроки')
+  const voterSocket = await socketForPlayer(room, voter.id)
+  const observerSocket = await socketForPlayer(room, observer.id)
+
+  const received = []
+  const onVoteCast = (payload) => received.push(payload)
+  voterSocket.on('vote_cast', onVoteCast)
+  observerSocket.on('vote_cast', onVoteCast)
+
+  await call(room.host, 'host_action', { type: 'start_voting', payload: {} })
+  await waitForView(room, room.host, (v) => v.voting === true && v.votedCount === 0, 'voting started')
+  await call(voterSocket, 'vote', { targetId: target.id })
+  await waitForView(room, voterSocket, (v) => v.myVote === target.id && v.votedCount === 1, 'vote recorded')
+
+  if (received.length === 0) {
+    console.log('  ok: vote_cast не эмитится')
+  } else {
+    assert(
+      received.every((p) => !Object.prototype.hasOwnProperty.call(p, 'votedFor')),
+      'vote_cast содержит votedFor'
+    )
+    assert(
+      received.every(
+        (p) =>
+          !Object.prototype.hasOwnProperty.call(p, 'votedFor') &&
+          p.votedFor !== target.id &&
+          !Object.prototype.hasOwnProperty.call(p, 'targetId') &&
+          !Object.prototype.hasOwnProperty.call(p, 'targetName') &&
+          !(typeof p.name === 'string' && p.name === target.name)
+      ),
+      'vote_cast раскрывает цель голоса'
+    )
+    console.log('  ok: vote_cast без цели голоса')
+  }
+
+  await call(room.host, 'host_action', { type: 'end_voting', payload: {} })
+  await waitForView(room, room.host, (v) => !v.voting, 'voting ended')
 }
 
 async function main() {
@@ -1757,6 +1813,8 @@ async function main() {
     }
 
     await testPayloadLeaks(room)
+
+    await testVoteEventPrivacy(room)
 
     await testPackDelivery(room)
 

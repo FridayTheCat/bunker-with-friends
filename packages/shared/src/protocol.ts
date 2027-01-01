@@ -140,7 +140,6 @@ export type ClientToServerEvents = {
 export type ServerToClientEvents = {
   state: { view: PlayerView; myToken: string }
   error: { message: string; code?: string }
-  vote_cast: { voterId: string; votedFor: string; count: number; total: number }
   eliminated: { playerId: string; reason: string }
   returned: { playerId: string }
   log_entry: LogEntry
