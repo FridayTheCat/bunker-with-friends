@@ -74,10 +74,6 @@ function slugify(name) {
   return slug.replace(/-+/g, '-').replace(/^-|-$/g, '')
 }
 
-function catEntry(id, name, description = '') {
-  return { id, name, description }
-}
-
 function poolEntry(name) {
   return { id: slugify(name), name, description: '' }
 }
@@ -126,30 +122,6 @@ const bunkerFeatures = BUNKER_FEATURES.map((n) => poolEntry(n))
 const preferredContents = {}
 for (const [catId, contentNames] of Object.entries(BUNKER_PREFERRED_CONTENTS || {})) {
   preferredContents[catId] = [...contentNames]
-}
-
-const pack = {
-  id: PACK_ID,
-  version: PACK_VERSION,
-  name: 'Базовый',
-  professions,
-  specialCards,
-  catastrophes,
-  hobbies,
-  phobias,
-  diagnoses,
-  traits,
-  orientations,
-  builds,
-  bigInventory,
-  backpack,
-  facts,
-  bunker: {
-    locations: bunkerLocations,
-    contents: bunkerContents,
-    features: bunkerFeatures,
-    preferredContents
-  }
 }
 
 const writeJson = (name, data) => {

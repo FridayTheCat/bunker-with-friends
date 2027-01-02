@@ -85,6 +85,7 @@ export interface Player {
   voteTarget: string | null
   cardsUsed: string[]
   notes: string
+  hostNotes: string
   lastSeen: number
   _voteWeight?: number
   _voteBanned?: boolean
@@ -183,6 +184,7 @@ export interface PlayerViewSelf {
   voteTarget: string | null
   cardsUsed: string[]
   notes: string
+  hostNotes: string
   lastSeen: number
   _voteWeight?: number
   _voteBanned?: boolean
@@ -199,6 +201,7 @@ export interface PlayerViewOther {
   revealed: RevealedFlags
   cardsUsed: string[]
   notes: string
+  hostNotes: string
   voteTarget: string | null
   _voteWeight?: number
   _voteBanned?: boolean

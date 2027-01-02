@@ -1,4 +1,4 @@
-import { packSchema, type Pack, type PackManifest, type PackMeta } from './packs/schema'
+import { type Pack, type PackManifest, type PackMeta } from './packs/schema'
 import { validatePack } from './packs/validate'
 import type { Profession } from './professions'
 

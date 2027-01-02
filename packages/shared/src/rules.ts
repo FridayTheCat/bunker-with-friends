@@ -1,6 +1,5 @@
 import type {
   Catastrophe,
-  SpecialCard,
   Character,
   Gender,
   Bunker,
@@ -11,10 +10,9 @@ import type {
   Phobia
 } from './types'
 import type { ExperienceTierKey, ProfessionAbility } from './professions'
-import { getProfessionById, getProfessionByName } from './professions'
+import { getProfessionById } from './professions'
 export { getProfessionById, getProfessionByName } from './professions'
 import type { Pack } from './packs/schema'
-import { DEFAULT_SETTINGS } from './protocol'
 
 export const HEALTHY_TEXT = 'Идеально здоров'
 export const HEALTHY_CHANCE = 0.25
@@ -398,7 +396,7 @@ export function randomizeCharacteristic(char: Character, key: string, pack: Pack
   }
 }
 
-export function randomCharacteristicValue(key: string, pack: Pack, rng: () => number = Math.random): string {
+export function randomCharacteristicValue(key: string, pack: Pack, _rng: () => number = Math.random): string {
   const r = () => Math.random()
   switch (key) {
     case 'gender':

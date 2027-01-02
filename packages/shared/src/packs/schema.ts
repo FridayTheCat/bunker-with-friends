@@ -7,12 +7,6 @@ export const EFFECT_SLUG_RE = /^(?:[a-z0-9]+(?:[A-Z][a-z0-9]*)*|[a-z0-9-]+)$/
 
 const skillId = z.string().refine((id) => SKILL_IDS.has(id), { message: 'unknown skill id' })
 
-const catEntry = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  description: z.string().optional()
-})
-
 const poolEntry = z.object({
   id: z.string().min(1),
   name: z.string().min(1),

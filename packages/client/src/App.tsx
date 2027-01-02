@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useGameStore } from './store'
 import Landing from './screens/Landing'
 import Lobby from './screens/Lobby'
 import Play from './screens/Play'

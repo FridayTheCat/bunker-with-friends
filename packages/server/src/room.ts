@@ -65,6 +65,7 @@ export class RoomManager {
       voteTarget: null,
       cardsUsed: [],
       notes: '',
+      hostNotes: '',
       lastSeen: Date.now(),
       _voteWeight: 1,
       _voteBanned: false
@@ -138,6 +139,7 @@ export class RoomManager {
       voteTarget: null,
       cardsUsed: [],
       notes: '',
+      hostNotes: '',
       lastSeen: Date.now(),
       _voteWeight: 1,
       _voteBanned: false

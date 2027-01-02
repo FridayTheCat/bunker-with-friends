@@ -7,7 +7,6 @@ import {
   getProfessionAbility,
   getEffect,
   resolveDescriptions,
-  HEALTHY_TEXT,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
   HOBBY_LEVELS,
@@ -77,7 +76,6 @@ const editGroups: { label: string; keys: string[] }[] = [
   { label: 'Прочее', keys: ['trait', 'hobby', 'bigInventory', 'backpack', 'fact'] },
   { label: 'Спецкарты', keys: ['specialCard', 'specialCard2'] }
 ]
-const editKeys: string[] = editGroups.flatMap((g) => g.keys)
 // Только мульти-ключи, в том же относительном порядке, без групп.
 const addRemoveKeys: string[] = ['profession', 'health', 'phobia', 'trait', 'hobby', 'bigInventory', 'backpack', 'fact']
 const attributeKeys: string[] = ['стаж', 'степень болезни', 'степень фобии']
@@ -630,16 +628,22 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                       )}
                     </div>
                     <div className="mt-3">
-                      <label className="text-[10px] text-slate-500 block mb-1">Заметка</label>
+                      <label className="text-[10px] text-slate-500 block mb-1">Заметка ведущего</label>
                       <textarea
                         className="w-full h-16 bg-[#0b0f14] border border-slate-700 rounded p-2 text-slate-200 focus:outline-none focus:border-acid-500 text-[11px]"
-                        value={noteDrafts[p.id] ?? p.notes}
+                        value={noteDrafts[p.id] ?? p.hostNotes}
                         onChange={(e) => setNoteDrafts({ ...noteDrafts, [p.id]: e.target.value })}
                         onBlur={() => {
-                          const val = noteDrafts[p.id] ?? p.notes
-                          if (val !== p.notes) emit('save_note', { playerId: p.id, note: val })
+                          const val = noteDrafts[p.id] ?? p.hostNotes
+                          if (val !== p.hostNotes) emit('save_note', { playerId: p.id, note: val })
                         }}
                       />
+                      {p.notes ? (
+                        <div className="mt-2 text-[10px] text-slate-400">
+                          <span className="text-slate-500">Заметка игрока: </span>
+                          {p.notes}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 )

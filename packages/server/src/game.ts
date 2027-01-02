@@ -29,7 +29,6 @@ import {
   parseHealthString,
   stripHealthyIfDiagnosed,
   updatePhobiaDegrees,
-  updateHealthSeverities,
   toPhobiaString,
   getProfessionById,
   getProfessionAbility,
@@ -314,6 +313,7 @@ export class GameEngine {
       p.voteTarget = null
       p.cardsUsed = []
       p.notes = ''
+      p.hostNotes = ''
       p._voteWeight = 1
       p._voteBanned = false
       p._supportToken = 0
@@ -359,7 +359,6 @@ export class GameEngine {
     room.playerOrder = room.playerOrder.filter((id) => id !== playerId)
     room.votes.delete(playerId)
 
-    const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive')
     room.seats = this.seatsForRoom(room)
 
     this.rm.log(room, hostId, 'Кикнут из лобби', `${p.name} (${playerId})`)
@@ -495,8 +494,6 @@ export class GameEngine {
       const parts = splitList(value).filter(Boolean)
       const existing = parseHealthString(typeof ch.health === 'string' ? ch.health : '')
       const bodyBuild = existing.bodyBuild
-      const existingDiags = splitList(existing.diagnoses).filter(Boolean)
-      const isCurrentlyHealthy = existingDiags.length === 1 && existingDiags[0] === HEALTHY_TEXT
       let diags: string[]
       if (parts.length === 0) {
         diags = [HEALTHY_TEXT]
@@ -1020,7 +1017,6 @@ export class GameEngine {
     })()
 
     const newParts: string[] = []
-    const r = () => Math.random()
     for (let i = 0; i < count; i++) {
       let val: string
       let attempts = 0
@@ -1203,7 +1199,8 @@ export class GameEngine {
     const targetId = targetPlayerId && actor.isHost ? targetPlayerId : actorId
     const p = room.players.get(targetId)
     if (!p) throw new Error('Игрок не найден')
-    p.notes = note
+    if (actor.isHost && targetPlayerId) p.hostNotes = note
+    else actor.notes = note
     p.lastSeen = Date.now()
   }
 
@@ -1333,6 +1330,7 @@ export class GameEngine {
         revealed: p.revealed,
         cardsUsed: p.cardsUsed,
         notes: me.isHost ? p.notes : '',
+        hostNotes: me.isHost ? p.hostNotes : '',
         voteTarget: room.voting ? null : p.voteTarget,
         _voteWeight: p._voteWeight,
         _voteBanned: p._voteBanned,
@@ -1354,6 +1352,7 @@ export class GameEngine {
         voteTarget: me.voteTarget,
         cardsUsed: me.cardsUsed,
         notes: me.notes,
+        hostNotes: me.isHost ? me.hostNotes : '',
         lastSeen: me.lastSeen,
         _voteWeight: me._voteWeight,
         _voteBanned: me._voteBanned,

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useRef, type ReactNode } from 'react'
 import { getSocket } from '../socket'
 
 const SocketContext = createContext<{ socket: ReturnType<typeof getSocket> } | null>(null)

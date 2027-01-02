@@ -164,8 +164,12 @@ async function main() {
     waitFor(
       label,
       async () => {
-        const d = await evalJs(`(() => ({ o: location.origin, p: location.pathname, r: document.readyState }))()`)
-        return Boolean(d && d.o === CLIENT_ORIGIN && String(d.p).includes(pathPart) && d.r !== 'loading')
+        const d = await evalJs(
+          `(() => ({ o: location.origin, p: location.pathname, r: document.readyState, b: !!document.body, len: document.body ? document.body.innerText.length : 0 }))()`
+        )
+        return Boolean(
+          d && d.o === CLIENT_ORIGIN && String(d.p).includes(pathPart) && d.r !== 'loading' && d.b && d.len > 0
+        )
       },
       20000
     )
@@ -210,7 +214,7 @@ async function main() {
     await openHostDrawer()
     for (let i = 0; i < 10; i++) {
       const btns = await evalJs(`[...document.querySelectorAll('button')].map((b)=>b.textContent.trim())`)
-      const r = await clickButton('Редактирование')
+      await clickButton('Редактирование')
       await sleep(900)
       const t = await bodyText()
       const edit = btns.includes('Установить') || t.includes('Установите / Заменить')
@@ -1149,7 +1153,6 @@ async function main() {
   // ---------- Case X: хост-панель — мини-блок «Возможности» в карточках игроков ----------
   {
     const bp1Socket = guests[0].socket
-    const bp1Id = await getId(guests[0])
     const bp1Full = guestStates.get(bp1Socket).me.character
     const card1 = shared.SPECIAL_CARDS.find((c) => c.id === bp1Full.specialCardId)
     const card2 = shared.SPECIAL_CARDS.find((c) => c.id === bp1Full.specialCardId2)
@@ -1625,21 +1628,31 @@ async function main() {
     'browser: остаток секунд не больше 15: ' + secs + ' / ' + JSON.stringify(peek.text.slice(-80))
   )
   console.log('  ok: browser: receiver видит полное health со счётчиком')
+  await evalJs(`(() => {
+    document.activeElement?.blur?.()
+    for (const t of document.querySelectorAll('[data-testid="tooltip-trigger"]')) t.blur()
+    document.body?.focus?.()
+  })()`)
+  await waitFor(
+    'browser: no other tooltips before peek',
+    async () => await evalJs(`document.querySelectorAll('[data-testid="tooltip"]').length === 0`),
+    5000
+  )
   const focused = await evalJs(`(() => {
     const n = document.querySelector('[data-testid="private-peek-notice"]')
     const t = n ? n.querySelector('[data-testid="tooltip-trigger"]') : null
     if (!t) return 'notfound'
+    if (!n.contains(t)) return 'outside'
     t.focus()
     return 'focused'
   })()`)
-  assert(focused === 'focused', 'browser: триггер тултипа в уведомлении не найден')
+  assert(focused === 'focused', 'browser: триггер тултипа в уведомлении не найден или вне уведомления')
   await waitFor(
     'browser: tooltip in private peek',
     async () => {
-      const texts = await evalJs(
-        `Array.from(document.querySelectorAll('[data-testid="tooltip"]')).map((x) => x.textContent).join('\\n')`
-      )
-      return texts.includes(pilot.description)
+      const count = await evalJs(`document.querySelectorAll('[data-testid="tooltip"]').length`)
+      const text = await evalJs(`document.querySelector('[data-testid="tooltip"]')?.textContent || ''`)
+      return count === 1 && text.includes(pilot.description)
     },
     5000
   )

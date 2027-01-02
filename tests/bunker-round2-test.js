@@ -590,15 +590,68 @@ async function testPayloadLeaks(room) {
     await call(room.host, 'save_note', { playerId: target.id, note })
     await syncGuest(observerSocket)
 
-    assert(view(room, room.host).players.find((p) => p.id === target.id)?.notes === note, 'host sees note')
+    const hostTarget = view(room, room.host).players.find((p) => p.id === target.id)
+    assert(hostTarget?.hostNotes === note, 'host sees host note')
+    assert(hostTarget?.notes === '', 'host own notes not overwritten by host note')
     assert(
       view(room, observerSocket).players.find((p) => p.id === target.id)?.notes === '',
       'guest sees empty note for other'
     )
+    assert(
+      view(room, observerSocket).players.find((p) => p.id === target.id)?.hostNotes === '',
+      'guest sees empty host note for other'
+    )
     assert(view(room, observerSocket).me.notes === '', 'guest own notes untouched')
+    assert(view(room, observerSocket).me.hostNotes === '', 'guest own hostNotes empty')
+
+    const guestOwn = `МОЯ_ЗАМЕТКА_${Date.now()}_${Math.floor(Math.random() * 1e6)}`
+    await call(observerSocket, 'save_note', { note: guestOwn })
+    await syncGuest(observerSocket)
+    assert(view(room, room.host).me.notes === '', 'host own notes not overwritten by guest note')
+    assert(view(room, room.host).me.hostNotes === '', 'host own hostNotes empty')
+    assert(
+      view(room, room.host).players.find((p) => p.id === observer.id)?.notes === guestOwn,
+      'host sees guest own note'
+    )
+    assert(
+      view(room, room.host).players.find((p) => p.id === observer.id)?.hostNotes === '',
+      'host sees empty hostNotes for guest'
+    )
+    assert(view(room, observerSocket).me.notes === guestOwn, 'guest sees own note')
+    assert(view(room, observerSocket).me.hostNotes === '', 'guest own hostNotes empty')
+    assert(
+      view(room, room.host).players.find((p) => p.id === target.id)?.hostNotes === note,
+      'host host note survives guest own note'
+    )
+    assert(
+      view(room, room.host).players.find((p) => p.id === target.id)?.notes === '',
+      'guest own note does not overwrite host host note'
+    )
+    const guestB = live[2]
+    const socketB = await socketForPlayer(room, guestB.id)
+    await syncGuest(socketB)
+    assert(
+      view(room, socketB).players.find((p) => p.id === target.id)?.notes === '' &&
+        view(room, socketB).players.find((p) => p.id === target.id)?.hostNotes === '',
+      'other guest sees no note or host note on target'
+    )
+    assert(
+      view(room, socketB).me.notes === '' && view(room, socketB).me.hostNotes === '',
+      'other guest own notes empty'
+    )
   }
 
-  // 3. Голосование: цели и распределение скрыты и у гостя, и у ведущего
+  // 3. Сброс в лобби очищает оба поля заметок
+  await resetAndStart()
+  {
+    const hv = hostView(room)
+    for (const p of hv.players) {
+      assert(p.notes === '', `reset: notes очищены у ${p.id}`)
+      assert(p.hostNotes === '', `reset: hostNotes очищены у ${p.id}`)
+    }
+  }
+
+  // 4. Голосование: цели и распределение скрыты и у гостя, и у ведущего
   await resetAndStart()
   {
     const live = hostView(room).players.filter((p) => !p.isHost && p.status === 'alive' && !p.offline)
@@ -2744,12 +2797,12 @@ async function testMiniE2e(room) {
 
 async function testPackDelivery(room) {
   console.log('\n-- pack delivery tests --')
-  const { getPack, hasPack, BASE_PACK, BASE_PACK_ID } = require('@bunker/shared')
+  const { BASE_PACK_ID } = require('@bunker/shared')
 
   // Reconnect host if needed (room may have been closed)
   const host = room.host
   if (!host.connected) {
-    const created = await call(host, 'join', { code: room.code, name: 'Host' })
+    await call(host, 'join', { code: room.code, name: 'Host' })
     // Re-watch
     watch(host, room.states)
   }

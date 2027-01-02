@@ -13,16 +13,6 @@ export interface ValidationError {
   message: string
 }
 
-function sectionItems(pack: Pack, key: keyof Pack): { id: string; name: string }[] {
-  const arr = pack[key]
-  if (Array.isArray(arr)) return arr as { id: string; name: string }[]
-  if (key === 'bunker') {
-    const b = pack.bunker
-    return [...b.locations, ...b.contents, ...b.features]
-  }
-  return []
-}
-
 function findDuplicates<T extends { id: string }>(items: T[]): string[] {
   const seen = new Set<string>()
   const dups = new Set<string>()

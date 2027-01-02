@@ -130,10 +130,8 @@ function PlayView({ view }: { view: PlayerView }) {
     .map((id) => playerById.get(id))
     .filter(Boolean) as typeof view.players
   if (allPlayers.length === 0 && me) allPlayers.push(me)
-  const speaker = allPlayers.find((p) => p.id === view.currentSpeakerId)
   const canReveal = me.status === 'alive' && view.started && !view.finished
   const canVote = canReveal && !me._voteBanned
-  const revealedKeys = (Object.keys(me.revealed) as (keyof RevealedFlags)[]).filter((k) => me.revealed[k])
 
   const isRevealed = (key: keyof RevealedFlags) => !!view.me.revealed[key]
 
@@ -187,26 +185,6 @@ function PlayView({ view }: { view: PlayerView }) {
     if (hidden.length === 0) return
     socket.emit('reveal', { keys: hidden }, (res: any) => {
       if (!res?.ok) setError(res?.error ?? 'Ошибка раскрытия')
-    })
-  }
-
-  const revealAllSpecial = () => {
-    setError('')
-    if (!canReveal) return
-    const hidden = specialKeys.filter((k) => !me.revealed[k])
-    if (hidden.length === 0) return
-    socket.emit('reveal', { keys: hidden }, (res: any) => {
-      if (!res?.ok) setError(res?.error ?? 'Ошибка раскрытия')
-    })
-  }
-
-  const hideAllRevealedSpecial = () => {
-    setError('')
-    if (!canReveal || specialKeys.length === 0) return
-    const toHide = specialKeys.filter((k) => me.revealed[k])
-    if (toHide.length === 0) return
-    socket.emit('hide_reveal', { keys: toHide }, (res: any) => {
-      if (!res?.ok) setError(res?.error ?? 'Ошибка скрытия')
     })
   }
 

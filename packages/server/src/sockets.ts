@@ -19,8 +19,6 @@ import {
   KickFromLobbySchema,
   ResetToLobbySchema,
   CloseRoomSchema,
-  seatsFor,
-  DEFAULT_SETTINGS,
   characterTextValue,
   BASE_PACK,
   getPack,
@@ -261,7 +259,6 @@ export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void 
         room.playerOrder = room.playerOrder.filter((id) => id !== player.id)
         room.votes.delete(player.id)
 
-        const alive = Array.from(room.players.values()).filter((p) => p.status === 'alive')
         room.seats = ge.seatsForRoom(room)
 
         rm.log(room, null, 'Игрок вышел из лобби', player.name)

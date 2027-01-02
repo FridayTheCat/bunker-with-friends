@@ -4,7 +4,22 @@ const URL = process.env.BUNKER_SERVER_URL || 'http://localhost:4000'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function connect() {
-  return io(URL, { transports: ['websocket', 'polling'], reconnection: false })
+  const s = io(URL, { transports: ['websocket', 'polling'], reconnection: false })
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => {
+      s.disconnect()
+      reject(new Error('connect timeout to ' + URL))
+    }, 5000)
+    s.on('connect', () => {
+      clearTimeout(t)
+      resolve(s)
+    })
+    s.on('connect_error', (e) => {
+      clearTimeout(t)
+      s.disconnect()
+      reject(new Error('connect_error: ' + (e && e.message ? e.message : e)))
+    })
+  })
 }
 
 function callRaw(socket, event, data) {
@@ -49,7 +64,7 @@ async function assertFail(promise, msg, needle) {
 }
 
 async function createRoom(total, min) {
-  const host = connect()
+  const host = await connect()
   const created = await call(host, 'join', { code: '', name: 'Host' })
   const sockets = new Map([[host, { id: created.playerId, token: created.token, isHost: true }]])
   const states = new Map()
@@ -60,7 +75,7 @@ async function createRoom(total, min) {
   await waitFor(() => states.get(host)?.settings.minPlayers === min, 'minPlayers setting')
 
   const addGuest = async (name) => {
-    const s = connect()
+    const s = await connect()
     const r = await call(s, 'join', { code: room.code, name })
     sockets.set(s, { id: r.playerId, token: r.token, isHost: false })
     watch(s, states)
@@ -912,7 +927,6 @@ async function case18(room) {
   const host = room.host
   const p1 = Array.from(room.sockets.keys())[1]
   const ids = { p1: id(room, p1) }
-  const shared = require('@bunker/shared')
 
   // Явная подготовка: убираем начальную профессию, добавляем две случайные (гарантирует уникальность в комнате)
   await callRaw(host, 'host_action', {
@@ -959,9 +973,6 @@ async function case19(room) {
     payload: { playerId: ids.p1, key: 'health', value: 'Близорукость (лёгкая), Астма (средняя)', random: false }
   })
   await waitForView(room, p1, (v) => shared.splitList(v.me.character.health).length === 2, '2 diagnoses')
-  const health = view(room, p1).me.character.health
-  const diags = shared.splitList(health)
-  const firstSev = diags[0].match(/\((.*?)\)/)[1]
 
   await callRaw(host, 'host_action', {
     type: 'set_characteristic',
@@ -1136,7 +1147,6 @@ async function case24(room) {
 }
 
 async function case25(room) {
-  const shared = require('@bunker/shared')
   let healthyCount = 0
   let totalCount = 0
   for (const [s] of room.sockets) {
@@ -1183,7 +1193,6 @@ async function case27(room) {
   const host = room.host
   const p1 = Array.from(room.sockets.keys())[1]
   const ids = { p1: id(room, p1) }
-  const shared = require('@bunker/shared')
 
   await callRaw(host, 'host_action', {
     type: 'set_characteristic',
@@ -1206,15 +1215,13 @@ async function case28(room) {
   const host = room.host
   const p1 = Array.from(room.sockets.keys())[1]
   const ids = { p1: id(room, p1) }
-  const shared = require('@bunker/shared')
 
   const before = view(room, host)
   const seatsBefore = before.seats
-  const orderBefore = before.playerOrder
   const eligibleBefore = before.eligibleVoters
 
   // новый игрок заходит после старта -> наблюдатель
-  const spec = connect()
+  const spec = await connect()
   const r = await call(spec, 'join', { code: room.code, name: 'Spec' })
   assert(r.started === true, 'join после старта вернул started=true')
   watch(spec, room.states)
@@ -1329,7 +1336,6 @@ async function case31(room) {
   const p1 = Array.from(room.sockets.keys())[1]
   const p2 = Array.from(room.sockets.keys())[2]
   const ids = { p1: id(room, p1), p2: id(room, p2) }
-  const shared = require('@bunker/shared')
 
   // одинаковую profession можно добавить другому игроку текстом
   await callRaw(host, 'host_action', {
@@ -1368,7 +1374,7 @@ async function case31(room) {
   await waitForView(room, p2, (v) => v.me.character.phobia.includes('Арахнофобия'), 'p2 phobia added (dup allowed)')
 }
 
-async function case32(room) {
+async function case32() {
   const shared = require('@bunker/shared')
   const { randomExperienceMonths, EXPERIENCE_LEVELS, EXPERIENCE_MONTH_RANGES } = shared
   const seen = new Set()
@@ -1390,7 +1396,7 @@ async function case32(room) {
   for (const l of EXPERIENCE_LEVELS) assert(seen.has(l), `градация ${l} не выпала при randomExperienceMonths`)
 }
 
-async function case33(room) {
+async function case33() {
   const shared = require('@bunker/shared')
   const { randomHobbyLevel, HOBBY_LEVELS } = shared
   const seen = new Set()
@@ -1398,7 +1404,7 @@ async function case33(room) {
   for (const l of HOBBY_LEVELS) assert(seen.has(l), `уровень хобби ${l} не выпал при randomHobbyLevel`)
 }
 
-async function case34(room) {
+async function case34() {
   const shared = require('@bunker/shared')
   const { randomExperienceMonthsDifferent, experienceLabel, EXPERIENCE_MONTH_RANGES } = shared
   const oldLabels = ['Новичок', 'Стажёр', 'Любитель', 'Опытный', 'Профессионал', 'Эксперт']
@@ -1414,7 +1420,7 @@ async function case34(room) {
   }
 }
 
-async function case35(room) {
+async function case35() {
   const shared = require('@bunker/shared')
   const { generateCharacter, experienceLabel } = shared
   const seen = new Set()
@@ -1432,9 +1438,9 @@ async function case35(room) {
   }
 }
 
-async function case36(room) {
+async function case36() {
   const shared = require('@bunker/shared')
-  const { generateCharacter, experienceLabel, getProfessionAbility } = shared
+  const { generateCharacter, getProfessionAbility } = shared
   // первичный персонаж с Опытный/Профессионал -> способность есть
   let ch = generateCharacter({ professions: new Set(), hobbies: new Set(), bigInventory: new Set() }, shared.BASE_PACK)
   ch.professions = [{ entryId: 'e1', professionId: 'hirurg', experienceMonths: 100 }]
@@ -1484,7 +1490,7 @@ async function case37(room) {
 
 async function case38(room) {
   const shared = require('@bunker/shared')
-  const { updateHealthSeverities, parseHealthString } = shared
+  const { updateHealthSeverities } = shared
   const host = room.host
   const p1 = Array.from(room.sockets.keys())[1]
   const p2 = Array.from(room.sockets.keys())[2]
@@ -1530,6 +1536,17 @@ async function case38(room) {
 }
 
 async function main() {
+  // preflight
+  try {
+    const r = await fetch(URL + '/', { signal: AbortSignal.timeout(5000) })
+    if (!r.ok && r.status >= 500) throw new Error('status ' + r.status)
+  } catch (e) {
+    console.error(`Server unreachable at ${URL}: ${e.message}`)
+    console.error(
+      'Start the server (npm start) or use scripts/with-server.mjs, e.g. node scripts/with-server.mjs test:smoke'
+    )
+    process.exit(1)
+  }
   const cases = [
     { name: '1. 3 профессии: раскрытие одной не раскрывает остальные', fn: case1 },
     { name: '2. Эталон обмена профессий (Почвовед/Инженер-механик)', fn: case2 },
