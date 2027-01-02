@@ -150,3 +150,5 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 `.git-blame-ignore-revs` содержит SHA форматирующего коммита Prettier, актуальный для текущей истории. Форматирующий коммит обязан оставаться отдельным: если смешать его с функциональными правками, игнорировать его будет нельзя — вместе с форматированием спрячутся реальные изменения. При новой переписи истории SHA пересчитать и обновить файл.
 
 Browser e2e waits for committed document (origin/pathname/readyState) before touching localStorage; navigations are absolute from CLIENT. This avoids the about:blank race under --headless=new.
+## Описания и тултипы контента
+Все диагнозы (77) и фобии (54) base-пака имеют описания. Источники текстов: scripts/descriptions/*.mjs. Посев: scripts/seed-descriptions.mjs (forceIds для перезаписи, версия pack.json 5). Формат: «Название — суть, следствие в бункере», ≤160 символов, без переносов, одно описание на состояние. Тултип показывает только description.

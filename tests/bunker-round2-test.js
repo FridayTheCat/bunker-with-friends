@@ -886,10 +886,29 @@ async function testDescriptionResolver(room) {
   assert(byPhobia.length === 1 && byPhobia[0].name === phobia.name, 'phobia: нормализация и степень')
 
   assert(resolveDescriptions('health', 'СуперБолезнь', pack).length === 0, 'health: неизвестное имя → []')
-  const noDesc = pack.diagnoses.find((d) => !d.description)
-  assert(noDesc, 'base есть диагноз без описания')
-  assert(resolveDescriptions('health', noDesc.name, pack).length === 0, 'health: пустой description → []')
   assert(resolveDescriptions('nope', pilot.name, pack).length === 0, 'неизвестный ключ → []')
+
+  // полное покрытие описаний
+  for (const key of ['diagnoses', 'phobias']) {
+    const items = pack[key]
+    assert(items.length === (key === 'diagnoses' ? 77 : 54), `${key} count`)
+    const descs = items.map((x) => x.description)
+    for (const d of items) {
+      assert(d.description && d.description.trim().length > 0, `${key} ${d.id} has description`)
+      assert(d.description.length <= 160, `${key} ${d.id} <=160`)
+      assert(!d.description.includes('\\n'), `${key} ${d.id} no newline`)
+      assert(!/[A-Za-z]/.test(d.description), `${key} ${d.id} no latin`)
+    }
+    const uniq = new Set(descs)
+    assert(uniq.size === descs.length, `${key} all texts unique`)
+    for (const d of items) {
+      const r = resolveDescriptions(key === 'diagnoses' ? 'health' : 'phobia', d.name, pack)
+      assert(r.length === 1, `${key} ${d.id} resolves`)
+    }
+  }
+  const nycto = pack.phobias.find((p) => p.id === 'niktofobiya')
+  assert(nycto && /темнот|ноч/i.test(nycto.description), 'nyctophobia mentions darkness/night')
+  assert(nycto && !/одиночеств/i.test(nycto.description), 'nyctophobia not loneliness')
 
   const delivered = await callRaw(room.host, 'get_pack', { packId: 'base' })
   assert(delivered.ok, 'get_pack(base) ok')

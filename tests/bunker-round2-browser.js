@@ -2788,6 +2788,38 @@ async function main() {
     await sleep(200)
     await call(tguests[0].socket, 'hide_reveal', { keys: ['health'] })
     await waitFor('tt guest health hidden', () => tStates.get(tguests[0].socket)?.me?.revealed?.health === false, 5000)
+    const tPack = require('@bunker/shared').getPack('base')
+    const phobiaItem = tPack.phobias.find((p) => p.description)
+    assert(phobiaItem, 'tt browser: есть описанная фобия')
+    await call(tHost, 'host_action', {
+      type: 'set_characteristic',
+      payload: { playerId: guestId, key: 'phobia', value: phobiaItem.name }
+    })
+    await setSessionPlayRoom('TT1', tguests[0].token, false, tcode)
+    await waitFor('tt guest phobia rendered', async () => (await bodyText()).includes(phobiaItem.name), 10000)
+    await waitFor('tt guest phobia hidden', () => tStates.get(tguests[0].socket)?.me?.revealed?.phobia === false, 5000)
+    await call(tguests[0].socket, 'reveal', { keys: ['phobia'] })
+    await waitFor('tt guest phobia revealed', () => tStates.get(tguests[0].socket)?.me?.revealed?.phobia === true, 5000)
+    await waitFor('tt guest phobia in table', async () => (await bodyText()).includes(phobiaItem.name), 10000)
+    const focusedPh = await evalJs(`(() => {
+        const t = [...document.querySelectorAll('[data-testid="tooltip-trigger"]')].find((x) =>
+          (x.innerText || '').includes(${JSON.stringify(phobiaItem.name)})
+        )
+        if (!t) return 'notfound'
+        t.focus()
+        return 'focused'
+      })()`)
+    assert(focusedPh === 'focused', 'browser: триггер тултипа фобии не найден')
+    await waitFor(
+      'tt guest phobia tooltip visible',
+      async () => {
+        const t = await evalJs(`document.querySelector('[data-testid="tooltip"]')?.textContent || ''`)
+        return t.includes(phobiaItem.description)
+      },
+      5000
+    )
+    console.log('  ok: tt â€” фобия тултип виден после раскрытия')
+
     await setSessionPlayRoom('TTHost', tHostToken, true, tcode)
     await waitFor('tt host render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
     await waitFor(

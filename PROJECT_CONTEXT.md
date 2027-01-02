@@ -181,3 +181,6 @@ ESLint flat config + Prettier в корне. Отключено или пони�
 Мультиязычность не планируется.
 Браузерный тест конфигурируется через BUNKER_BROWSER, BUNKER_HEADLESS, BUNKER_CDP_PORT, BUNKER_SERVER_URL, BUNKER_CLIENT_URL. Версия prettier запинена.
 Browser e2e waits for committed document (origin/pathname/readyState) before touching localStorage; navigations are absolute from CLIENT. This avoids the about:blank race under --headless=new.
+
+## Описания
+Все диагнозы (77) и фобии (54) base-пака имеют описания. Источники: scripts/descriptions/*.mjs; посев scripts/seed-descriptions.mjs; версия pack.json 5. Тултип показывает только description.
