@@ -6,6 +6,7 @@ import {
   parseHealthString,
   getProfessionAbility,
   getEffect,
+  resolveBunkerLocation,
   resolveDescriptions,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
@@ -330,6 +331,7 @@ export default function Host() {
 export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const socket = useSocket()
   const pack: Pack | null = useActivePack(view.code, view.settings.packId)
+  const locationDescription = pack ? resolveBunkerLocation(pack, view.bunker.location) : null
   const [tab, setTab] = useState<HostTab>('players')
   const [error, setError] = useState('')
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({})
@@ -731,6 +733,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
               <p className="text-xs text-slate-300">
                 {view.bunker.location}, {view.bunker.year} г., {view.bunker.areaM2} м²
               </p>
+              {locationDescription && <p className="text-xs text-slate-400">{locationDescription}</p>}
               <p className="text-xs text-slate-300">
                 Мест: {view.bunker.bedrooms} · Еда: {view.bunker.foodNote}
               </p>

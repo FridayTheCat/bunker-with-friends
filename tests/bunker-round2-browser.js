@@ -167,8 +167,15 @@ async function main() {
         const d = await evalJs(
           `(() => ({ o: location.origin, p: location.pathname, r: document.readyState, b: !!document.body, len: document.body ? document.body.innerText.length : 0 }))()`
         )
+        const p = String(d?.p)
+        const lobbyPart = pathPart.startsWith('/play/') ? '/lobby/' + pathPart.slice('/play/'.length) : null
         return Boolean(
-          d && d.o === CLIENT_ORIGIN && String(d.p).includes(pathPart) && d.r !== 'loading' && d.b && d.len > 0
+          d &&
+          d.o === CLIENT_ORIGIN &&
+          d.r !== 'loading' &&
+          d.b &&
+          d.len > 0 &&
+          (p.includes(pathPart) || Boolean(lobbyPart && p.includes(lobbyPart)))
         )
       },
       20000
@@ -347,6 +354,21 @@ async function main() {
   await sleep(1200)
   await waitFor('guest render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
   text = await bodyText()
+
+  const hostLocation = hostStates.get(host)?.bunker?.location
+  assert(hostLocation, 'browser: текущая локация бункера в host view')
+  const packId = hostStates.get(host)?.settings?.packId ?? 'base'
+  const deliveredPack = (await call(host, 'get_pack', { packId })).pack
+  const currentLocation = deliveredPack.bunker.locations.find((l) => l.name === hostLocation)
+  assert(currentLocation && currentLocation.description, 'browser: описание текущей локации в паке')
+  await waitFor(
+    'bunker location description',
+    async () => (await bodyText()).includes(currentLocation.description),
+    10000
+  )
+  assert((await bodyText()).includes(currentLocation.description), 'browser: описание локации видно в секции Бункер')
+  console.log('  ok: browser: в секции Бункер виден текст описания текущей локации')
+
   assert(!/Говорит:/.test(text), 'guest page still shows "Говорит"')
   assert(/BP1/.test(text), 'guest name missing in header')
   assert(/Голосование активно/.test(text), 'guest should see active voting')

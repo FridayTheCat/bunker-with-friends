@@ -220,6 +220,7 @@ export class RoomManager {
           revealed: p.revealed,
           cardsUsed: p.cardsUsed,
           notes: p.notes,
+          hostNotes: p.hostNotes,
           lastSeen: p.lastSeen,
           _supportToken: p._supportToken
         })),

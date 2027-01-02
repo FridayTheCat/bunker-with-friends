@@ -963,6 +963,40 @@ async function testDescriptionResolver(room) {
   assert(nycto && /темнот|ноч/i.test(nycto.description), 'nyctophobia mentions darkness/night')
   assert(nycto && !/одиночеств/i.test(nycto.description), 'nyctophobia not loneliness')
 
+  const locations = pack.bunker.locations
+  assert(locations.length === 30, 'base: 30 локаций')
+  const locTexts = locations.map((l) => l.description)
+  for (const l of locations) {
+    assert(l.description && l.description.trim().length > 0, `location ${l.id} has description`)
+    assert(l.description.length <= 260, `location ${l.id} <=260`)
+    assert(!l.description.includes('\n'), `location ${l.id} no newline`)
+    assert(!/[A-Za-z]/.test(l.description), `location ${l.id} no latin`)
+  }
+  assert(new Set(locTexts).size === locTexts.length, 'base: all location texts unique')
+
+  assert(
+    shared.resolveBunkerLocation(pack, locations[0].name) === locations[0].description,
+    'resolveBunkerLocation: по имени'
+  )
+  const variantSource = locations.find((l) => /[еЕ]/.test(l.name)) ?? locations[0]
+  const variant = variantSource.name.toUpperCase().replace(/[ЕЁ]/g, 'Ё')
+  assert(variant !== variantSource.name, 'resolveBunkerLocation: вариант меняет регистр/ё')
+  assert(
+    shared.resolveBunkerLocation(pack, variant) === variantSource.description,
+    'resolveBunkerLocation: регистр и ё→е'
+  )
+  assert(
+    shared.resolveBunkerLocation(pack, 'Несуществующая локация') === null,
+    'resolveBunkerLocation: неизвестное → null'
+  )
+  const mini = getPack('mini')
+  const emptyMini = mini.bunker.locations.find((l) => !l.description)
+  assert(emptyMini, 'mini есть локация без описания')
+  assert(
+    shared.resolveBunkerLocation(mini, emptyMini.name) === null,
+    'resolveBunkerLocation: mini с пустым описанием → null'
+  )
+
   const delivered = await callRaw(room.host, 'get_pack', { packId: 'base' })
   assert(delivered.ok, 'get_pack(base) ok')
   for (const key of ['diagnoses', 'phobias']) {
@@ -980,7 +1014,15 @@ async function testDescriptionResolver(room) {
     delivered.pack
   )
   assert(fromDelivery.length === 1, 'get_pack(base) резолвит пилотный диагноз')
+  const deliveredLocations = delivered.pack.bunker?.locations ?? []
+  assert(deliveredLocations.length === locations.length, 'get_pack(base) доставляет все локации')
+  for (const l of deliveredLocations) {
+    assert(typeof l.description === 'string' && l.description.length > 0, `get_pack(base) location ${l.id} description`)
+    const source = locations.find((x) => x.id === l.id)
+    assert(source && l.description === source.description, `get_pack(base) location ${l.id} text intact`)
+  }
   console.log('  ok: normalize, health/phobia, пустой description, get_pack(base) 5+5')
+  console.log('  ok: base locations 30/30, resolveBunkerLocation, get_pack(base) delivery')
 }
 
 async function main() {

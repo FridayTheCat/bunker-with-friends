@@ -29,6 +29,15 @@ function resolvePool(
   return result
 }
 
+export function resolveBunkerLocation(pack: Pack, location: string): string | null {
+  const key = normalize(location)
+  const entry =
+    pack.bunker.locations.find((l) => normalize(l.name) === key) ??
+    pack.bunker.locations.find((l) => normalize(l.id) === key)
+  if (!entry || !entry.description) return null
+  return entry.description
+}
+
 export function resolveDescriptions(key: string, value: string, pack: Pack): { name: string; description: string }[] {
   switch (key) {
     case 'health': {

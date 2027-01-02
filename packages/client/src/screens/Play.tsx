@@ -5,6 +5,7 @@ import {
   experienceLabel,
   getProfessionAbility,
   getEffect,
+  resolveBunkerLocation,
   resolveDescriptions
 } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
@@ -113,6 +114,7 @@ function PlayView({ view }: { view: PlayerView }) {
   if (!pack) {
     return <div className="p-4 text-center text-slate-400">Загрузка пака…</div>
   }
+  const locationDescription = resolveBunkerLocation(pack, view.bunker.location)
   const me = view.me
   const ch = me.character
   const aliveOthers = view.players.filter((p) => p.status === 'alive')
@@ -481,6 +483,7 @@ function PlayView({ view }: { view: PlayerView }) {
               <p className="text-sm text-slate-300">
                 {view.bunker.location}, {view.bunker.year} г., {view.bunker.areaM2} м²
               </p>
+              {locationDescription && <p className="text-xs text-slate-400">{locationDescription}</p>}
               <p className="text-xs text-slate-400">
                 Комнат: {view.bunker.bedrooms} · Автономность бункера: {view.bunker.stayDuration}
               </p>
