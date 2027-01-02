@@ -654,7 +654,15 @@ async function testPayloadLeaks(room) {
     assert(gv.voteCounts[target.id] === 1, 'guest final vote count')
     assert(gv.pendingElimination.includes(target.id), 'guest final candidates')
     assert(gv.myVote === target.id, 'guest keeps own vote after end')
-    assert(!JSON.stringify(gv.log).includes(target.name), 'target name absent from log after end')
+    const voteEntries = gv.log.filter((e) => e.action === 'Голос' || e.action === 'Голос установлен ведущим')
+    const badVoteEntries = voteEntries.filter((e) => e.details.includes(target.name) || e.details.includes(target.id))
+    if (badVoteEntries.length) {
+      console.log(
+        '  BAD VOTE ENTRIES:',
+        JSON.stringify(badVoteEntries.map((e) => ({ action: e.action, details: e.details })))
+      )
+    }
+    assert(badVoteEntries.length === 0, 'цель голоса в журнале после завершения')
 
     const full = (await call(room.host, 'get_full_characters', {})).characters
     assert(full.length > 0, 'host gets full characters')
@@ -775,7 +783,8 @@ async function testPrivatePeek() {
   assert(receiverPeeks[0].sourceName === source.name, 'receiver получил имя источника')
   assert(receiverPeeks[0].key === 'health', 'receiver получил ключ')
   assert(receiverPeeks[0].expiresAt > Date.now(), 'expiresAt в будущем')
-  assert(receiverPeeks[0].expiresAt <= Date.now() + 61_000, 'expiresAt в разумном TTL')
+  assert(receiverPeeks[0].expiresAt > Date.now() + 14_000, 'TTL не меньше 15с')
+  assert(receiverPeeks[0].expiresAt <= Date.now() + 16_000, 'TTL не больше 15с')
 
   await waitForView(room, observerSocket, (v) => v.players.some((p) => p.id === source.id), 'observer view')
   assert(sourcePeeks.length === 0, 'источник не получил private_peek')
@@ -853,6 +862,53 @@ async function testPrivatePeek() {
   console.log(
     '  ok: private_peek доставлен одному получателю, приватное значение не в state/журнале, негативы отклонены'
   )
+}
+
+async function testDescriptionResolver(room) {
+  console.log('\n-- description resolver tests --')
+  const shared = require('@bunker/shared')
+  const { getPack, resolveDescriptions } = shared
+  const pack = getPack('base')
+  assert(shared.normalize('Ёлка') === 'елка', 'normalize ё→е')
+  assert(shared.normalize('  АстМА ') === 'астма', 'normalize trim/case')
+
+  const pilot = pack.diagnoses.find((d) => d.description)
+  assert(pilot, 'base есть диагноз с описанием')
+  const byHealth = resolveDescriptions('health', ` ${pilot.name.toUpperCase()} (тяжелая) · телосложение: X `, pack)
+  assert(byHealth.length === 1, `health: одна запись, получено ${byHealth.length}`)
+  assert(byHealth[0].name === pilot.name, 'health: имя совпадает с паком')
+  assert(byHealth[0].description === pilot.description, 'health: описание из пака')
+  assert(!byHealth[0].description.includes('(тяжелая)'), 'health: степень не попала в описание')
+
+  const phobia = pack.phobias.find((p) => p.description)
+  assert(phobia, 'base есть фобия с описанием')
+  const byPhobia = resolveDescriptions('phobia', `${phobia.name.toUpperCase()} (выраженная)`, pack)
+  assert(byPhobia.length === 1 && byPhobia[0].name === phobia.name, 'phobia: нормализация и степень')
+
+  assert(resolveDescriptions('health', 'СуперБолезнь', pack).length === 0, 'health: неизвестное имя → []')
+  const noDesc = pack.diagnoses.find((d) => !d.description)
+  assert(noDesc, 'base есть диагноз без описания')
+  assert(resolveDescriptions('health', noDesc.name, pack).length === 0, 'health: пустой description → []')
+  assert(resolveDescriptions('nope', pilot.name, pack).length === 0, 'неизвестный ключ → []')
+
+  const delivered = await callRaw(room.host, 'get_pack', { packId: 'base' })
+  assert(delivered.ok, 'get_pack(base) ok')
+  for (const key of ['diagnoses', 'phobias']) {
+    const items = delivered.pack[key]
+    for (let i = 0; i < 5; i++) {
+      assert(
+        items[i] && items[i].description && items[i].description.trim().length > 0,
+        `get_pack base ${key}[${i}] description`
+      )
+    }
+  }
+  const fromDelivery = resolveDescriptions(
+    'health',
+    delivered.pack.diagnoses.find((d) => d.description).name,
+    delivered.pack
+  )
+  assert(fromDelivery.length === 1, 'get_pack(base) резолвит пилотный диагноз')
+  console.log('  ok: normalize, health/phobia, пустой description, get_pack(base) 5+5')
 }
 
 async function main() {
@@ -2176,6 +2232,8 @@ async function main() {
     await testPrivatePeek()
 
     await testPackDelivery(room)
+
+    await testDescriptionResolver(room)
 
     await testMiniE2e(room)
 

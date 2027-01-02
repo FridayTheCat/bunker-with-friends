@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import type { Pack } from '@bunker/shared/pure'
+import { resolveDescriptions } from '@bunker/shared/pure'
 import { useSocket } from '../hooks/useSocket'
+import Tooltip from './Tooltip'
 
 const labels: Record<string, string> = {
   gender: 'Пол',
@@ -25,7 +28,7 @@ interface PeekNotice {
   expiresAt: number
 }
 
-export default function PrivatePeekNotice() {
+export default function PrivatePeekNotice({ pack }: { pack: Pack | null }) {
   const socket = useSocket()
   const [, setTick] = useState(0)
   const [notices, setNotices] = useState<PeekNotice[]>([])
@@ -76,6 +79,8 @@ export default function PrivatePeekNotice() {
     <>
       {notices.map((n) => {
         const secs = Math.max(0, Math.ceil((n.expiresAt - Date.now()) / 1000))
+        const items = pack ? resolveDescriptions(n.key, n.value, pack) : []
+        const content = items.length > 0 ? items.map((i) => i.description).join('\n\n') : null
         return (
           <div
             key={n.id}
@@ -91,7 +96,7 @@ export default function PrivatePeekNotice() {
             <p className="text-xs text-slate-400">{n.sourceName}</p>
             <p className="text-xs text-slate-400">{labels[n.key] ?? n.key}</p>
             <p data-testid="private-peek-value" className="text-sm text-slate-100">
-              {n.value}
+              {content ? <Tooltip content={content}>{n.value}</Tooltip> : n.value}
             </p>
             <p className="text-[11px] text-slate-500">{secs} с</p>
           </div>

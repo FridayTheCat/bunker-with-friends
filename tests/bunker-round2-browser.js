@@ -1571,9 +1571,28 @@ async function main() {
   const fullAll = (await call(host, 'get_full_characters', {})).characters
   const fullBp1 = fullAll.find((c) => c.name === bp1.name)
   assert(fullBp1, 'BP1 есть в полных характеристиках')
-  const bp1Health = fullBp1.character.health
   const bp1PeekId = await getId(bp1)
   const bp2PeekId = await getId(bp2)
+  const peekPack = (await call(host, 'get_pack', { packId: hostStates.get(host)?.settings.packId ?? 'base' })).pack
+  const describedDiagnoses = peekPack.diagnoses.filter((d) => d.description)
+  assert(describedDiagnoses.length > 0, 'browser: в паке есть описанные диагнозы')
+  const pilot = describedDiagnoses[0]
+  await call(host, 'host_action', {
+    type: 'set_characteristic',
+    payload: { playerId: bp1PeekId, key: 'health', value: `${pilot.name} (тяжелая)` }
+  })
+  await waitFor(
+    'bp1 health set to pilot',
+    () =>
+      String(hostStates.get(host)?.players.find((p) => p.id === bp1PeekId)?.character?.health || '').includes(
+        pilot.name
+      ),
+    5000
+  )
+  const fullBp1After = (await call(host, 'get_full_characters', {})).characters.find((c) => c.name === bp1.name)
+  assert(fullBp1After, 'BP1 есть в полных характеристиках после установки')
+  const bp1Health = fullBp1After.character.health
+  assert(bp1Health.includes(pilot.name), 'browser: health источника — пилотный диагноз: ' + bp1Health)
 
   await setSession(bp2.name, bp2.token, false)
   await sleep(1200)
@@ -1595,11 +1614,40 @@ async function main() {
     },
     10000
   )
+  const secsMatches = [...peek.text.matchAll(/(\d+)\s*с/g)]
+  const secs = secsMatches.length ? Number(secsMatches[secsMatches.length - 1][1]) : 0
   assert(peek.value === bp1Health, 'browser: значение совпадает с полным health')
   assert(peek.text.includes('BP1'), 'browser: в уведомлении имя источника')
   assert(/ТАЙНЫЙ ПРОСМОТР/i.test(peek.text), 'browser: в уведомлении заголовок: ' + JSON.stringify(peek.text))
   assert(/\d+\s*с/.test(peek.text), 'browser: есть обратный отсчёт')
+  assert(
+    secs > 0 && secs <= 15,
+    'browser: остаток секунд не больше 15: ' + secs + ' / ' + JSON.stringify(peek.text.slice(-80))
+  )
   console.log('  ok: browser: receiver видит полное health со счётчиком')
+  const focused = await evalJs(`(() => {
+    const n = document.querySelector('[data-testid="private-peek-notice"]')
+    const t = n ? n.querySelector('[data-testid="tooltip-trigger"]') : null
+    if (!t) return 'notfound'
+    t.focus()
+    return 'focused'
+  })()`)
+  assert(focused === 'focused', 'browser: триггер тултипа в уведомлении не найден')
+  await waitFor(
+    'browser: tooltip in private peek',
+    async () => {
+      const texts = await evalJs(
+        `Array.from(document.querySelectorAll('[data-testid="tooltip"]')).map((x) => x.textContent).join('\\n')`
+      )
+      return texts.includes(pilot.description)
+    },
+    5000
+  )
+  assert(
+    Boolean(await evalJs(`Boolean(document.querySelector('[data-testid="private-peek-value"]'))`)),
+    'browser: private-peek-value на месте'
+  )
+  console.log('  ok: browser: в уведомлении тайного просмотра тултип описания')
 
   await setSession(bp1.name, bp1.token, false)
   await sleep(1500)
@@ -2350,32 +2398,9 @@ async function main() {
     await waitForDoc(`/play/${roomCode}`, 'doc after setSessionPlayRoom')
   }
 
-  const seatsInput = () =>
-    evalJs(`(() => {
-      const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
-      const input = auto?.parentElement?.querySelector('input[type="number"]')
-      return input ? { value: input.value, disabled: input.disabled } : null
-    })()`)
-
-  const focusSeatsInput = () =>
-    evalJs(`(() => {
-      const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
-      const input = auto?.parentElement?.querySelector('input[type="number"]')
-      if (!input) return 'noinput'
-      input.focus()
-      input.select()
-      return 'focused'
-    })()`)
-
-  const setSeatsText = async (text) => {
-    assert((await focusSeatsInput()) === 'focused', 'seat input focused')
-    await send('Input.insertText', { text })
-  }
-
-  const appendSeatsText = async (text) => {
+  const appendSeatsHost = async (text) => {
     await evalJs(`(() => {
-      const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
-      const input = auto?.parentElement?.querySelector('input[type="number"]')
+      const input = document.querySelector('input[type="number"][placeholder="авто"]')
       input.focus()
       return 'focused'
     })()`)
@@ -2402,38 +2427,44 @@ async function main() {
 
   await setSessionRoom('SeatsHost', stoken, true, scode)
   await waitFor('seats lobby render', async () => /Лобби/.test(await bodyText()), 10000)
-  await waitFor('seats input render', async () => Boolean(await seatsInput()), 5000)
+  const lobbySeatsInput = await evalJs(`(() => {
+    const p = [...document.querySelectorAll('p')].find((el) => el.textContent.includes('Мест в бункере:'))
+    if (!p) return null
+    return p.parentElement.querySelector('input[type="number"]') ? 'input' : null
+  })()`)
+  assert(lobbySeatsInput === null, 'lobby still has seats number input: ' + JSON.stringify(lobbySeatsInput))
+  const lobbyAuto = await evalJs(
+    `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Авто')`
+  )
+  assert(!lobbyAuto, 'lobby still has Авто seats button')
+  console.log('  ok: в лобби нет редактирования мест')
 
   const beforeLine = await seatsLine()
-  assert(beforeLine && !beforeLine.includes('(вручную)'), 'lobby starts in auto mode: ' + JSON.stringify(beforeLine))
-
-  await setSeatsText('1')
-  assert((await seatsInput()).value === '1', 'DOM value after typing 1: ' + JSON.stringify((await seatsInput()).value))
-  await appendSeatsText('2')
   assert(
-    (await seatsInput()).value === '12',
-    'DOM value after typing 12 without blur: ' + JSON.stringify((await seatsInput()).value)
+    beforeLine && beforeLine.includes('Мест в бункере:') && !beforeLine.includes('(вручную)'),
+    'lobby starts in auto mode: ' + JSON.stringify(beforeLine)
   )
-  await evalJs(`(() => {
-    const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
-    auto?.parentElement?.querySelector('input[type="number"]')?.blur()
-    return 'blurred'
-  })()`)
+
+  await call(seatsHost, 'host_action', { type: 'set_seats', payload: { value: 12 } })
   await waitFor(
-    'override 12 after blur',
+    'seats lobby override 12',
     () => {
       const v = seatStates.get(seatsHost)
       return Boolean(v && v.seatsOverride === 12 && v.seats === 12)
     },
     5000
   )
-  const afterLine = await seatsLine()
-  assert(afterLine?.includes('12 (вручную)'), 'preview shows 12 manual: ' + JSON.stringify(afterLine))
-  console.log('  ok: двузначный ввод 1 -> 2 без blur даёт DOM 12 и override 12')
-
-  await clickButton('Авто')
   await waitFor(
-    'auto after manual',
+    'seats lobby manual marker',
+    async () => {
+      const line = await seatsLine()
+      return Boolean(line && line.includes('12 (вручную)'))
+    },
+    5000
+  )
+  await call(seatsHost, 'host_action', { type: 'set_seats', payload: { value: null } })
+  await waitFor(
+    'seats lobby auto',
     () => {
       const v = seatStates.get(seatsHost)
       return Boolean(v && v.seatsOverride === null && v.seats === shared.seatsFor(12))
@@ -2441,35 +2472,13 @@ async function main() {
     5000
   )
   await waitFor(
-    'auto DOM updated',
+    'seats lobby auto marker removed',
     async () => {
       const line = await seatsLine()
-      const inp = await seatsInput()
-      return Boolean(line && !line.includes('(вручную)') && inp?.value === '')
+      return Boolean(line && line.includes('Мест в бункере:') && !line.includes('(вручную)'))
     },
     5000
   )
-  await waitFor('auto input cleared', async () => (await seatsInput())?.value === '', 5000)
-  const autoLine = await seatsLine()
-  assert(autoLine && !autoLine.includes('(вручную)'), 'Авто removes manual marker: ' + JSON.stringify(autoLine))
-  console.log('  ok: Авто снимает override и приписку (вручную)')
-
-  await setSeatsText('12')
-  await evalJs(`(() => {
-    const auto = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Авто')
-    auto?.parentElement?.querySelector('input[type="number"]')?.blur()
-    return 'blurred'
-  })()`)
-  await waitFor(
-    'override 12 after refill',
-    () => {
-      const v = seatStates.get(seatsHost)
-      return Boolean(v && v.seatsOverride === 12 && v.seats === 12)
-    },
-    5000
-  )
-  assert((await seatsLine())?.includes('12 (вручную)'), 'refill 12 shows manual marker')
-  console.log('  ok: заполнение 12 через ввод и blur даёт (вручную) и новый превью')
 
   await call(seatsHost, 'start_game', {})
   await waitFor(
@@ -2477,6 +2486,110 @@ async function main() {
     () => {
       const v = seatStates.get(seatsHost)
       return Boolean(v && v.started === true && v.finished === false)
+    },
+    5000
+  )
+  await evalJs(
+    `localStorage.setItem('bunker_host_${scode}', ${JSON.stringify(stoken)});location.href=${JSON.stringify(CLIENT)}+'/play/${scode}?g=' + Date.now();'ok'`
+  )
+  await waitForDoc(`/play/${scode}`, 'doc after host seats')
+  await openHostDrawer()
+  const editOk = await ensureEditTab()
+  assert(editOk, 'не удалось открыть вкладку Редактирование')
+  const seatsHostPanelInput = () =>
+    evalJs(`(() => {
+      const input = document.querySelector('input[type="number"][placeholder="авто"]')
+      return input ? { value: input.value, disabled: input.disabled } : null
+    })()`)
+  await waitFor('seats edit input', async () => Boolean(await seatsHostPanelInput()), 8000)
+  const setSeatsHost = async (text) => {
+    await evalJs(`(() => {
+      const input = document.querySelector('input[type="number"][placeholder="авто"]')
+      input.focus()
+      input.select()
+      return 'focused'
+    })()`)
+    await send('Input.insertText', { text })
+  }
+  const seatsHostBlur = () =>
+    evalJs(`(() => {
+      document.querySelector('input[type="number"][placeholder="авто"]')?.blur()
+      return 'blurred'
+    })()`)
+  await waitFor('seats host input render', async () => Boolean(await seatsHostPanelInput()), 5000)
+  await setSeatsHost('6')
+  await seatsHostBlur()
+  await waitFor(
+    'seats host override 6',
+    () => {
+      const v = seatStates.get(seatsHost)
+      return Boolean(v && v.seatsOverride === 6 && v.seats === 6)
+    },
+    5000
+  )
+  assert(
+    (await evalJs(`(() => {
+      const input = document.querySelector('input[type="number"][placeholder="авто"]')
+      return input?.value || ''
+    })()`)) === '6',
+    'host seats input does not show 6'
+  )
+  console.log('  ok: панель ведущего редактирует места, view.seats=6')
+
+  const autoBtn = await evalJs(`(() => {
+      const input = document.querySelector('input[type="number"][placeholder="авто"]')
+      const btn = input?.parentElement?.querySelector('button')
+      return !!(btn && btn.textContent.trim() === 'Авто')
+    })()`)
+  assert(autoBtn, 'host edit tab has no Авто seats button')
+  await call(seatsHost, 'host_action', { type: 'set_seats', payload: { value: null } })
+  await waitFor(
+    'seats host auto',
+    () => {
+      const v = seatStates.get(seatsHost)
+      return Boolean(v && v.seatsOverride === null && v.seats === shared.seatsFor(12))
+    },
+    5000
+  )
+  await waitFor(
+    'host seats input reset',
+    async () =>
+      (await evalJs(`(() => {
+        const input = document.querySelector('input[type="number"][placeholder="авто"]')
+        return input?.value || ''
+      })()`)) === '',
+    5000
+  )
+  console.log('  ok: Авто возвращает авто-рачёт')
+  await setSeatsHost('1')
+  assert(
+    (await seatsHostPanelInput()).value === '1',
+    'host seats DOM value after typing 1: ' + JSON.stringify((await seatsHostPanelInput()).value)
+  )
+  await appendSeatsHost('2')
+  assert(
+    (await seatsHostPanelInput()).value === '12',
+    'host seats DOM value after typing 12 without blur: ' + JSON.stringify((await seatsHostPanelInput()).value)
+  )
+  const seatsMax = (seatStates.get(seatsHost)?.players.length ?? 0) + 1
+  assert(seatsMax === 12, 'seats browser: max равен числу участников: ' + seatsMax)
+  const inputMax = await evalJs(`(() => {
+    const input = document.querySelector('input[type="number"][placeholder="авто"]')
+    return input ? input.max : null
+  })()`)
+  assert(inputMax === String(seatsMax), 'host seats input max: ' + inputMax + ' != ' + seatsMax)
+  await setSeatsHost('13')
+  assert(
+    (await seatsHostPanelInput()).value === '12',
+    'host seats clamps 13 to max 12, got ' + JSON.stringify((await seatsHostPanelInput()).value)
+  )
+  console.log('  ok: input мест ограничен числом участников (max 12, 13 -> 12)')
+  await seatsHostBlur()
+  await waitFor(
+    'seats host override 12',
+    () => {
+      const v = seatStates.get(seatsHost)
+      return Boolean(v && v.seatsOverride === 12 && v.seats === 12)
     },
     5000
   )
@@ -2519,7 +2632,6 @@ async function main() {
   assert(savedNote === guestNote, 'note not persisted after reload: ' + JSON.stringify(savedNote))
   console.log('  ok: заметки гостя сохраняются и восстанавливаются после перезагрузки')
 
-  await call(seatsHost, 'host_action', { type: 'set_seats', payload: { value: 12 } })
   await call(seatsHost, 'finish_game', {})
   await waitFor('seats room finished', () => seatStates.get(seatsHost)?.finished === true, 5000)
   await call(seatsHost, 'host_action', { type: 'reset_to_lobby', payload: {} })
@@ -2531,7 +2643,194 @@ async function main() {
   await call(seatsHost, 'host_action', { type: 'close_room', payload: {} })
   for (const g of sguests) g.socket.close()
   seatsHost.close()
-  console.log('  ok: 12-player seats lobby and guest notes verified')
+  console.log('  ok: места в панели ведущего, заметки гостя восстанавливаются, маркер (вручную) в лобби')
+
+  // ---------- Case 4: тултипы описаний диагнозов ----------
+  {
+    const tHost = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
+    const tStates = new Map()
+    tHost.on('state', (s) => tStates.set(tHost, s.view))
+    const tcreated = await call(tHost, 'join', { code: '', name: 'TTHost' })
+    const tcode = tcreated.code
+    const tHostToken = tcreated.token
+    await call(tHost, 'update_settings', { settings: { minPlayers: 4 } })
+    const tguests = []
+    for (let i = 1; i <= 3; i++) {
+      const s = io(SERVER, { transports: ['websocket', 'polling'], reconnection: false })
+      s.on('state', (v) => tStates.set(s, v.view))
+      const r = await call(s, 'join', { code: tcode, name: `TT${i}` })
+      tguests.push({ socket: s, token: r.token, name: `TT${i}` })
+    }
+    await call(tHost, 'start_game', {})
+    await waitFor(
+      'tt started',
+      () => tStates.get(tHost)?.started === true && tStates.get(tHost)?.finished === false,
+      5000
+    )
+
+    const packRes = await call(tHost, 'get_pack', { packId: 'base' })
+    const described = packRes.pack.diagnoses.filter((d) => d.description)
+    assert(described.length >= 5, 'tt: в base не менее 5 диагнозов с описанием')
+    const A = described[0]
+    const B = described[1]
+    assert(A.id !== B.id, 'tt: два разных пилотных диагноза')
+
+    const full = await call(tHost, 'get_full_characters', {})
+    const hostId = full.characters.find((c) => c.name === 'TTHost')?.id
+    const guestId = full.characters.find((c) => c.name === 'TT1')?.id
+    assert(hostId && guestId, 'tt: хост и гость найдены')
+
+    await call(tHost, 'host_action', {
+      type: 'set_characteristic',
+      payload: { playerId: guestId, key: 'health', value: `${A.name} (тяжелая)` }
+    })
+    await waitFor(
+      'tt guest health set',
+      () => String(tStates.get(tguests[0].socket)?.me?.character?.health || '').includes(A.name),
+      5000
+    )
+    await call(tHost, 'host_action', {
+      type: 'set_characteristic',
+      payload: { playerId: hostId, key: 'health', value: `${B.name} (тяжелая)` }
+    })
+    await waitFor(
+      'tt host health set',
+      () => String(tStates.get(tHost)?.me?.character?.health || '').includes(B.name),
+      5000
+    )
+
+    await setSessionPlayRoom('TT1', tguests[0].token, tcode)
+    await waitFor('tt guest render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+    await waitFor(
+      'tt guest value rendered',
+      async () => (await bodyText()).includes(A.name) && (await bodyText()).includes('тяжелая'),
+      10000
+    )
+    const focused = await evalJs(`(() => {
+      const el = [...document.querySelectorAll('[data-testid="tooltip-trigger"]')].find((x) =>
+        (x.innerText || '').includes(${JSON.stringify(A.name)})
+      )
+      if (!el) return 'notfound'
+      el.focus()
+      return 'focused'
+    })()`)
+    assert(focused === 'focused', 'tt: триггер с диагнозом не найден')
+    await waitFor(
+      'tt tooltip visible after focus',
+      async () => {
+        const t = await evalJs(`document.querySelector('[data-testid="tooltip"]')?.textContent || ''`)
+        return t.includes(A.description)
+      },
+      5000
+    )
+    console.log('  ok: tt — гостю показан тултип пилотного диагноза')
+
+    await call(tguests[0].socket, 'reveal', { keys: ['health'] })
+    await waitFor('tt guest health revealed', () => tStates.get(tguests[0].socket)?.me?.revealed?.health === true, 5000)
+    await waitFor('tt guest health in table', async () => (await bodyText()).includes(A.name), 10000)
+    const tableTooltipBefore = await evalJs(`(() => {
+      const t = [...document.querySelectorAll('[data-testid="tooltip-trigger"]')].find((x) => (x.innerText || '').includes(${JSON.stringify(A.name)}))
+      if (!t) return 'notfound'
+      let el = t.closest('table')?.parentElement
+      while (el && el !== document.body) {
+        if (el.scrollWidth > el.clientWidth + 1) return 'hscroll'
+        el = el.parentElement
+      }
+      return (t.closest('table')?.parentElement?.scrollWidth ?? -1)
+    })()`)
+    const tableTooltipCheck = await evalJs(`(() => {
+      const triggers = [...document.querySelectorAll('[data-testid="tooltip-trigger"]')]
+      const t = triggers.find((x) => (x.innerText || '').includes(${JSON.stringify(A.name)}))
+      if (!t) return 'notfound'
+      t.focus()
+      return 'focused'
+    })()`)
+    assert(tableTooltipCheck === 'focused', 'tt: тултип в таблице не найден')
+    await waitFor(
+      'tt table tooltip',
+      async () => {
+        const t = await evalJs(`document.querySelector('[data-testid="tooltip"]')?.textContent || ''`)
+        return t.includes(A.description)
+      },
+      5000
+    )
+    const tableTooltipAfter = await evalJs(`(() => {
+      const t = [...document.querySelectorAll('[data-testid="tooltip-trigger"]')].find((x) => (x.innerText || '').includes(${JSON.stringify(A.name)}))
+      return t.closest('table')?.parentElement?.scrollWidth ?? -1
+    })()`)
+    assert(
+      tableTooltipBefore === 'hscroll' || tableTooltipBefore === tableTooltipAfter,
+      'tt: обёртка таблицы изменила scrollWidth'
+    )
+    const placement = await evalJs(`(() => {
+      const tip = document.querySelector('[data-testid="tooltip"]')
+      if (!tip) return null
+      const r = tip.getBoundingClientRect()
+      return {
+        inBody: document.body.contains(tip),
+        inTable: !!tip.closest('table'),
+        rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+        vw: window.innerWidth,
+        vh: window.innerHeight
+      }
+    })()`)
+    assert(placement && placement.inBody, 'tt: tooltip вне body')
+    assert(!placement.inTable, 'tt: tooltip внутри table')
+    assert(
+      placement.rect.left >= 0 &&
+        placement.rect.top >= 0 &&
+        placement.rect.right <= placement.vw &&
+        placement.rect.bottom <= placement.vh,
+      'tt: tooltip не в вьюпорте: ' + JSON.stringify(placement.rect) + ' vw=' + placement.vw + ' vh=' + placement.vh
+    )
+    console.log('  ok: tt — портал в body, в вьюпорте, вне table')
+    await evalJs(`document.activeElement?.blur?.()`)
+    await sleep(200)
+    await call(tguests[0].socket, 'hide_reveal', { keys: ['health'] })
+    await waitFor('tt guest health hidden', () => tStates.get(tguests[0].socket)?.me?.revealed?.health === false, 5000)
+    await setSessionPlayRoom('TTHost', tHostToken, true, tcode)
+    await waitFor('tt host render', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+    await waitFor(
+      'tt host guest hidden',
+      () => tStates.get(tHost)?.players.find((p) => p.id === guestId)?.revealed?.health === false,
+      5000
+    )
+    await waitFor('tt host own B rendered', async () => (await bodyText()).includes(B.name), 10000)
+    const hiddenLeaked = await evalJs(`[...document.querySelectorAll('[data-testid="tooltip-trigger"]')].some((x) =>
+      (x.innerText || '').includes(${JSON.stringify(A.name)})
+    )`)
+    assert(!hiddenLeaked, 'tt: скрытое чужое значение A не должно давать тултип')
+    console.log('  ok: tt — скрытое чужое значение без тултипа')
+
+    const noDesc = packRes.pack.traits.find((t) => !t.description)
+    assert(noDesc, 'tt: есть признак без описания')
+    await call(tHost, 'host_action', {
+      type: 'set_characteristic',
+      payload: { playerId: guestId, key: 'trait', value: noDesc.name }
+    })
+    await setSessionPlayRoom('TT1', tguests[0].token, false, tcode)
+    await waitFor('tt guest render2', async () => /Ваш персонаж/i.test(await bodyText()), 20000)
+    await waitFor('tt guest trait rendered', async () => (await bodyText()).includes(noDesc.name), 10000)
+    const traitTooltip = await evalJs(`[...document.querySelectorAll('[data-testid="tooltip-trigger"]')].some((x) =>
+      (x.innerText || '').includes(${JSON.stringify(noDesc.name)})
+    )`)
+    assert(!traitTooltip, 'tt: значение без описания не должно давать тултип')
+    console.log('  ok: tt — значение без описания без тултипа')
+
+    await call(tHost, 'host_action', { type: 'set_seats', payload: { value: 4 } })
+    await call(tHost, 'finish_game', {})
+    await waitFor('tt finished', () => tStates.get(tHost)?.finished === true, 5000)
+    await call(tHost, 'host_action', { type: 'reset_to_lobby', payload: {} })
+    await waitFor(
+      'tt lobby',
+      () => tStates.get(tHost)?.started === false && tStates.get(tHost)?.finished === false,
+      5000
+    )
+    await call(tHost, 'host_action', { type: 'close_room', payload: {} })
+    tHost.close()
+    for (const g of tguests) g.socket.close()
+    console.log('  ok: case 4 тултипы описаний')
+  }
 
   ws.close()
   edge.kill()

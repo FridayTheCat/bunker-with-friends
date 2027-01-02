@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { PlayerView, RevealedFlags, Pack } from '@bunker/shared/pure'
-import { characterTextValue, experienceLabel, getProfessionAbility, getEffect } from '@bunker/shared/pure'
+import {
+  characterTextValue,
+  experienceLabel,
+  getProfessionAbility,
+  getEffect,
+  resolveDescriptions
+} from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
+import Tooltip from '../components/Tooltip'
 import { useSocket } from '../hooks/useSocket'
 import { useActivePack } from '../hooks/useActivePack'
 import PrivatePeekNotice from '../components/PrivatePeekNotice'
@@ -135,6 +142,15 @@ function PlayView({ view }: { view: PlayerView }) {
   const valueFor = (p: (typeof allPlayers)[number], key: keyof RevealedFlags) => {
     if (!p.character || !p.revealed[key]) return ''
     return charValue(pack, p.character, key)
+  }
+
+  const catalogKeys = new Set(['health', 'phobia', 'hobby', 'trait', 'bigInventory', 'backpack', 'fact'])
+
+  const cellValue = (key: keyof RevealedFlags, value: string) => {
+    if (value.length === 0 || !catalogKeys.has(key as string)) return value
+    const items = resolveDescriptions(key as string, value, pack)
+    if (items.length === 0) return value
+    return <Tooltip content={items.map((i) => i.description).join('\n\n')}>{value}</Tooltip>
   }
 
   const toggleReveal = (key: keyof RevealedFlags) => {
@@ -544,7 +560,7 @@ function PlayView({ view }: { view: PlayerView }) {
                     className="flex items-start gap-2 rounded border border-slate-800/80 bg-[#0b0f14]/40 p-2"
                   >
                     <span className="w-24 shrink-0 text-[11px] text-slate-500 mono">{labels[k]}:</span>
-                    <span className="flex-1 text-sm text-slate-200 break-words">{displayVal}</span>
+                    <span className="flex-1 text-sm text-slate-200 break-words">{cellValue(k, displayVal)}</span>
                     {canReveal && (
                       <button
                         disabled={disabledReveal}
@@ -741,9 +757,8 @@ function PlayView({ view }: { view: PlayerView }) {
                           <td
                             key={k}
                             className={`px-1.5 py-1 align-top break-words whitespace-normal ${excluded ? 'text-slate-500' : 'text-slate-300'}`}
-                            title={value || undefined}
                           >
-                            {value}
+                            {cellValue(k, value)}
                           </td>
                         )
                       })}
@@ -936,7 +951,7 @@ function PlayView({ view }: { view: PlayerView }) {
           />
         </section>
       </main>
-      <PrivatePeekNotice />
+      <PrivatePeekNotice pack={pack} />
     </div>
   )
 }

@@ -36,7 +36,7 @@ interface SocketInfo {
   isHost: boolean
 }
 
-const PEEK_TTL_MS = 60_000
+const PEEK_TTL_MS = 15_000
 
 export function setupSockets(io: Server, rm: RoomManager, ge: GameEngine): void {
   const sockets = new Map<string, SocketInfo>()

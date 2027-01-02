@@ -53,14 +53,14 @@
 - `packages/client/src/hooks/useRoomSession.ts`, `useActivePack.ts` — без JSX, `.ts`
 
 Экраны: `packages/client/src/screens/{Landing,Lobby,Play,Host}.tsx`
-Компоненты: `packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,PackSelect,ErrorBoundary,SessionGate}.tsx`
+Компоненты: `packages/client/src/components/{PromptsTab,SelectWithSearch,CompositeSelect,PackSelect,ErrorBoundary,SessionGate,PrivatePeekNotice,Tooltip}.tsx`
 Утилиты: `packages/client/src/util/safeStorage.ts`, `store.ts`
 Сервер: `packages/server/src/{game,room,sockets,index,professionOps}.ts`
-Shared: `packages/shared/src/{types,protocol,rules,professions,prompts,skills,effects,content,pure,index}.ts`
+Shared: `packages/shared/src/{types,protocol,rules,descriptions,professions,prompts,skills,effects,content,pure,index}.ts`
 Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 Контент: `packages/shared/src/content/packs/{base,mini}/*.json`
 Тесты: `tests/bunker-migration-smoke.js`, `tests/bunker-round2-test.js`, `tests/bunker-round2-browser.js`
-Скрипты: `scripts/{check,validate-content,extract-content-pack}.mjs`
+Скрипты: `scripts/{check,validate-content,extract-content-pack,seed-descriptions,import-fork-content}.mjs`
 
 ## Контент-паки и точки входа
 
@@ -91,13 +91,21 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 
 Все новые поля пака опциональны: `professions[].skills`, `abilities[].effect`, `poolEntry.skill`, `poolEntry.consumable`. Схема в `packs/schema.ts`, проверки в `packs/validate.ts` (известные id, дублей в `skills` нет, формат и наличие `effect` в словаре `EFFECT_IDS`). Словарь навыков — `packages/shared/src/skills.ts` (18 id, `SKILLS`/`SkillId`/`SKILL_IDS`/`getSkillName`), таксономия эффектов — `packages/shared/src/effects.ts` (45 кодов, `EFFECTS`/`EFFECT_IDS`/`getEffect`, виды `manual`/`inspect`/`events`/`rewrite`); добавление навыка или эффекта — правка кода, не JSON. `effect` — ключ/инструкция ведущему, не автоприменение; UI помечает `events`/`rewrite` бейджем «пока как аргумент». `inspect` — рабочий тайный просмотр через панель ведущего, бейджа не имеет. Группы (б) «тайный просмотр», (в) очки/события и неизвестные коды ожидают механиков; разделение `events`/`rewrite` предварительное. Импорт данных — `scripts/import-fork-content.mjs` (не в сборке).
 
+### Тултипы и описания
+
+`packages/shared/src/descriptions.ts` — чистый резолвер `resolveDescriptions(key, value, pack)` (реэкспорт из `pure.ts`, контент только параметром): `health` через `parseHealthString` (диагнозы, телосложение отрезается), `phobia`/`hobby` через `parsePhobiaText`/`parseHobbyText`, `trait`/`bigInventory`/`backpack`/`fact` — по пулу пака; только записи с непустым `description`, дедуп по имени, порядок как в value, неизвестное → []. `normalize` тянет ё→е, trim и lowercase.
+`packages/client/src/components/Tooltip.tsx` — без зависимостей: `<span>`-обёртка, поповер absolute z-30; hover/focus показ, mouseleave/blur/Escape скрытие, tap на touch переключает; пустой content не рендерит.
+Правило видимости: тултип ТОЛЬКО там, где значение видно — своя карта всегда, чужие только раскрытые; пустое значение без тултипа. Один тултип на значение, не на сегменты; вёрстка ячеек не ломается (inline обёртка, перенос сохраняется). Описание — публичная справка, не секрет.
+Пилот контента — `scripts/seed-descriptions.mjs`: первые 5 диагнозов и 5 фобий, версия base 4, идемпотентно; один текст на состояние, степень отдельно, вариантов по степеням не плодить. Тесты: `testDescriptionResolver` (socket) и case 4 в `bunker-round2-browser.js`.
+
 ## Ключевые механики (не ломать)
 
 - Фаз, раундов, таймеров нет. Голосование запускает/завершает/сбрасывает ведущий; автозавершение только когда проголосовали все допущенные.
 - Приватность голосования проверяется и в `state` (hostOnly-фильтрация `voteCounts`/`pendingElimination` при `voting`, `voteTarget === null` у чужих), и в исходящих эвентах: цель голоса не транслируется никому во время активного голосования, отдельным `emit` или иначе.
 - Раскрытие/скрытие в любой момент; повтор уже раскрытого ключа запрещён.
 - Состав партии и `seats` считаются по всем `alive`, **включая оффлайн**.
-- **Места:** авто `seatsFor(alive)` или `Room.seatsOverride` (ведущий, 2..participantCount, целое). Override живёт до `reset_to_lobby`, не пересчитывается при выходе/кике и не клампится; финал сравнивает живых с override. `set_seats` — host_action, только ведущий, до финала; `null` возвращает авто. В лобби — локальный draft, commit на blur/Enter, «(вручную)»; пересчёт только через `seatsForRoom`.
+- **Места:** авто `seatsFor(alive)` или `Room.seatsOverride` (ведущий, 2..participantCount, целое). Override живёт до `reset_to_lobby`, не пересчитывается при выходе/кике и не клампится; финал сравнивает живых с override. `set_seats` — host_action, только ведущий, до финала; `null` возвращает авто. Редактирование — только во вкладке «Редактирование» панели ведущего (`Host.tsx`, блок «Места в бункере», draft commit на blur/Enter, «Авто» → null, disabled при finished); в лобби только чтение (`view.seatsOverride`/«авто»/«(вручную)»). Ввод в блоке редактирования ограничен `view.players.length + 1` (`max` и кламп в `onChange`; пусто — «авто»). Пересчёт только через `seatsForRoom`.
+- Тултип (`components/Tooltip.tsx`) рендерится порталом в `document.body` с `position: fixed`: иначе поповер внутри `<td>` обрезается `overflow-x-auto` и расширяет раскладку. Позиция — из `getBoundingClientRect` триггера (слева по левому краю, сверху `rect.bottom + 6`), затем clamp в вьюпорт; при нехватке снизу — над триггером; пересчёт на scroll (capture) и resize, листенеры снимаются при закрытии/размонтировании. Ширина `22rem`, `maxWidth: calc(100vw - 16px)`, `z-[60]`. Контент — только `description` (не имя), несколько записей через `\n\n`; `resolveDescriptions` и его сигнатуру не менять. В окне тайного просмотра (`PrivatePeekNotice`) тултип оборачивает значение по тому же правилу; при пустом `resolveDescriptions` значение рендерится без тултипа.
 - Наблюдатель: `join` после `started`/`finished`, `character = null`, не голосует и не раскрывает; после `reset_to_lobby` становится `alive`.
 - `reset_to_lobby` только после `finished`; перегенерирует бункер и катастрофу **на сбросе**, первый старт использует текущие значения комнаты.
 - `leave_room` / `kick_from_lobby` / `close_room` только в лобби. Ведущий не может выйти — вместо этого `close_room`.
@@ -106,7 +114,7 @@ Shared/packs: `packages/shared/src/packs/{schema,validate,index}.ts`
 - При обмене характеристикой флаг раскрытия остаётся **у игрока**; исключение — ключи `professionAbility:<entryId>` переезжают вместе с записью профессии.
 - Секретны только нераскрытые характеристики персонажей. Бункер и катаклизм публичны.
 - Жетоны поддержки публичны: `_supportToken` (0/1/2) и `groupSupportToken` видны в view всех игроков и в host view. `set_support` только ведущий, только при started && !finished; личный жетон с value>0 при уже имеющемся — ошибка, value=0 всегда разрешён; исключённый — ошибка; исключение и сброс до лобби обнуляют жетоны. Жетон сгорает при применении эффекта (механика ведущего, не авто).
-- Тайный просмотр (`private_peek`): только ведущий, `started && !finished`, `source.character !== null`, `receiver` существует, `sourceId !== receiverId`, `key ∈ REVEAL_KEYS`. Значение читается из `room.players` (не из маски) и отправляется отдельным событием только сокетам получателя; TTL 60 с, состояния в `Room`/снапшоте нет, `revealed` не ставится. Журнал — `hostOnly` факт без значения. Жетон поддержки = повторная передача.
+- Тайный просмотр (`private_peek`): только ведущий, `started && !finished`, `source.character !== null`, `receiver` существует, `sourceId !== receiverId`, `key ∈ REVEAL_KEYS`. Значение читается из `room.players` (не из маски) и отправляется отдельным событием только сокетам получателя; TTL 15 с, состояния в `Room`/снапшоте нет, `revealed` не ставится. Журнал — `hostOnly` факт без значения. Жетон поддержки = повторная передача.
 - Смена пака открепляет закреплённую катастрофу, если её id нет в новом паке.
 
 ## Грабли тестов

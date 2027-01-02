@@ -6,6 +6,7 @@ import {
   parseHealthString,
   getProfessionAbility,
   getEffect,
+  resolveDescriptions,
   HEALTHY_TEXT,
   HEALTH_SEVERITIES,
   PHOBIA_DEGREES,
@@ -13,6 +14,7 @@ import {
   REVEAL_KEYS
 } from '@bunker/shared/pure'
 import SessionGate from '../components/SessionGate'
+import Tooltip from '../components/Tooltip'
 import SelectWithSearch from '../components/SelectWithSearch'
 import CompositeSelect from '../components/CompositeSelect'
 import PromptsTab from '../components/PromptsTab'
@@ -370,6 +372,10 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const [supportAction, setSupportAction] = useState<'give' | 'give2' | 'reset'>('give')
   const [bunkerField, setBunkerField] = useState<string>('location')
   const [bunkerValue, setBunkerValue] = useState<string>('')
+  const [seatsDraft, setSeatsDraft] = useState<string>(view.seatsOverride != null ? String(view.seatsOverride) : '')
+  useEffect(() => {
+    setSeatsDraft(view.seatsOverride != null ? String(view.seatsOverride) : '')
+  }, [view.seatsOverride])
   const [removeTarget, setRemoveTarget] = useState<string | null>(null)
   const [removeKey, setRemoveKey] = useState<string>('trait')
   const [peekSource, setPeekSource] = useState<string | null>(null)
@@ -448,6 +454,7 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
   const alive = players.filter((p) => p.status === 'alive')
   const eligible = players.filter((p) => p.status === 'alive' && !p._voteBanned)
   const pending = new Set(view.pendingElimination)
+  const seatsMax = view.players.length + 1
 
   const hostOnly = (cb: () => void) => {
     if (!me.isHost) {
@@ -480,6 +487,15 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
     if (p.id === me.id) return charValue(pack, p.character, key as string)
     if (!p.character || !p.revealed[key]) return ''
     return charValue(pack, p.character, key as string)
+  }
+
+  const catalogKeys = new Set(['health', 'phobia', 'hobby', 'trait', 'bigInventory', 'backpack', 'fact'])
+
+  const cellValue = (key: keyof RevealedFlags, value: string) => {
+    if (value.length === 0 || !catalogKeys.has(key as string)) return value
+    const items = resolveDescriptions(key as string, value, pack)
+    if (items.length === 0) return value
+    return <Tooltip content={items.map((i) => i.description).join('\n\n')}>{value}</Tooltip>
   }
 
   return (
@@ -579,7 +595,9 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                         {mainKeys.map((k) => (
                           <div key={k} className="flex gap-2">
                             <span className="w-24 shrink-0 text-slate-500 mono">{labels[k]}:</span>
-                            <span className="text-slate-200 break-words">{valueFor(p, k)}</span>
+                            <span className="text-slate-200 break-words">
+                              {cellValue(k as keyof RevealedFlags, valueFor(p, k))}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -1532,6 +1550,57 @@ export function HostPanel({ view, code }: { view: PlayerView; code: string }) {
                 Сохранить поле бункера
               </button>
             </div>
+          </div>
+          <div className="panel p-4 space-y-3">
+            <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Места в бункере</h3>
+            <div className="flex items-center gap-3">
+              <input
+                type="number"
+                min={2}
+                max={seatsMax}
+                value={seatsDraft}
+                placeholder="авто"
+                disabled={view.finished}
+                onChange={(e) => {
+                  const next = e.target.value
+                  if (next === '') {
+                    setSeatsDraft('')
+                    return
+                  }
+                  const parsed = Number(next)
+                  if (Number.isFinite(parsed) && parsed > seatsMax) {
+                    setSeatsDraft(String(seatsMax))
+                    return
+                  }
+                  setSeatsDraft(next)
+                }}
+                onBlur={() => {
+                  const trimmed = seatsDraft.trim()
+                  const value = trimmed === '' ? null : Number(trimmed)
+                  hostOnly(() => emit('host_action', { type: 'set_seats', payload: { value } }))
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    const trimmed = seatsDraft.trim()
+                    const value = trimmed === '' ? null : Number(trimmed)
+                    hostOnly(() => emit('host_action', { type: 'set_seats', payload: { value } }))
+                  }
+                }}
+                className="w-20 px-2 py-1 bg-[#0b0f14] border border-slate-700 rounded text-acid-400 mono"
+              />
+              <button
+                disabled={view.finished}
+                onClick={() => {
+                  hostOnly(() => emit('host_action', { type: 'set_seats', payload: { value: null } }))
+                  setSeatsDraft('')
+                }}
+                className="px-2 py-1 text-xs border border-slate-600 rounded text-slate-300"
+              >
+                Авто
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500">Пусто — авто. От 2 до {seatsMax}.</p>
           </div>
         </div>
       )}
