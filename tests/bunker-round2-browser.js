@@ -2884,6 +2884,174 @@ async function main() {
     assert(!traitTooltip, 'tt: значение без описания не должно давать тултип')
     console.log('  ok: tt — значение без описания без тултипа')
 
+    // ---------- Case 5: полный текст катаклизма и промпты ----------
+    await evalJs(`(() => {
+    localStorage.setItem('bunker_lobby_name', 'TTHost');
+    localStorage.removeItem('bunker_player_${tcode}');
+    localStorage.setItem('bunker_host_${tcode}', ${JSON.stringify(tHostToken)});
+    location.href = ${JSON.stringify(CLIENT)} + '/play/${tcode}?g=' + Date.now();
+    return 'ok'
+  })()`)
+    await waitForDoc(`/play/${tcode}`, 'doc after tt host switch')
+    await waitFor('tt host prompt page', async () => /Панель ведущего/.test(await bodyText()), 20000)
+    await openHostDrawer()
+    await clickButton('Игроки')
+    await sleep(800)
+    const promptPack = (await call(tHost, 'get_pack', { packId: 'base' })).pack
+    const promptCat = promptPack.catastrophes.find((c) => c.id === tStates.get(tHost)?.catastrophe.id)
+    assert(promptCat, 'browser: текущая катастрофа найдена в base')
+    const catPanelTexts = await evalJs(`(() => {
+    const panels = [...document.querySelectorAll('div.panel')]
+    const p = panels.find((x) => x.querySelector('h3')?.textContent.trim() === 'Катаклизм')
+    if (!p) return null
+    return [...p.querySelectorAll('p')].map((el) => el.textContent)
+  })()`)
+    assert(catPanelTexts, 'browser: блок Катаклизм в панели ведущего')
+    assert(catPanelTexts.includes(promptCat.description), 'browser: в блоке Катаклизм полный текст описания')
+    console.log('  ok: блок Катаклизм показывает полный текст описания')
+
+    await clickButton('Промпты')
+    await sleep(1000)
+    const clickPrompt = await evalJs(`(() => {
+    const panels = [...document.querySelectorAll('div.panel')]
+    const p = panels.find((x) => {
+      const h3 = x.querySelector('h3')
+      return h3 && h3.textContent.trim() === 'Моделирование выживания отряда'
+    })
+    if (!p) return 'nopanel'
+    const b = [...p.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Сгенерировать промпт')
+    if (!b) return 'nobutton'
+    b.click()
+    return 'clicked'
+  })()`)
+    assert(clickPrompt === 'clicked', 'browser: кнопка промпта моделирования не найдена')
+    const readPrompt = () =>
+      evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => {
+        const h3 = x.querySelector('h3')
+        return h3 && h3.textContent.trim() === 'Моделирование выживания отряда'
+      })
+      const ta = p?.querySelector('textarea')
+      return ta ? ta.value : ''
+    })()`)
+    await waitFor(
+      'browser prompt content',
+      async () => {
+        const t = await readPrompt()
+        return t.includes('описание места: ')
+      },
+      20000
+    )
+    const promptText = await readPrompt()
+    const promptLoc = promptPack.bunker.locations.find((l) => l.name === tStates.get(tHost)?.bunker.location)
+    assert(promptLoc && promptLoc.description, 'browser: в base у локации есть описание')
+    assert(promptText.includes('описание места: ' + promptLoc.description), 'browser: в промпте полное описание места')
+    assert(!promptText.includes('пояснение:'), 'browser: промпт моделирования без пояснений')
+    console.log('  ok: промпт моделирования содержит описание места, без пояснений')
+
+    const readPanelPrompt = (title) =>
+      evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => {
+        const h3 = x.querySelector('h3')
+        return h3 && h3.textContent.trim() === ${JSON.stringify(title)}
+      })
+      const ta = p?.querySelector('textarea')
+      return ta ? ta.value : ''
+    })()`)
+    const clickFirstGenerate = (title) =>
+      evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => {
+        const h3 = x.querySelector('h3')
+        return h3 && h3.textContent.trim() === ${JSON.stringify(title)}
+      })
+      const b = p?.querySelector('button')
+      if (!b) return 'nobutton'
+      b.click()
+      return 'clicked'
+    })()`)
+    const selectFirstCharacter = () =>
+      evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => x.querySelector('h3')?.textContent.trim() === 'Генерация персонажа')
+      if (!p) return 'nopanel'
+      const b = [...p.querySelectorAll('button')].find((x) => {
+        const t = x.textContent.trim()
+        return t !== 'Сгенерировать промпт' && t !== 'Копировать'
+      })
+      if (!b) return 'noname'
+      b.click()
+      return 'clicked'
+    })()`)
+    const clickCharacterGenerate = () =>
+      evalJs(`(() => {
+      const panels = [...document.querySelectorAll('div.panel')]
+      const p = panels.find((x) => x.querySelector('h3')?.textContent.trim() === 'Генерация персонажа')
+      const b = [...(p?.querySelectorAll('button') || [])].find((x) => x.textContent.trim() === 'Сгенерировать промпт')
+      if (!b) return 'nobutton'
+      b.click()
+      return 'clicked'
+    })()`)
+
+    assert((await clickFirstGenerate('Катаклизм')) === 'clicked', 'browser: кнопка промпта катаклизма')
+    await waitFor(
+      'browser catastrophe prompt',
+      async () => {
+        const t = await readPanelPrompt('Катаклизм')
+        return t.length > 0 && !t.includes('пояснение:')
+      },
+      20000
+    )
+    const catastrophePrompt = await readPanelPrompt('Катаклизм')
+    assert(
+      catastrophePrompt.includes(promptCat.description.replace(/\.+\s*$/, '')),
+      'browser: промпт катаклизма полный текст'
+    )
+    assert(!catastrophePrompt.includes('пояснение:'), 'browser: промпт катаклизма без пояснений')
+
+    assert((await selectFirstCharacter()) === 'clicked', 'browser: выбор персонажа')
+    await waitFor(
+      'browser character selected',
+      async () => {
+        const ok = await evalJs(`(() => {
+          const panels = [...document.querySelectorAll('div.panel')]
+          const p = panels.find((x) => x.querySelector('h3')?.textContent.trim() === 'Генерация персонажа')
+          return Boolean(p && [...p.querySelectorAll('button')].some((x) => x.textContent.trim() === 'Сгенерировать промпт'))
+        })()`)
+        return ok
+      },
+      5000
+    )
+    assert((await clickCharacterGenerate()) === 'clicked', 'browser: кнопка промпта персонажа')
+    await waitFor(
+      'browser character prompt',
+      async () => {
+        const t = await readPanelPrompt('Генерация персонажа')
+        return t.length > 0 && !t.includes('пояснение:')
+      },
+      20000
+    )
+    assert(
+      !(await readPanelPrompt('Генерация персонажа')).includes('пояснение:'),
+      'browser: промпт персонажа без пояснений'
+    )
+
+    assert(
+      (await clickFirstGenerate('Генерация выживших персонажей')) === 'clicked',
+      'browser: кнопка промпта выживших'
+    )
+    await waitFor(
+      'browser survivors prompt',
+      async () => {
+        const t = await readPanelPrompt('Генерация выживших персонажей')
+        return t.length > 0 && !t.includes('пояснение:') && t.includes('описание места: ' + promptLoc.description)
+      },
+      20000
+    )
+    console.log('  ok: промпты катаклизма/персонажа/выживших без пояснений, у выживших есть описание места')
+
     await call(tHost, 'host_action', { type: 'set_seats', payload: { value: 4 } })
     await call(tHost, 'finish_game', {})
     await waitFor('tt finished', () => tStates.get(tHost)?.finished === true, 5000)

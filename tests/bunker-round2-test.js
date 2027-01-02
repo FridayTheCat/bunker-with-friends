@@ -8,6 +8,8 @@
 const { io } = require('socket.io-client')
 const shared = require('@bunker/shared')
 const path = require('path')
+const fs = require('fs')
+const { pathToFileURL } = require('node:url')
 
 const MINI_DIR = path.resolve(__dirname, '../packages/shared/src/content/packs/mini')
 const mread = (name) => require(path.join(MINI_DIR, name))
@@ -2349,6 +2351,8 @@ async function main() {
 
     await testDescriptionResolver(room)
 
+    await testCatastrophePrompts(room)
+
     await testMiniE2e(room)
 
     await testManualSeatsAndNotes()
@@ -2384,6 +2388,121 @@ async function main() {
 
   console.log('\nROUND2_E2E_OK')
   process.exit(0)
+}
+
+async function testCatastrophePrompts(room) {
+  console.log('\n-- catastrophe descriptions and prompts --')
+  const pack = shared.getPack('base')
+  const cats = pack.catastrophes
+  const source = await import(pathToFileURL(path.resolve(__dirname, '../scripts/descriptions/catastrophes.mjs')).href)
+  const sourceTexts = source.catastrophes
+  assert(cats.length === Object.keys(sourceTexts).length, 'base catastrophes match source entries')
+  for (const [id, text] of Object.entries(sourceTexts)) {
+    const cat = cats.find((c) => c.id === id)
+    assert(cat, `base catastrophe ${id} present`)
+    assert(cat.description === text, `catastrophe ${id} text verbatim`)
+  }
+  const texts = cats.map((c) => c.description)
+  for (const c of cats) {
+    assert(typeof c.description === 'string' && c.description.length > 0, `catastrophe ${c.id} has description`)
+    assert(c.description.length <= 900, `catastrophe ${c.id} <=900`)
+    assert(!c.description.includes('\n'), `catastrophe ${c.id} no newline`)
+    assert(!/[A-Za-z]/.test(c.description), `catastrophe ${c.id} no latin`)
+  }
+  assert(new Set(texts).size === texts.length, 'base catastrophe texts unique')
+  const minLen = Math.min(...texts.map((t) => t.length))
+  const maxLen = Math.max(...texts.map((t) => t.length))
+  console.log(`  base catastrophes: ${cats.length}, min ${minLen}, max ${maxLen}`)
+
+  const diag = pack.diagnoses.find((d) => d.description)
+  const phobia = pack.phobias.find((p) => p.description)
+  assert(diag && phobia, 'base has described diagnosis/phobia')
+  const char = {
+    gender: 'm',
+    age: 34,
+    height: 178,
+    orientation: 'гетеро',
+    professions: [{ professionId: 'hirurg', experienceMonths: 36 }],
+    health: `${diag.name} (средняя)`,
+    trait: pack.traits[0].name,
+    hobby: `${pack.hobbies.find((h) => !h.description).name} (Опытный)`,
+    phobia: `${phobia.name} (лёгкая)`,
+    bigInventory: pack.bigInventory[0].name,
+    backpack: pack.backpack[0].name,
+    fact: 'Тестовый факт без описания'
+  }
+  const charText = shared.describeCharacter(char, pack)
+  assert(!charText.includes('пояснение:'), 'describeCharacter: no character explanations')
+  assert(
+    charText.includes(`здоровье (диагноз, степень): ${diag.name} (средняя)`),
+    'describeCharacter: diagnosis line plain'
+  )
+  assert(charText.includes(`фобия (степень): ${phobia.name} (лёгкая)`), 'describeCharacter: phobia line plain')
+  assert(charText.includes(`дополнительно: ${char.fact}`), 'describeCharacter: fact line plain')
+  const ability = shared.getProfessionAbility('hirurg', 36, pack)
+  assert(ability, 'test fixture: ability exists')
+  assert(!charText.includes(ability.description), 'describeCharacter: ability description not included')
+  assert(!charText.includes(ability.name), 'describeCharacter: ability name not included')
+
+  const loc = pack.bunker.locations.find((l) => l.description)
+  assert(loc, 'base has location with description')
+  const bunker = {
+    year: 1990,
+    location: loc.name,
+    areaM2: 500,
+    bedrooms: 3,
+    stayDuration: '3-5 лет',
+    food: 'x',
+    foodNote: 'Еда'
+  }
+  const cat = cats[0]
+  const prompt = shared.generateSurvivalPrompt(
+    cat,
+    bunker,
+    [{ name: 'Tester', status: 'alive', character: char }],
+    pack
+  )
+  assert(prompt.includes(`описание места: ${loc.description}`), 'generateSurvivalPrompt: location description')
+  assert(
+    prompt.includes(cat.description.replace(/\.+\s*$/, '')),
+    'generateSurvivalPrompt: catastrophe description full'
+  )
+  assert(!prompt.includes('пояснение:'), 'generateSurvivalPrompt: no character explanations')
+  assert(!prompt.includes(ability.description), 'generateSurvivalPrompt: ability description not included')
+  assert(!prompt.includes(ability.name), 'generateSurvivalPrompt: ability name not included')
+
+  const mini = shared.getPack('mini')
+  const emptyLoc = mini.bunker.locations.find((l) => !l.description)
+  assert(emptyLoc, 'mini has location without description')
+  const miniPrompt = shared.generateSurvivalPrompt(
+    mini.catastrophes[0],
+    { ...bunker, location: emptyLoc.name },
+    [{ name: 'MiniTester', status: 'alive', character: { gender: 'm', age: 30, health: 'Здоровый' } }],
+    mini
+  )
+  assert(!miniPrompt.includes('описание места: '), 'generateSurvivalPrompt mini: no location description line')
+  assert(miniPrompt.includes(`местоположение: ${emptyLoc.name}`), 'generateSurvivalPrompt mini: location line')
+
+  const delivered = await callRaw(room.host, 'get_pack', { packId: 'base' })
+  assert(delivered.ok, 'get_pack(base) ok')
+  const deliveredCats = delivered.pack.catastrophes
+  assert(deliveredCats.length === cats.length, 'get_pack(base) delivers all catastrophes')
+  for (const c of deliveredCats) {
+    const src = cats.find((x) => x.id === c.id)
+    assert(src && c.description === src.description, `get_pack(base) catastrophe ${c.id} intact`)
+  }
+  const promptsTabSource = fs.readFileSync(
+    path.resolve(__dirname, '../packages/client/src/components/PromptsTab.tsx'),
+    'utf8'
+  )
+  assert(!promptsTabSource.includes('пояснение'), 'PromptsTab: no explanation text')
+  assert(
+    promptsTabSource.includes('describeCharacterShared'),
+    'PromptsTab: delegates character text to shared describeCharacter'
+  )
+  console.log(
+    '  ok: catastrophe texts verbatim, prompts include location/catastrophe and no character explanations, get_pack intact'
+  )
 }
 
 async function testMiniE2e(room) {

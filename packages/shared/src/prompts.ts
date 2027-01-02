@@ -1,4 +1,5 @@
 import { getProfessionById, experienceLabel, parseHealthString } from './rules'
+import { resolveBunkerLocation } from './descriptions'
 import type { Catastrophe, Bunker, Character, PlayerStatus } from './types'
 import type { Pack } from './packs/schema'
 
@@ -64,6 +65,8 @@ export function generateSurvivalPrompt(
   lines.push('')
   lines.push('Информация о бункере:')
   lines.push(`местоположение: ${bunker.location}`)
+  const locationDescription = resolveBunkerLocation(pack, bunker.location)
+  if (locationDescription) lines.push(`описание места: ${locationDescription}`)
   lines.push(`год постройки бункера: ${bunker.year}`)
   lines.push(`площадь: ${bunker.areaM2} квадратных метров`)
   lines.push(`комнат: ${bunker.bedrooms}`)

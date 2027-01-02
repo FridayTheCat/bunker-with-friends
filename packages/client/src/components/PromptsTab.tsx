@@ -8,7 +8,11 @@ import type {
   PlayerStatus,
   Pack
 } from '@bunker/shared/pure'
-import { getProfessionById, experienceLabel, parseHealthString, generateSurvivalPrompt } from '@bunker/shared/pure'
+import {
+  generateSurvivalPrompt,
+  describeCharacter as describeCharacterShared,
+  resolveBunkerLocation
+} from '@bunker/shared/pure'
 import type { Socket } from 'socket.io-client'
 import { usePack } from '../hooks/useActivePack'
 
@@ -23,39 +27,8 @@ function stripTrailingDot(s: string): string {
   return s.replace(/\.+\s*$/, '').trim()
 }
 
-function genderLabel(gender: string): string {
-  if (gender === 'm') return 'мужчина'
-  if (gender === 'f') return 'женщина'
-  return gender
-}
-
 function describeCharacter(character: Character, pack: Pack | null): string {
-  const parts: string[] = []
-  if (character.gender) parts.push(`пол: ${genderLabel(character.gender)}`)
-  if (character.age) parts.push(`возраст (лет): ${character.age}`)
-  if (character.height) parts.push(`рост (см): ${character.height}`)
-  if (character.orientation) parts.push(`ориентация: ${character.orientation}`)
-  if (character.professions?.length) {
-    const profs = character.professions
-      .map((e) => {
-        const p = pack ? getProfessionById(e.professionId, pack) : undefined
-        const name = p?.name ?? e.professionId
-        const tier = experienceLabel(e.experienceMonths)
-        return `${name} (${tier})`
-      })
-      .join(', ')
-    parts.push(`профессии (стаж): ${profs}`)
-  }
-  const health = parseHealthString(character.health ?? '')
-  if (health.bodyBuild) parts.push(`телосложение: ${health.bodyBuild}`)
-  if (health.diagnoses) parts.push(`здоровье (диагноз, степень): ${health.diagnoses}`)
-  if (character.trait) parts.push(`черта характера: ${character.trait}`)
-  if (character.hobby) parts.push(`хобби (уровень): ${character.hobby}`)
-  if (character.phobia) parts.push(`фобия (степень): ${character.phobia}`)
-  if (character.bigInventory) parts.push(`крупный инвентарь: ${character.bigInventory}`)
-  if (character.backpack) parts.push(`рюкзак: ${character.backpack}`)
-  if (character.fact) parts.push(`дополнительно: ${character.fact}`)
-  return parts.join('\n')
+  return describeCharacterShared(character, pack as Pack)
 }
 
 function generateCharacterPrompt(character: Character, pack: Pack | null): string {
@@ -69,20 +42,26 @@ function generateSurvivorsPrompt(
   pack: Pack | null
 ): string {
   const blocks = characters.map((c, i) => `Персонаж ${i + 1}:\n${describeCharacter(c, pack)}`).join('\n\n')
-  return `Сгенерируй изображение:\nГруппа выживших, ${characters.length} человек, в бункере "${bunker.location}" (построен в ${bunker.year} году) после катаклизма "${catastrophe.name}":\n\n${blocks}\n\n${STYLE_SUFFIX}`
+  const locationDescription = resolveBunkerLocation(pack as Pack, bunker.location)
+  const locationLine = locationDescription ? `описание места: ${locationDescription}\n` : ''
+  return `Сгенерируй изображение:\nГруппа выживших, ${characters.length} человек, в бункере "${bunker.location}" (построен в ${bunker.year} году) после катаклизма "${catastrophe.name}":\n${locationLine}\n${blocks}\n\n${STYLE_SUFFIX}`
 }
 
-function generateBunkerPrompt(bunker: Bunker): string {
+function generateBunkerPrompt(bunker: Bunker, pack: Pack): string {
   const lines: string[] = [
     'Сгенерируй изображение:',
     'Интерьер постапокалиптического бункера:',
-    `местоположение: ${bunker.location}`,
+    `местоположение: ${bunker.location}`
+  ]
+  const locationDescription = resolveBunkerLocation(pack, bunker.location)
+  if (locationDescription) lines.push(`описание места: ${locationDescription}`)
+  lines.push(
     `год постройки бункера: ${bunker.year}`,
     `площадь: ${bunker.areaM2} квадратных метров`,
     `комнат: ${bunker.bedrooms}`,
     `автономность: ${bunker.stayDuration}`,
     `еда: ${stripTrailingDot(bunker.foodNote)}`
-  ]
+  )
   if (bunker.contents?.length) lines.push(`содержимое: ${bunker.contents.join(', ')}`)
   if (bunker.features?.length) lines.push(`возможности: ${bunker.features.join(', ')}`)
   lines.push(STYLE_SUFFIX)
@@ -128,9 +107,10 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
   }, [socket, view])
 
   useEffect(() => {
-    setBunkerPrompt(generateBunkerPrompt(view.bunker))
+    if (!pack) return
+    setBunkerPrompt(generateBunkerPrompt(view.bunker, pack))
     setCatastrophePrompt(generateCatastrophePrompt(view.catastrophe))
-  }, [view.bunker, view.catastrophe])
+  }, [view.bunker, view.catastrophe, pack])
 
   if (!pack) {
     return <div className="p-4 text-center text-muted">Загрузка пака…</div>
@@ -146,7 +126,7 @@ export default function PromptsTab({ view, socket }: { view: PlayerView; socket:
         <h3 className="text-[11px] font-bold text-slate-400 uppercase mb-2">Бункер</h3>
         <button
           className="py-2 text-xs border border-acid-500/50 rounded text-acid-400 hover:bg-acid-500/20"
-          onClick={() => setBunkerPrompt(generateBunkerPrompt(view.bunker))}
+          onClick={() => setBunkerPrompt(generateBunkerPrompt(view.bunker, pack))}
         >
           Сгенерировать промпт бункера
         </button>
